@@ -1,6 +1,6 @@
 target-version = "py314"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "examples"]
 
 [lint]
 # We use the recommended lints, plus a selection of lints that seem useful for this project.
@@ -71,3 +71,8 @@ ignore = [
     "ISC002",
     "E501",
 ]
+
+# Examples are scripts, not library code: they use ``print`` for user output and
+# don't need full type annotations on every helper.
+[lint.per-file-ignores]
+"examples/*" = ["T20", "ANN", "ANN401"]

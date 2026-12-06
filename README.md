@@ -28,3 +28,9 @@ calc.child(ControlType.BUTTON, automation_id="num5Button").invoke()
 Phase 1 (core vertical slice): Desktop entry point, `Element`, `child`/`children`
 finders, controls (Button, TextBox, CheckBox, Window), patterns
 (Invoke, Value, Toggle), and basic waiting.
+
+## Examples
+
+See [`examples/`](examples/README.md) for runnable scripts that drive real
+applications (Microsoft Edge) end-to-end — subtree printing, physical mouse
+clicks, and keyboard typing.
