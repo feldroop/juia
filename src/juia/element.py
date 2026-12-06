@@ -99,23 +99,51 @@ class Element:
             )
         return rect.center
 
-    def click(self, button: MouseButton = MouseButton.LEFT) -> None:
+    def _click_point(self, offset: Point | tuple[int, int] | None) -> Point:
+        """Resolves the screen point a click should land on."""
+        if offset is None:
+            return self.clickable_point()
+        if isinstance(offset, tuple):
+            offset = Point(*offset)
+        rect = self.bounding_rectangle
+        if not (0 <= offset.x <= rect.width) or not (0 <= offset.y <= rect.height):
+            raise ValueError(
+                f"Offset {offset!r} is outside the element's bounding rectangle {rect!r}."
+            )
+        return Point(int(rect.left + offset.x), int(rect.top + offset.y))
+
+    def click(
+        self,
+        button: MouseButton = MouseButton.LEFT,
+        *,
+        offset: Point | tuple[int, int] | None = None,
+    ) -> None:
         """Physically click this element with a synthesized mouse click.
 
-        Moves the cursor to the element's :meth:`clickable_point` and clicks. This
-        does **not** focus the element first -- call :meth:`focus` explicitly if the
-        target needs focus. For a lightweight, cursor-free action, prefer the
-        control's pattern method (e.g. :meth:`Button.invoke`).
+        Moves the cursor to the click point and clicks. By default the point is the
+        element's :meth:`clickable_point`; pass ``offset`` to click a point relative
+        to the top-left corner of the bounding rectangle instead (this bypasses the
+        UIA clickable-point heuristic, and raises :class:`ValueError` if the offset
+        is outside the rectangle).
+
+        This does **not** focus the element first -- call :meth:`focus` explicitly
+        if the target needs focus. For a lightweight, cursor-free action, prefer
+        the control's pattern method (e.g. :meth:`Button.invoke`).
         """
-        mouse.click(button, self.clickable_point())
+        mouse.click(button, self._click_point(offset))
 
-    def double_click(self, button: MouseButton = MouseButton.LEFT) -> None:
+    def double_click(
+        self,
+        button: MouseButton = MouseButton.LEFT,
+        *,
+        offset: Point | tuple[int, int] | None = None,
+    ) -> None:
         """Physically double-click this element (see :meth:`click`)."""
-        mouse.double_click(button, self.clickable_point())
+        mouse.double_click(button, self._click_point(offset))
 
-    def right_click(self) -> None:
+    def right_click(self, *, offset: Point | tuple[int, int] | None = None) -> None:
         """Physically right-click this element (see :meth:`click`)."""
-        mouse.right_click(self.clickable_point())
+        mouse.right_click(self._click_point(offset))
 
     # -- Focus & keyboard input ----------------------------------------------
 

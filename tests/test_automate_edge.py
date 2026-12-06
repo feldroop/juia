@@ -14,7 +14,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from juia import Locator, Window
+from juia import Locator, Poll, Window
+
+#: Edge can take a while to appear in the UIA tree in the sandbox; poll generously.
+WAIT = Poll(timeout=10.0)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -102,8 +105,10 @@ def _edge_window_locator() -> Locator[Window]:
 
 def test_edge_window_is_found_in_uia_tree() -> None:
     with edge():
-        # child() builds a spec; find() resolves it (polling by default).
-        window = _edge_window_locator().find()
+        # child() builds a spec; find() resolves it. Edge can be slow to appear in
+        # the UIA tree, so wait generously for the window; controls beneath it are
+        # fast and use the default wait.
+        window = _edge_window_locator().find(wait=WAIT)
         assert isinstance(window, Window)
         assert _PAGE_TITLE in window.name
         # Chromium-based Edge frames use this Win32 class name.
@@ -111,17 +116,19 @@ def test_edge_window_is_found_in_uia_tree() -> None:
 
 
 def test_edge_document_and_content_are_reachable() -> None:
-    from juia import ControlType, Poll
+    from juia import ControlType
 
     with edge():
         window_locator = _edge_window_locator()
 
-        # The rendered page appears as a DOCUMENT element within the frame.
-        document = window_locator.child(ControlType.DOCUMENT).find()
+        # The rendered page appears as a DOCUMENT element within the frame. The
+        # first descendant query beneath the window triggers Chromium's lazy a11y
+        # tree build, so wait generously; controls beneath the DOCUMENT are fast.
+        document = window_locator.child(ControlType.DOCUMENT).find(wait=WAIT)
         assert document.control_type is ControlType.DOCUMENT
 
         # The <h1> heading text should be present as TEXT elements in the tree.
-        texts = window_locator.child(ControlType.TEXT).find_all(wait=Poll(timeout=5.0))
+        texts = window_locator.child(ControlType.TEXT).find_all()
         assert any("juia edge smoke test" in t.name for t in texts)
 
 
@@ -140,8 +147,9 @@ def test_edge_locator_element_roundtrip_finds_same_element() -> None:
         window_locator = _edge_window_locator()
 
         # Path A: locator -> child -> find (search straight from the spec).
-        # Poll: the page's DOCUMENT attaches slightly after the window appears.
-        document_direct = window_locator.child(ControlType.DOCUMENT).find()
+        # The first descendant query beneath the window triggers Chromium's lazy
+        # a11y tree build, so wait generously.
+        document_direct = window_locator.child(ControlType.DOCUMENT).find(wait=WAIT)
 
         # Path B: locator -> find -> as_locator -> child -> find (hop through a
         # live element, then search beneath the pinned element).
@@ -175,12 +183,13 @@ def test_edge_physical_click_activates_a_web_button() -> None:
     with edge(_CLICK_PAGE):
         window = _edge_window_locator()
 
-        # Wait for the button to attach (Chromium builds the page a11y tree lazily),
-        # then physically click it -- no pattern invoke, a real cursor click.
-        button = window.child(ControlType.BUTTON, name="Click me").find()
+        # Wait for the button to attach (Chromium builds the page a11y tree
+        # lazily — the first descendant query triggers the build), then physically
+        # click it -- no pattern invoke, a real cursor click.
+        button = window.child(ControlType.BUTTON, name="Click me").find(wait=WAIT)
         button.click()
 
-        # The click must have relabeled the button; poll for the new Name.
+        # The click must have relabeled the button.
         clicked = window.child(ControlType.BUTTON, name="Clicked!").find()
         assert clicked.name == "Clicked!"
 
@@ -212,8 +221,9 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
     with edge(_TYPE_PAGE):
         window = _edge_window_locator()
 
-        # Wait for the page's input field to attach (lazy a11y tree), then type.
-        edit = window.child(ControlType.EDIT, name="test-input-field").find()
+        # Wait for the page's input field to attach (the first descendant query
+        # triggers Chromium's lazy a11y tree build), then type.
+        edit = window.child(ControlType.EDIT, name="test-input-field").find(wait=WAIT)
 
         # Type text using the KeySequence builder: clear (via ValuePattern),
         # type a string, then hit Tab to blur.

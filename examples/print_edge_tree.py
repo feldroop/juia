@@ -22,8 +22,9 @@ from juia import ControlType, Poll
 #: lazily, shortly *after* the window appears -- and only once it thinks an
 #: assistive-technology client is present, which our very query triggers. So
 #: instead of sleeping a fixed amount (racy), we poll until the page's DOCUMENT
-#: actually exists, then dump the tree.
-WAIT = Poll(timeout=20.0)
+#: actually exists, then dump the tree. Edge can be slow to start, so poll
+#: generously.
+WAIT = Poll(timeout=10.0)
 
 
 def main() -> None:

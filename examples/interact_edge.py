@@ -20,7 +20,11 @@ Run it with the project's virtual environment::
 import time
 
 from edge import edge_window, launch_edge
-from juia import ControlType, Key, KeySequence
+from juia import ControlType, Key, KeySequence, Poll
+
+#: Edge can be slow to start in some environments; poll generously for any
+#: element we wait on.
+WAIT = Poll(timeout=10.0)
 
 #: How long to pause between demonstrator steps so the user can observe them.
 DEMO_DELAY = 1.0
@@ -52,11 +56,14 @@ def main() -> None:
     with launch_edge(page):
         window_locator = edge_window()
 
-        # Wait for the page content to attach, then resolve the window.
+        # Wait for the page content to attach, then resolve the window. Edge can be
+        # slow to appear in the UIA tree, so wait generously; controls beneath it are
+        # fast and use the default wait.
+        window = window_locator.find(wait=WAIT)
+        print(f"\nFound Edge window: {window.name!r}")
+
         document_locator = window_locator.child(ControlType.DOCUMENT)
         document_locator.find()
-        window = window_locator.find()
-        print(f"\nFound Edge window: {window.name!r}")
 
         # Search beneath the document for page-internal controls (avoids matching
         # the many toolbar buttons in the Edge chrome). The button relabels itself
@@ -79,8 +86,8 @@ def main() -> None:
 
         # -- 2. Click again (watch the count increment) ----------------------
         print("\n2. Click again (count should increment)")
-        _pause("clicking the button a second time")
-        clicked.click()
+        _pause("clicking the button a second time (via invoke pattern)")
+        clicked.invoke()
         _pause("button should now read 'Clicked 2'")
         clicked = document_locator.child(ControlType.BUTTON, name="Clicked 2").find()
         print(f"   Button name is now: {clicked.name!r}")
@@ -99,20 +106,15 @@ def main() -> None:
 
         # -- 4. Replace the text using SetValue ----
         print("\n4. Replace text using SetValue and then appending")
-        edit.enter_text("Aloha, ")
         _pause("Text should be replaced")
-        edit.enter_text("Welt!", pause=0.5, clear_before=False)
+        edit.enter_text("Aloha, ")
         _pause("Text should be appended slowly")
+        edit.enter_text("Welt!", pause=0.5, clear_before=False)
 
         # -- 5. Replace the text using a KeySequence (Ctrl+A, type, Tab) ----
         print("\n5. Replace text using KeySequence: Ctrl+A, type new text, Tab")
         _pause("sending Ctrl+A to select all, then typing replacement text")
-        edit.enter(
-            KeySequence()
-            .chord(Key.CONTROL, Key.KEY_A)
-            .text("Replaced via KeySequence!")
-            .keys(Key.TAB)
-        )
+        edit.enter(KeySequence().chord(Key.CONTROL, Key.KEY_A).text("Replaced via KeySequence!"))
         _pause("text should now be replaced")
         print(f"   Input value: {edit.patterns.value.value!r}")
 
