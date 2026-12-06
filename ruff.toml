@@ -80,3 +80,6 @@ ignore = [
 # don't need full type annotations on every helper.
 [lint.per-file-ignores]
 "examples/*" = ["T20", "ANN", "ANN401"]
+# Test fakes implement the Uia Protocol; unused params are required by the
+# Protocol signature but unused in stub implementations.
+"tests/_fakes.py" = ["ARG002"]

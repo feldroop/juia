@@ -20,7 +20,7 @@ returns a :class:`~juia.controls.button.Button`.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, cast, overload
 
-from juia._com.uia import Uia
+from juia._com.uia import Uia, _Uia
 from juia.conditions import Criteria, Match, PropertyReader
 from juia.element import Element
 from juia.enums import ControlType, PropertyId, TreeScope
@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
 def desktop() -> Locator[Element]:
     """The root of the UI Automation tree and entry point for all locators."""
-    uia = Uia()
+    uia = _Uia()
     root_element = Element(uia, uia.root_element())
     return Locator(
         uia,

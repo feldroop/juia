@@ -9,7 +9,7 @@ comtypes-generated interfaces have no static stubs; all interaction is funnelled
 through the small, typed helper functions here.
 """
 
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import comtypes
 import comtypes.client
@@ -28,11 +28,59 @@ NativeAutomation = Any
 NativeValue = Any
 
 
-class Uia:
+@runtime_checkable
+class Uia(Protocol):
+    """The UI Automation collaborator surface used throughout the library.
+
+    This Protocol captures every method the library calls on a ``Uia`` instance.
+    The concrete :class:`_ConcreteUia` below implements it against the real COM
+    stack; test fakes can implement it structurally (no inheritance needed).
+    """
+
+    # -- Roots ---------------------------------------------------------------
+
+    def root_element(self) -> NativeElement: ...
+
+    # -- Conditions ----------------------------------------------------------
+
+    def true_condition(self) -> NativeCondition: ...
+
+    def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition: ...
+
+    def and_conditions(self, conditions: list[NativeCondition]) -> NativeCondition: ...
+
+    # -- Queries -------------------------------------------------------------
+
+    def find_all(
+        self, element: NativeElement, scope: TreeScope, condition: NativeCondition
+    ) -> list[NativeElement]: ...
+
+    # -- Element property access --------------------------------------------
+
+    def get_property(self, element: NativeElement, property_id: PropertyId) -> NativeValue: ...
+
+    def elements_equal(self, left: NativeElement, right: NativeElement) -> bool: ...
+
+    def get_clickable_point(self, element: NativeElement) -> tuple[int, int] | None: ...
+
+    def set_focus(self, element: NativeElement) -> None: ...
+
+    # -- Pattern access ------------------------------------------------------
+
+    def get_pattern(
+        self, element: NativeElement, pattern_id: PatternId
+    ) -> NativeElement | None: ...
+
+    def query_pattern_interface(
+        self, pattern: NativeElement, interface_name: str
+    ) -> NativeElement: ...
+
+
+class _Uia:
     """Owns the root ``IUIAutomation`` COM object and factory helpers.
 
-    A single instance is shared for a process; :class:`~juia.desktop.Desktop`
-    creates it lazily.
+    A single instance is shared for a process; :func:`~juia.locator.desktop`
+    creates it lazily. Implements the :class:`Uia` Protocol.
     """
 
     def __init__(self) -> None:

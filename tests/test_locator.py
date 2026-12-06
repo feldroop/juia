@@ -5,47 +5,13 @@ resolution happens only on ``find`` / ``find_all``.
 """
 
 import pytest
+from tests._fakes import FakeUia
 
 from juia import Button, Element, Locator, NameContains
 from juia.conditions import Criteria
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import ElementAmbiguousError, ElementNotFoundError
 from juia.timing import NoWait
-
-
-class FakeUia:
-    """A fake Uia that records find calls and returns canned native elements.
-
-    Native "elements" are simple dicts of ``{PropertyId: value}``.
-    """
-
-    def __init__(self, results: list[dict[object, object]]) -> None:
-        self._results = results
-        self.find_all_calls = 0
-        self.root_calls = 0
-
-    def root_element(self) -> dict[object, object]:
-        self.root_calls += 1
-        return {"root": True}
-
-    # Criteria.to_native needs these:
-    def property_condition(self, property_id: PropertyId, value: object) -> object:
-        return (property_id, value)
-
-    def and_conditions(self, conditions: list[object]) -> object:
-        return ("and", conditions)
-
-    def find_all(
-        self, _parent: object, _scope: object, _condition: object
-    ) -> list[dict[object, object]]:
-        self.find_all_calls += 1
-        return self._results
-
-    def get_property(self, native: dict[object, object], property_id: PropertyId) -> object:
-        return native.get(property_id)
-
-    def elements_equal(self, a: object, b: object) -> bool:
-        return a is b
 
 
 def _locator(
@@ -61,16 +27,16 @@ def _locator(
 
     # A stand-in root element; we do not go through uia.root_element() so tests can
     # assert that merely *building* a locator does no COM (incl. no root lookup).
-    root_element = Element(uia, {"root": True})  # ty: ignore[invalid-argument-type]
-    root_locator: Locator[Element] = Locator(  # ty: ignore[invalid-assignment]
-        uia,  # ty: ignore[invalid-argument-type]
+    root_element = Element(uia, {"root": True})
+    root_locator: Locator[Element] = Locator(
+        uia,
         Element,
         root=_PinnedRoot(root_element),
         criteria=Criteria(),
         scope=TreeScope.DESCENDANTS,
     )
-    locator: Locator[Element] = Locator(  # ty: ignore[invalid-assignment]
-        uia,  # ty: ignore[invalid-argument-type]
+    locator: Locator[Element] = Locator(
+        uia,
         element_cls,
         root=_ParentRoot(root_locator),
         criteria=Criteria(**criteria_kwargs),  # ty: ignore[invalid-argument-type]
@@ -138,7 +104,7 @@ def test_find_all_applies_post_filter() -> None:
 def test_as_locator_resolves_back_to_same_element_without_search() -> None:
     uia = FakeUia(results=[])
     native = {PropertyId.NAME: "anchor"}
-    element = Element(uia, native)  # ty: ignore[invalid-argument-type]
+    element = Element(uia, native)
 
     resolved = element.as_locator().find(wait=NoWait())
 
@@ -151,7 +117,7 @@ def test_as_locator_resolves_back_to_same_element_without_search() -> None:
 def test_as_locator_preserves_typed_control_class() -> None:
     uia = FakeUia(results=[])
     native = {PropertyId.NAME: "OK"}
-    button = Button(uia, native)  # ty: ignore[invalid-argument-type]
+    button = Button(uia, native)
 
     resolved = button.as_locator().find(wait=NoWait())
 
@@ -160,7 +126,7 @@ def test_as_locator_preserves_typed_control_class() -> None:
 
 def test_as_locator_child_builds_spec_without_com() -> None:
     uia = FakeUia(results=[])
-    element = Element(uia, {PropertyId.NAME: "anchor"})  # ty: ignore[invalid-argument-type]
+    element = Element(uia, {PropertyId.NAME: "anchor"})
 
     spec = element.as_locator().child(ControlType.BUTTON, name="OK")
 
@@ -171,7 +137,7 @@ def test_as_locator_child_builds_spec_without_com() -> None:
 
 def test_as_locator_child_searches_beneath_the_element() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "OK"}])
-    element = Element(uia, {PropertyId.NAME: "anchor"})  # ty: ignore[invalid-argument-type]
+    element = Element(uia, {PropertyId.NAME: "anchor"})
 
     button = element.as_locator().child(ControlType.BUTTON).find(wait=NoWait())
 

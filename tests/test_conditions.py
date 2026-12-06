@@ -3,33 +3,13 @@
 import re
 from typing import TYPE_CHECKING
 
+from tests._fakes import FakeUia
+
 from juia.conditions import Criteria, NameContains, NameMatches
 from juia.enums import ControlType, PropertyId
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-
-class FakeUia:
-    """Records the conditions requested so we can assert on them."""
-
-    def __init__(self) -> None:
-        self.property_calls: list[tuple[PropertyId, object]] = []
-        self.and_calls: list[list[object]] = []
-        self.true_calls = 0
-
-    def property_condition(self, property_id: PropertyId, value: object) -> tuple[str, object]:
-        self.property_calls.append((property_id, value))
-        return ("prop", (property_id, value))
-
-    def and_conditions(self, conditions: list[object]) -> object:
-        self.and_calls.append(conditions)
-        if not conditions:
-            self.true_calls += 1
-            return ("true",)
-        if len(conditions) == 1:
-            return conditions[0]
-        return ("and", conditions)
 
 
 def _reader(**props: object) -> Callable[[PropertyId], object]:
