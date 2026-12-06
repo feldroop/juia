@@ -4,7 +4,6 @@ from juia import keyboard, mouse
 from juia.conditions import (
     Match,
     NameContains,
-    NameIs,
     NameMatches,
 )
 from juia.controls import Button, CheckBox, TextBox, Window
@@ -53,7 +52,6 @@ __all__ = [
     "Match",
     "MouseButton",
     "NameContains",
-    "NameIs",
     "NameMatches",
     "NoClickablePointError",
     "NoWait",

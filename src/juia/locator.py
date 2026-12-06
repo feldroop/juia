@@ -115,11 +115,11 @@ class Locator[E: Element]:
         self,
         control_type: Literal[ControlType.BUTTON],
         *,
-        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
         scope: TreeScope = ...,
+        refine: Match | None = ...,
     ) -> Locator[Button]: ...
 
     @overload
@@ -127,11 +127,11 @@ class Locator[E: Element]:
         self,
         control_type: Literal[ControlType.EDIT],
         *,
-        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
         scope: TreeScope = ...,
+        refine: Match | None = ...,
     ) -> Locator[TextBox]: ...
 
     @overload
@@ -139,11 +139,11 @@ class Locator[E: Element]:
         self,
         control_type: Literal[ControlType.CHECK_BOX],
         *,
-        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
         scope: TreeScope = ...,
+        refine: Match | None = ...,
     ) -> Locator[CheckBox]: ...
 
     @overload
@@ -151,11 +151,11 @@ class Locator[E: Element]:
         self,
         control_type: Literal[ControlType.WINDOW],
         *,
-        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
         scope: TreeScope = ...,
+        refine: Match | None = ...,
     ) -> Locator[Window]: ...
 
     @overload
@@ -163,28 +163,29 @@ class Locator[E: Element]:
         self,
         control_type: ControlType | None = ...,
         *,
-        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
         scope: TreeScope = ...,
+        refine: Match | None = ...,
     ) -> Locator[Element]: ...
 
     def child(
         self,
         control_type: ControlType | None = None,
         *,
-        by: Match | None = None,
         name: str | None = None,
         automation_id: str | None = None,
         class_name: str | None = None,
         scope: TreeScope = TreeScope.RECURSIVE,
+        refine: Match | None = None,
     ) -> Locator[Element]:
         """Return a child :class:`Locator` (a spec; performs no COM work).
 
         ``name`` / ``automation_id`` / ``class_name`` are exact native matches;
-        ``by`` accepts a richer :class:`~juia.conditions.Match`. Resolve the
-        returned locator with :meth:`find` / :meth:`find_all`.
+        ``refine`` accepts a richer :class:`~juia.conditions.Match` applied as a
+        Python-side post-filter. Resolve the returned locator with
+        :meth:`find` / :meth:`find_all`.
         """
         from juia.controls.registry import control_class_for
 
@@ -193,7 +194,7 @@ class Locator[E: Element]:
             name=name,
             automation_id=automation_id,
             class_name=class_name,
-            by=by,
+            refine=refine,
         )
         element_cls = control_class_for(control_type)
         # A Locator[E] serves as a Locator[Element] parent (E is bound by Element);

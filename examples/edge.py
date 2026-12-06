@@ -92,6 +92,6 @@ def edge_window() -> Locator[Window]:
     """
     return desktop().child(
         ControlType.WINDOW,
-        by=NameMatches(rf"{re.escape(EDGE_PAGE_TITLE)}.*Edge"),
         scope=TreeScope.DIRECT,
+        refine=NameMatches(rf"{re.escape(EDGE_PAGE_TITLE)}.*Edge"),
     )

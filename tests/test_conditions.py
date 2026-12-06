@@ -3,7 +3,7 @@
 import re
 from typing import TYPE_CHECKING
 
-from juia.conditions import Criteria, NameContains, NameIs, NameMatches
+from juia.conditions import Criteria, NameContains, NameMatches
 from juia.enums import ControlType, PropertyId
 
 if TYPE_CHECKING:
@@ -71,22 +71,12 @@ def test_kwargs_never_need_post_filter() -> None:
     assert Criteria().needs_post_filter is False
 
 
-# -- NameIs (native matcher) -------------------------------------------------
-
-
-def test_name_is_is_native() -> None:
-    uia = FakeUia()
-    criteria = Criteria(by=NameIs("OK"))
-    assert criteria.to_native(uia) == ("prop", (PropertyId.NAME, "OK"))
-    assert criteria.needs_post_filter is False
-
-
 # -- NameContains (post-filter matcher) --------------------------------------
 
 
 def test_name_contains_is_post_filtered() -> None:
     uia = FakeUia()
-    criteria = Criteria(by=NameContains("foo"))
+    criteria = Criteria(refine=NameContains("foo"))
     # Contributes nothing to the native condition ...
     assert criteria.to_native(uia) == ("true",)
     assert uia.property_calls == []
@@ -107,29 +97,20 @@ def test_name_matches_accepts_str_and_pattern() -> None:
 
 def test_name_matches_is_post_filtered() -> None:
     uia = FakeUia()
-    criteria = Criteria(by=NameMatches(r"foo-\d+"))
+    criteria = Criteria(refine=NameMatches(r"foo-\d+"))
     assert criteria.to_native(uia) == ("true",)
     assert criteria.needs_post_filter is True
     assert criteria.matches(_reader(**{str(PropertyId.NAME): "x foo-42 y"})) is True
     assert criteria.matches(_reader(**{str(PropertyId.NAME): "foobar"})) is False
 
 
-# -- kwargs + by combined ----------------------------------------------------
+# -- kwargs + refine combined -------------------------------------------------
 
 
 def test_by_matcher_combines_with_native_kwargs() -> None:
     uia = FakeUia()
-    criteria = Criteria(control_type=ControlType.WINDOW, by=NameContains("Edge"))
-    # Only the natively-matchable control_type is in the condition.
+    criteria = Criteria(control_type=ControlType.WINDOW, refine=NameContains("Edge"))
+    # Only the natively-matchable control_type is in the condition; refine= is always
+    # a post-filter and never contributes to the native condition.
     assert criteria.to_native(uia) == ("prop", (PropertyId.CONTROL_TYPE, int(ControlType.WINDOW)))
     assert criteria.needs_post_filter is True
-
-
-def test_native_by_matcher_added_to_and() -> None:
-    uia = FakeUia()
-    criteria = Criteria(control_type=ControlType.BUTTON, by=NameIs("OK"))
-    result = criteria.to_native(uia)
-    assert result[0] == "and"
-    assert (PropertyId.CONTROL_TYPE, int(ControlType.BUTTON)) in uia.property_calls
-    assert (PropertyId.NAME, "OK") in uia.property_calls
-    assert criteria.needs_post_filter is False

@@ -128,7 +128,7 @@ def test_find_all_applies_post_filter() -> None:
     uia = FakeUia(
         results=[{PropertyId.NAME: "foobar"}, {PropertyId.NAME: "baz"}],
     )
-    elements = _locator(uia, by=NameContains("foo")).find_all()
+    elements = _locator(uia, refine=NameContains("foo")).find_all()
     assert [e.name for e in elements] == ["foobar"]
 
 

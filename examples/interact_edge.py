@@ -62,7 +62,7 @@ def main() -> None:
         # the many toolbar buttons in the Edge chrome). After a click the button's
         # text changes, so match either the initial or clicked name.
         page_btn = document_locator.child(
-            ControlType.BUTTON, by=NameMatches(r"Click me|Clicked \d+")
+            ControlType.BUTTON, refine=NameMatches(r"Click me|Clicked \d+")
         )
 
         # -- 1. Physical mouse click on the button ---------------------------
