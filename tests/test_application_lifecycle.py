@@ -20,12 +20,12 @@ from juia import Application
 from juia._process import ProcessIdentity, ProcessInfo
 from juia.exceptions import (
     ApplicationNotAttachedError,
+    ApplicationStillRunningError,
     ProcessNotFoundError,
     WaitTimeoutError,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
     from os import PathLike
 
 
@@ -123,14 +123,6 @@ class FakePopen:
         self.returncode = 1
 
 
-@pytest.fixture(autouse=True)
-def _no_orphaned_processes() -> Iterator[None]:
-    """Keep the module-level retirement list empty around every test."""
-    app_module._orphaned_processes.clear()
-    yield
-    app_module._orphaned_processes.clear()
-
-
 @pytest.fixture
 def backend(monkeypatch: pytest.MonkeyPatch) -> FakeProcessBackend:
     """Install the fake process layer and Win32 window helpers."""
@@ -158,6 +150,12 @@ def fake_popen_cls(monkeypatch: pytest.MonkeyPatch) -> type[FakePopen]:
     return FakePopen
 
 
+def _attached(pid: int) -> Application:
+    app = Application()
+    app.attach(pid)
+    return app
+
+
 # -- is_running -----------------------------------------------------------------
 
 
@@ -166,7 +164,7 @@ def test_is_running_is_false_while_unattached() -> None:
 
 
 def test_is_running_reads_the_live_pid(backend: FakeProcessBackend) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     assert app.is_running() is True
     backend.running_pids.discard(111)
     assert app.is_running() is False
@@ -177,7 +175,7 @@ def test_is_running_reads_the_live_pid(backend: FakeProcessBackend) -> None:
 
 
 def test_is_running_tracks_a_restart_via_reattach(backend: FakeProcessBackend) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     assert app.is_running() is True
     backend.running_pids.discard(111)
     backend.running_pids.add(222)
@@ -187,7 +185,7 @@ def test_is_running_tracks_a_restart_via_reattach(backend: FakeProcessBackend) -
 
 
 def test_pid_reuse_counts_as_not_running(backend: FakeProcessBackend) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     backend.create_times[111] = 999.0  # the pid now belongs to a different process
     assert app.is_running() is False
     app.kill()
@@ -198,8 +196,6 @@ def test_pid_reuse_counts_as_not_running(backend: FakeProcessBackend) -> None:
 def test_attach_validates_a_missing_pid() -> None:
     with pytest.raises(ProcessNotFoundError):
         Application().attach(999)
-    with pytest.raises(ProcessNotFoundError):
-        Application(pid=999)
 
 
 # -- exit_code / wait_for_exit --------------------------------------------------
@@ -214,7 +210,7 @@ def test_exit_code_is_none_while_running_or_unattached() -> None:
 
 
 def test_exit_code_of_exited_process(backend: FakeProcessBackend) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     backend.running_pids.clear()
     backend.exit_codes[111] = 7
     assert app.exit_code == 7
@@ -222,14 +218,14 @@ def test_exit_code_of_exited_process(backend: FakeProcessBackend) -> None:
 
 def test_wait_for_exit_returns_the_exit_code(backend: FakeProcessBackend) -> None:
     backend.wait_results[111] = 7
-    app = Application(pid=111)
+    app = _attached(111)
     assert app.wait_for_exit(timeout=0.01) == 7
 
 
 @pytest.mark.usefixtures("backend")
 def test_wait_for_exit_raises_on_timeout() -> None:
     with pytest.raises(WaitTimeoutError):
-        Application(pid=111).wait_for_exit(timeout=0.01)
+        _attached(111).wait_for_exit(timeout=0.01)
 
 
 def test_wait_for_exit_raises_when_unattached() -> None:
@@ -241,7 +237,7 @@ def test_wait_for_exit_of_an_already_gone_process_is_not_a_timeout(
     backend: FakeProcessBackend,
 ) -> None:
     """Exited before the wait started: no timeout error, but the code may be gone."""
-    app = Application(pid=111)
+    app = _attached(111)
     backend.running_pids.clear()
     assert app.wait_for_exit(timeout=0.01) is None
 
@@ -249,7 +245,7 @@ def test_wait_for_exit_of_an_already_gone_process_is_not_a_timeout(
 def test_wait_for_exit_of_an_already_gone_process_with_known_code(
     backend: FakeProcessBackend,
 ) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     backend.running_pids.clear()
     backend.exit_codes[111] = 3
     assert app.wait_for_exit(timeout=0.01) == 3
@@ -259,12 +255,12 @@ def test_wait_for_exit_of_an_already_gone_process_with_known_code(
 
 
 def test_kill_terminates_the_live_pid(backend: FakeProcessBackend) -> None:
-    Application(pid=111).kill()
+    _attached(111).kill()
     assert backend.terminated_pids == [111]
 
 
 def test_kill_follows_a_restart(backend: FakeProcessBackend) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     backend.running_pids = {222}
     app.attach(222)
     app.kill()
@@ -272,7 +268,7 @@ def test_kill_follows_a_restart(backend: FakeProcessBackend) -> None:
 
 
 def test_kill_is_a_noop_for_an_exited_process(backend: FakeProcessBackend) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     backend.running_pids.clear()
     app.kill()
     assert backend.terminated_pids == []
@@ -290,7 +286,7 @@ def test_close_posts_wm_close_to_every_top_level_window(
     backend: FakeProcessBackend,
 ) -> None:
     backend.wait_results[111] = 0  # it exits as requested
-    app = Application(pid=111)
+    app = _attached(111)
     assert app.close(timeout=0.01) is True
     assert backend.posted == [101, 102]
     assert backend.terminated_pids == []
@@ -298,7 +294,7 @@ def test_close_posts_wm_close_to_every_top_level_window(
 
 def test_close_targets_the_live_pids_windows(backend: FakeProcessBackend) -> None:
     backend.windows = {111: [11], 222: [22]}
-    app = Application(pid=111)
+    app = _attached(111)
     backend.running_pids = {222}
     app.attach(222)
     app.close(timeout=0.01, kill_if_close_fails=False)
@@ -306,13 +302,13 @@ def test_close_targets_the_live_pids_windows(backend: FakeProcessBackend) -> Non
 
 
 def test_close_escalates_to_kill_on_timeout(backend: FakeProcessBackend) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     assert app.close(timeout=0.01) is False
     assert backend.terminated_pids == [111]
 
 
 def test_close_can_leave_the_process_running(backend: FakeProcessBackend) -> None:
-    app = Application(pid=111)
+    app = _attached(111)
     assert app.close(timeout=0.01, kill_if_close_fails=False) is False
     assert backend.terminated_pids == []
 
@@ -462,31 +458,35 @@ def test_lifecycle_follows_a_restart(fake_popen_cls: type[FakePopen]) -> None:
     assert app.exit_code is None  # fresh process, no stale code
 
 
-def test_attach_retires_a_still_running_launched_process(
+def test_attach_requires_the_launched_process_to_be_closed(
     fake_popen_cls: type[FakePopen], backend: FakeProcessBackend
 ) -> None:
-    """Attaching elsewhere drops the launched child from this handle."""
     app = Application()
     app.start("myapp.exe")
     first = fake_popen_cls.created[-1]
 
+    with pytest.raises(ApplicationStillRunningError):
+        app.attach(111)
+    assert app.process_id == first.pid
+
+    app.kill()
     app.attach(111)
-
-    assert app.is_running() is True  # answered by the Win32-by-pid path now
+    assert app.process_id == 111
+    assert app.is_running() is True
     assert backend.liveness_calls == [111]
-    # The still-running child is kept referenced (no ResourceWarning when it is
-    # eventually collected) but no longer belongs to this handle.
-    assert app_module._orphaned_processes == [first]
 
 
-def test_restarting_retires_the_previous_launched_process(
+def test_start_requires_the_previous_launched_process_to_be_closed(
     fake_popen_cls: type[FakePopen],
 ) -> None:
     app = Application()
     app.start("myapp.exe")
     first = fake_popen_cls.created[-1]
 
-    app.start("myapp.exe")  # restart without killing: the old one still runs
+    with pytest.raises(ApplicationStillRunningError):
+        app.start("myapp.exe")
+    assert len(fake_popen_cls.created) == 1  # the failed start launched nothing
 
+    app.kill()
+    app.start("myapp.exe")
     assert app.process_id != first.pid
-    assert app_module._orphaned_processes == [first]

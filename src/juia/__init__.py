@@ -24,6 +24,7 @@ from juia.enums import (
 )
 from juia.exceptions import (
     ApplicationNotAttachedError,
+    ApplicationStillRunningError,
     ComCallError,
     ElementAmbiguousError,
     ElementNotAvailableError,
@@ -67,6 +68,7 @@ __all__ = [
     "AnnotationType",
     "Application",
     "ApplicationNotAttachedError",
+    "ApplicationStillRunningError",
     "Button",
     "CheckBox",
     "Color",

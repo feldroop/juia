@@ -92,7 +92,7 @@ def is_running(identity: ProcessIdentity) -> bool:
         # Access denied means the pid still exists but cannot be inspected.
         # Treat it as running (best effort); identity remains unknown.
         return True
-    return _same_process(process, identity)
+    return _is_same_generation(process, identity)
 
 
 def exit_code(identity: ProcessIdentity) -> int | None:
@@ -105,7 +105,7 @@ def exit_code(identity: ProcessIdentity) -> int | None:
         process = psutil.Process(identity.pid)
     except psutil.NoSuchProcess, psutil.AccessDenied:
         return None
-    if not _same_process(process, identity):
+    if not _is_same_generation(process, identity):
         return None
     try:
         return process.wait(timeout=0)
@@ -123,7 +123,7 @@ def wait(identity: ProcessIdentity, timeout_ms: int | None) -> int | None:
         process = psutil.Process(identity.pid)
     except psutil.NoSuchProcess, psutil.AccessDenied:
         return None
-    if not _same_process(process, identity):
+    if not _is_same_generation(process, identity):
         return None
     timeout = None if timeout_ms is None else timeout_ms / 1000
     try:
@@ -138,7 +138,7 @@ def kill(identity: ProcessIdentity) -> bool:
         process = psutil.Process(identity.pid)
     except psutil.NoSuchProcess, psutil.AccessDenied:
         return False
-    if not _same_process(process, identity):
+    if not _is_same_generation(process, identity):
         return False
     try:
         process.kill()
@@ -154,11 +154,7 @@ def find_processes_by_image(executable: str | os.PathLike[str]) -> list[ProcessI
     (case-insensitively); a bare file name matches on the image name alone. This
     mirrors FlaUI's attach-by-name while still allowing exact path targeting.
     """
-    requested = Path(executable)
-    name = requested.name.casefold()
-    # TODO: why do we do this has_directory/target stuff?
-    has_directory = requested.parent != Path()
-    target = str(requested.resolve()).casefold() if has_directory else None
+    wanted_name, wanted_path = _image_query(executable)
 
     with _PROCESS_ITER_LOCK:
         processes = list(psutil.process_iter())
@@ -169,18 +165,29 @@ def find_processes_by_image(executable: str | os.PathLike[str]) -> list[ProcessI
             image_path = process.exe()
         except psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess:
             continue
-        if image_name.casefold() != name:
+        if image_name.casefold() != wanted_name:
             continue
-        if target is not None:
-            try:
-                resolved = str(Path(image_path).resolve()).casefold()
-            except OSError, ValueError:
-                continue
-            if resolved != target:
-                continue
+        if wanted_path is not None and _resolved_path(image_path) != wanted_path:
+            continue
         matches.append(ProcessInfo(process.pid, image_path))
     matches.sort(key=lambda info: info.pid)
     return matches
+
+
+def _image_query(executable: str | os.PathLike[str]) -> tuple[str, str | None]:
+    """Return the image name and, for a path with a directory, the full-path target."""
+    requested = Path(executable)
+    name = requested.name.casefold()
+    if requested.parent == Path():
+        return name, None
+    return name, str(requested.resolve()).casefold()
+
+
+def _resolved_path(path: str) -> str | None:
+    try:
+        return str(Path(path).resolve()).casefold()
+    except OSError, ValueError:
+        return None
 
 
 def _create_time(process: psutil.Process) -> float | None:
@@ -190,9 +197,10 @@ def _create_time(process: psutil.Process) -> float | None:
         return None
 
 
-# TODO: this should be renamed or also check the pid
-def _same_process(process: psutil.Process, identity: ProcessIdentity) -> bool:
-    """Whether ``process`` is the generation recorded in ``identity``."""
+def _is_same_generation(process: psutil.Process, identity: ProcessIdentity) -> bool:
+    """Whether ``process`` has the same pid and creation time as ``identity``."""
+    if process.pid != identity.pid:
+        return False
     if identity.create_time is None:
         return True
     try:

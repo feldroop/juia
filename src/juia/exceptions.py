@@ -13,6 +13,10 @@ class ApplicationNotAttachedError(JuiaError):
     """An app-scoped locator was resolved while its Application is unattached."""
 
 
+class ApplicationStillRunningError(JuiaError):
+    """A new attach/start was attempted while the launched process still runs."""
+
+
 class ProcessNotFoundError(JuiaError):
     """No running process matched the requested pid or executable image."""
 
