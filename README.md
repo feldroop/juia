@@ -1,59 +1,50 @@
-# juia
+# juia - Just UI Automation
 
-juia (Just UIA) — a modern, statically-typed GUI automation library for Windows,
-built as a thin wrapper around the latest Microsoft UI Automation (UIA) client
-APIs (`CUIAutomation8` / `IUIAutomation6`).
+`juia` is a GUI automation library for Windows, designed for automated testing
+of native applications.
+It aims to be a modern successor to the [`pywinauto`](https://github.com/pywinauto/pywinauto) library. Other inspirations are [`FlaUI`](https://github.com/FlaUI/FlaUI) and [`playwright`](https://playwright.dev/)
 
-## Design
+Please consult the [feature set docs](docs/FEATURE_SET.md) for the current state of the library, and the [roadmap](docs/ROADMAP.md) for upcoming features.
 
-- **Windows-only**, Python 3.14+, based on `comtypes`.
-- **Thin wrapper around UIA**: names and the object model mirror UIA.
-- **No dynamic attributes**: every method is statically defined and typed.
-- **Composition over inheritance**: controls compose an `Element`; capabilities
-  (patterns) are composed capability objects.
-- **DPI-aware at import**: juia switches the process to Per-Monitor V2 DPI
-  awareness (like pywinauto), so all screen coordinates are physical pixels on
-  mixed-DPI multi-monitor setups. This is a process-wide, one-shot setting that
-  Windows requires before any window is created; a warning is logged if it cannot
-  be applied.
+## Design Goals
 
-## Quick example
+- **Ease-of-Use**: Strongly typed, simple, modern Python API.
+- **Scalability**: The target use-case is testing large applications and writing static [page object models](https://playwright.dev/docs/pom).
+- **Debuggability**: Provide context about UI state on errors, helpful messages, good logging, and a dedicated debug mode.
+- **Robustness**: Built-in, configurable library behavior to prevent test flakiness.
+- **Performance**: Do not make test execution slower than it has to be.
+- **No abstraction loss**: Deliberately single-platform, single-backend ([Microsoft UI Automation](https://learn.microsoft.com/en-us/windows/win32/winauto/entry-uiauto-win32)).
+- **Excellent Documentation**: Separate between concise, focused human-targeted docs, and AI-targeted detailed instructions/guidelines.
 
-```python
-from juia import ControlType, Locator
-
-desktop = Locator.desktop()
-calc = desktop.child(ControlType.WINDOW, name="Calculator")
-calc.child(ControlType.BUTTON, automation_id="num5Button").find().invoke()
-```
-
-## Logging
-
-juia logs through the standard `logging` module under `juia.*` logger names
-(`juia.locator`, `juia.element`, ...) and configures nothing itself — attach
-your own handlers to see records:
+## Code Example
 
 ```python
-import logging
+from juia import Application, ControlType
 
-logging.basicConfig(level=logging.DEBUG)
+# controlling your app lifecycle through juia allows 
+# dynamically scoping locators to the process id of 
+# the currently running app instance (optional feature).
+my_app = Application()
+
+
+# static page object model with locators
+class LoginPage:
+    window = my_app.window(name="MyApp")
+    username = window.child(ControlType.EDIT, automation_id="username")
+    sign_in = window.child(ControlType.BUTTON, name="Sign in")
+
+
+my_app.start(r"C:\Path\To\MyApp.exe")
+LoginPage.username.find().value = "alice"
+LoginPage.sign_in.find().invoke()
 ```
 
-Everything is DEBUG — actions (clicks, typing, invokes) and forensics (find
-summaries, property reads, COM failures) alike; WARNING is reserved for
-recovered oddities. comtypes is chatty at DEBUG:
-`logging.getLogger("comtypes").setLevel(logging.WARNING)`.
+More examples can be found in [`examples/`](examples/README.md).
 
-## Status
+## Development
 
-Phase 1 (the core vertical slice) is complete and the library has grown well
-beyond it: typed controls (Button, TextBox, CheckBox, Window, Slider), patterns
-(Invoke, Value, Toggle, RangeValue), the full typed property surface, composable
-waits, physical mouse/keyboard input, screenshots and debug drawing, subtree
-dumps, `Application` process lifecycle, and process-scoped locators.
+We use `uv` for project management, `ty` for type checking and `ruff` for linting/formatting.
 
-## Examples
+## License
 
-See [`examples/`](examples/README.md) for runnable scripts that drive real
-applications (Microsoft Edge) end-to-end — subtree printing, physical mouse
-clicks, and keyboard typing.
+MIT
