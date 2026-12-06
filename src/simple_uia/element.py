@@ -13,9 +13,12 @@ memoized, so values reflect the current UI state.
 import sys
 from typing import TYPE_CHECKING, Self
 
+from simple_uia import mouse
 from simple_uia._com.uia import NativeElement, Uia, control_type_of
 from simple_uia.enums import ControlType, PropertyId
-from simple_uia.geometry import Rectangle
+from simple_uia.exceptions import NoClickablePointError
+from simple_uia.geometry import Point, Rectangle
+from simple_uia.mouse import MouseButton
 from simple_uia.patterns.registry import Patterns
 from simple_uia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
 
@@ -65,6 +68,45 @@ class Element:
     def patterns(self) -> Patterns:
         """Lazy accessor for this element's control patterns."""
         return Patterns(self._uia, self._native)
+
+    # -- Physical mouse interaction ------------------------------------------
+
+    def clickable_point(self) -> Point:
+        """Return a screen point suitable for clicking this element.
+
+        Prefers UIA's ``GetClickablePoint`` (which accounts for the element being
+        partially obscured); falls back to the centre of the bounding rectangle
+        when UIA reports no clickable point. Raises :class:`NoClickablePointError`
+        if neither is available (e.g. the element is off-screen with an empty
+        rectangle).
+        """
+        point = self._uia.get_clickable_point(self._native)
+        if point is not None:
+            return Point(*point)
+        rect = self.bounding_rectangle
+        if rect.width <= 0 or rect.height <= 0:
+            raise NoClickablePointError(
+                "Element has no UIA clickable point and an empty bounding rectangle."
+            )
+        return rect.center
+
+    def click(self, button: MouseButton = MouseButton.LEFT) -> None:
+        """Physically click this element with a synthesized mouse click.
+
+        Moves the cursor to the element's :meth:`clickable_point` and clicks. This
+        does **not** focus the element first -- call :meth:`focus` explicitly if the
+        target needs focus. For a lightweight, cursor-free action, prefer the
+        control's pattern method (e.g. :meth:`Button.invoke`).
+        """
+        mouse.click(button, self.clickable_point())
+
+    def double_click(self, button: MouseButton = MouseButton.LEFT) -> None:
+        """Physically double-click this element (see :meth:`click`)."""
+        mouse.double_click(button, self.clickable_point())
+
+    def right_click(self) -> None:
+        """Physically right-click this element (see :meth:`click`)."""
+        mouse.right_click(self.clickable_point())
 
     # -- Searching beneath this element --------------------------------------
 

@@ -36,8 +36,15 @@ def _find_edge() -> str | None:
     return None
 
 
+#: A self-contained page with a distinctive <title> so we can locate the window by
+#: its title in the UIA tree.
+_DEFAULT_PAGE = (
+    "data:text/html,<title>simple-uia-edge-test</title><h1>simple-uia edge smoke test</h1>"
+)
+
+
 @contextmanager
-def edge() -> Iterator[subprocess.Popen[bytes]]:
+def edge(page: str = _DEFAULT_PAGE) -> Iterator[subprocess.Popen[bytes]]:
     """Launch a dedicated, isolated Edge instance and terminate it afterwards.
 
     Uses a throwaway user-data dir and a ``data:`` URL so the test needs no
@@ -51,9 +58,6 @@ def edge() -> Iterator[subprocess.Popen[bytes]]:
     if msedge is None:
         pytest.fail("msedge.exe is not available on this system")
 
-    # A self-contained page with a distinctive <title> so we can locate the
-    # window by its title in the UIA tree.
-    page = "data:text/html,<title>simple-uia-edge-test</title><h1>simple-uia edge smoke test</h1>"
     # ``ignore_cleanup_errors``: Edge may still hold file handles in the profile
     # dir for a moment after it is terminated, so best-effort cleanup avoids a
     # spurious PermissionError on Windows.
@@ -154,3 +158,39 @@ def test_edge_locator_element_roundtrip_finds_same_element() -> None:
         assert document_direct == document_via_element
         # And the round-tripped window locator resolves back to the same window.
         assert window.as_locator().find() == window
+
+
+#: A page whose only button relabels itself from "Click me" to "Clicked!" when
+#: activated. UIA exposes a button's visible text as its Name, so a physical click
+#: is observable purely through the UIA tree (no screenshot needed). Keeps the same
+#: <title> as the default page so ``_edge_window_locator`` still matches the window.
+_CLICK_PAGE = (
+    f"data:text/html,<title>{_PAGE_TITLE}</title>"
+    "<button onclick=\"this.textContent='Clicked!'\">Click me</button>"
+)
+
+
+def test_edge_physical_click_activates_a_web_button() -> None:
+    """A synthesized physical click on a real element triggers its behaviour.
+
+    Exercises the full physical-input path end to end: resolve the button element,
+    compute its clickable point, move the OS cursor there and click via SendInput,
+    then confirm the page reacted (the button's UIA Name changed).
+    """
+    from simple_uia import ControlType, NameIs, Poll
+
+    with edge(_CLICK_PAGE):
+        window = _edge_window_locator()
+
+        # Wait for the button to attach (Chromium builds the page a11y tree lazily),
+        # then physically click it -- no pattern invoke, a real cursor click.
+        button = window.child(ControlType.BUTTON, by=NameIs("Click me")).find(
+            wait=Poll(timeout=20.0)
+        )
+        button.click()
+
+        # The click must have relabeled the button; poll for the new Name.
+        clicked = window.child(ControlType.BUTTON, by=NameIs("Clicked!")).find(
+            wait=Poll(timeout=10.0)
+        )
+        assert clicked.name == "Clicked!"

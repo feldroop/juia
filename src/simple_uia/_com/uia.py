@@ -88,6 +88,17 @@ class Uia:
     def elements_equal(self, left: NativeElement, right: NativeElement) -> bool:
         return bool(com_call(lambda: self._iuia.CompareElements(left, right)))
 
+    def get_clickable_point(self, element: NativeElement) -> tuple[int, int] | None:
+        """Return the element's clickable point, or ``None`` if it has none.
+
+        ``IUIAutomationElement::GetClickablePoint`` returns a point and a BOOL that
+        is false when the element exposes no clickable point.
+        """
+        point, got = com_call(element.GetClickablePoint)
+        if not got:
+            return None
+        return int(point.x), int(point.y)
+
     # -- Pattern access ------------------------------------------------------
 
     def get_pattern(self, element: NativeElement, pattern_id: PatternId) -> NativeElement | None:
