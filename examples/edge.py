@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from juia import ControlType, Locator, Matches, TreeScope, desktop
+from juia import ControlType, Locator, Matches, TreeScope
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -90,7 +90,7 @@ def edge_window() -> Locator[Window]:
     window title varies across Edge versions/locales (there is even a zero-width
     space inside "Microsoft Edge"), so we match it with a regex.
     """
-    return desktop().child(
+    return Locator.desktop().child(
         ControlType.WINDOW,
         scope=TreeScope.CHILDREN,
         name=Matches(rf"{re.escape(EDGE_PAGE_TITLE)}.*Edge"),

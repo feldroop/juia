@@ -41,6 +41,12 @@ class Uia(Protocol):
 
     def root_element(self) -> NativeElement: ...
 
+    def element_from_point(self, x: int, y: int) -> NativeElement: ...
+
+    def element_from_handle(self, hwnd: int) -> NativeElement: ...
+
+    def focused_element(self) -> NativeElement: ...
+
     # -- Conditions ----------------------------------------------------------
 
     def true_condition(self) -> NativeCondition: ...
@@ -102,6 +108,32 @@ class _Uia:
     def root_element(self) -> NativeElement:
         """Return the desktop root element."""
         return com_call(self._iuia.GetRootElement)
+
+    def element_from_point(self, x: int, y: int) -> NativeElement:
+        """Return the element at screen coordinates ``(x, y)``.
+
+        Wraps ``IUIAutomation::ElementFromPoint``. The point is in physical
+        screen coordinates (same space as ``GetCursorPos`` / juia's
+        :class:`~juia.geometry.Point`).
+        """
+        from ctypes.wintypes import tagPOINT
+
+        return com_call(lambda: self._iuia.ElementFromPoint(tagPOINT(x, y)))
+
+    def element_from_handle(self, hwnd: int) -> NativeElement:
+        """Return the UIA element for a Win32 window handle.
+
+        Wraps ``IUIAutomation::ElementFromHandle``. The handle is an ``HWND``
+        (the int form used by :data:`~juia.enums.PropertyId.NATIVE_WINDOW_HANDLE`).
+        """
+        return com_call(lambda: self._iuia.ElementFromHandle(hwnd))
+
+    def focused_element(self) -> NativeElement:
+        """Return the element that currently has keyboard focus.
+
+        Wraps ``IUIAutomation::GetFocusedElement``.
+        """
+        return com_call(self._iuia.GetFocusedElement)
 
     # -- Conditions ----------------------------------------------------------
 

@@ -94,9 +94,9 @@ def _edge_window_locator() -> Locator[Window]:
     ``.find()``. The full window title varies across Edge versions/locales, so we
     match it with a regex matcher.
     """
-    from juia import ControlType, Matches, TreeScope, desktop
+    from juia import ControlType, Matches, TreeScope
 
-    return desktop().child(
+    return Locator.desktop().child(
         ControlType.WINDOW,
         scope=TreeScope.CHILDREN,
         name=Matches(rf"{re.escape(_PAGE_TITLE)}.*Edge"),
@@ -248,7 +248,7 @@ def test_edge_screenshot_captures_window() -> None:
     """Element.screenshot() captures the Edge window as a Pillow image.
 
     Resolves the Edge window, takes a screenshot, and verifies the resulting
-    Pillow image has non-zero dimensions (the screenshot captures at physical
+    Pillow image has non-zero dimensions (the screenshot is captured at physical
     resolution under thread-level per-monitor DPI awareness, so dimensions may
     exceed the logical bounding rectangle on high-DPI displays).
     """
@@ -265,3 +265,65 @@ def test_edge_screenshot_captures_window() -> None:
         # assert it's a real, non-empty capture.
         assert image.width > 100, f"Image width too small: {image.width}"
         assert image.height > 100, f"Image height too small: {image.height}"
+
+
+# -- Element.from_X round-trips ---------------------------------------------
+
+
+def test_edge_from_point_round_trips_to_same_element() -> None:
+    """Element.from_point(clickable_point) returns the same element.
+
+    Resolves the Edge window, reads its clickable point, then asks UIA which
+    element is at those screen coordinates. The result must be the same element
+    (equality is by UIA RuntimeId).
+    """
+    from juia import Element
+
+    with edge():
+        window = _edge_window_locator().find(wait=WAIT)
+
+        point = window.clickable_point()
+        found = Element.from_point(point.x, point.y)
+
+        assert found == window
+
+
+def test_edge_from_handle_round_trips_to_same_element() -> None:
+    """Element.from_handle(hwnd) returns the same element as the window.
+
+    Resolves the Edge window, reads its native HWND, then wraps it back via
+    ElementFromHandle. The result must be the same element.
+    """
+    from juia import Element
+
+    with edge():
+        window = _edge_window_locator().find(wait=WAIT)
+
+        hwnd = window.native_window_handle
+        assert hwnd != 0, "Edge window should expose a non-zero native window handle"
+
+        found = Element.from_handle(hwnd)
+        assert found == window
+
+
+def test_edge_focused_round_trips_after_focus() -> None:
+    """Element.focused() returns the element that was just focused.
+
+    Focuses an EDIT field via UIA SetFocus, then retrieves the focused element.
+    The result must be the same element (equality is by UIA RuntimeId).
+    """
+    from juia import ControlType, Element
+
+    with edge(_TYPE_PAGE):
+        window_locator = _edge_window_locator()
+
+        edit = window_locator.child(ControlType.EDIT, name="test-input-field").find(wait=WAIT)
+        edit.focus()
+
+        # UIA SetFocus is synchronous but the focus state may take a moment to
+        # propagate through the a11y tree; poll until focused() reports the edit.
+        focused = Poll(timeout=5.0).wait_for(
+            Element.focused,
+            lambda el: el == edit,
+        )
+        assert focused == edit

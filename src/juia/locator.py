@@ -20,7 +20,6 @@ returns a :class:`~juia.controls.button.Button`.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, cast, overload
 
-from juia._com.uia import Uia, _Uia
 from juia.conditions import Criteria, PropertyReader, StringMatch
 from juia.element import Element
 from juia.enums import ControlType, PropertyId, TreeScope
@@ -32,24 +31,11 @@ from juia.timing import (
 )
 
 if TYPE_CHECKING:
-    from juia._com.uia import NativeElement
+    from juia._com.uia import NativeElement, Uia
     from juia.controls.button import Button
     from juia.controls.check_box import CheckBox
     from juia.controls.text_box import TextBox
     from juia.controls.window import Window
-
-
-def desktop() -> Locator[Element]:
-    """The root of the UI Automation tree and entry point for all locators."""
-    uia = _Uia()
-    root_element = Element(uia, uia.root_element())
-    return Locator(
-        uia,
-        Element,
-        root=_PinnedRoot(root_element),
-        criteria=Criteria(),
-        scope=TreeScope.DESCENDANTS,
-    )
 
 
 # -- Locator roots -----------------------------------------------------------
@@ -59,7 +45,7 @@ def desktop() -> Locator[Element]:
 #
 #   * _PinnedRoot -- pinned to an already-resolved live Element. The locator
 #     resolves directly *to* that element (identity, no search). The desktop is
-#     just this case pinned to the UIA root element (see Desktop).
+#     just this case pinned to the UIA root element (see Locator.desktop).
 #   * _ParentRoot -- anchored beneath another locator. The locator resolves its
 #     parent, then *searches* beneath it for its own criteria.
 #
@@ -116,6 +102,27 @@ class Locator[E: Element]:
         self._root = root
         self._criteria = criteria
         self._scope = scope
+
+    @classmethod
+    def desktop(cls) -> Locator[Element]:
+        """The root of the UI Automation tree and entry point for all locators.
+
+        Resolves the desktop root element eagerly (one COM call) and returns a
+        :class:`Locator` pinned to it. ``Locator.desktop().child(...)`` searches
+        beneath the desktop; ``Locator.desktop().find()`` returns the desktop
+        element itself.
+        """
+        from juia._com.uia import _Uia
+
+        uia = _Uia()
+        root_element = Element(uia, uia.root_element())
+        return Locator(
+            uia,
+            Element,
+            root=_PinnedRoot(root_element),
+            criteria=Criteria(),
+            scope=TreeScope.DESCENDANTS,
+        )
 
     # -- Building child specs (no COM) --------------------------------------
 

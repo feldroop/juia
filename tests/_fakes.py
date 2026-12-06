@@ -37,12 +37,27 @@ class FakeUia:
         self.true_calls = 0
         self.find_all_calls = 0
         self.root_calls = 0
+        self.from_point_calls: list[tuple[int, int]] = []
+        self.from_handle_calls: list[int] = []
+        self.focused_calls = 0
 
     # -- Roots ---------------------------------------------------------------
 
     def root_element(self) -> dict[object, object]:
         self.root_calls += 1
         return {"root": True}
+
+    def element_from_point(self, x: int, y: int) -> dict[object, object]:
+        self.from_point_calls.append((x, y))
+        return {"from_point": (x, y)}
+
+    def element_from_handle(self, hwnd: int) -> dict[object, object]:
+        self.from_handle_calls.append(hwnd)
+        return {"from_handle": hwnd}
+
+    def focused_element(self) -> dict[object, object]:
+        self.focused_calls += 1
+        return {"focused": True}
 
     # -- Conditions ----------------------------------------------------------
 

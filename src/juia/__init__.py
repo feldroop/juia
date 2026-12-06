@@ -27,7 +27,7 @@ from juia.exceptions import (
 from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence
 from juia.keyboard import Key
-from juia.locator import Locator, desktop
+from juia.locator import Locator
 from juia.mouse import MouseButton
 from juia.patterns.toggle import ToggleState
 from juia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
@@ -81,7 +81,6 @@ __all__ = [
     "collect_subtree",
     "default_find_all_wait",
     "default_find_wait",
-    "desktop",
     "draw",
     "keyboard",
     "mouse",

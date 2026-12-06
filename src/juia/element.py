@@ -51,6 +51,67 @@ class Element:
         self._native = native
         self._patterns = Patterns(uia, native)
 
+    # -- Element resolution from external sources ---------------------------
+
+    @classmethod
+    def from_point(cls, x: int, y: int) -> Element:
+        """Return the element at screen coordinates ``(x, y)``.
+
+        Wraps ``IUIAutomation::ElementFromPoint``. The point is in physical
+        screen coordinates -- the same space as :func:`juia.mouse.get_position`
+        and :class:`juia.geometry.Point`. Use this for hit-testing: "what is
+        under the cursor right now?".
+
+        Returns the element wrapped in its typed control class (e.g.
+        :class:`Button`) when the control type is known, falling back to a
+        generic :class:`Element`. Call against a subclass to force the wrapper
+        type (rarely needed).
+        """
+        from juia._com.uia import _Uia
+
+        uia = _Uia()
+        native = uia.element_from_point(x, y)
+        return cls._wrap(uia, native)
+
+    @classmethod
+    def from_handle(cls, hwnd: int) -> Element:
+        """Return the UIA element for a Win32 window handle (``HWND``).
+
+        Wraps ``IUIAutomation::ElementFromHandle``. Bridges from HWND-based code
+        (e.g. :func:`win32gui.FindWindow`, ``GetForegroundWindow``) into UIA.
+        The handle is the int form used by
+        :attr:`~juia.enums.PropertyId.NATIVE_WINDOW_HANDLE`.
+
+        Returns the element wrapped in its typed control class when known.
+        """
+        from juia._com.uia import _Uia
+
+        uia = _Uia()
+        native = uia.element_from_handle(hwnd)
+        return cls._wrap(uia, native)
+
+    @classmethod
+    def focused(cls) -> Element:
+        """Return the element that currently has keyboard focus.
+
+        Wraps ``IUIAutomation::GetFocusedElement``. Useful for asserting which
+        element receives synthesized input, or for "type into the focused field"
+        flows. Returns the element wrapped in its typed control class when known.
+        """
+        from juia._com.uia import _Uia
+
+        uia = _Uia()
+        native = uia.focused_element()
+        return cls._wrap(uia, native)
+
+    @staticmethod
+    def _wrap(uia: Uia, native: NativeElement) -> Element:
+        """Wrap a native element in its typed control class, or a generic Element."""
+        from juia.controls.registry import control_class_for
+
+        element_cls = control_class_for(control_type_of(uia, native))
+        return element_cls(uia, native)
+
     # -- Common properties ---------------------------------------------------
 
     @property
