@@ -1,5 +1,5 @@
 [build-system]
-requires = ["uv_build>=0.13.8,<0.14"]
+requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
 
 [project]
@@ -26,10 +26,6 @@ dependencies = ["comtypes>=1.5", "Pillow>=13.0", "psutil>=7.2"]
 
 [dependency-groups]
 dev = ["pytest>=9.2", "ruff>=0.17.5", "ty>=0.0.104", "types-psutil>=7.2.2.20261111"]
-
-[tool.uv]
-default-groups = ["dev"]
-environments = ["sys_platform == 'win32'"]
 
 [tool.pytest]
 addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not e2e"]
