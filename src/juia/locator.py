@@ -18,7 +18,7 @@ returns a :class:`~juia.controls.button.Button`.
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal, overload
+from typing import TYPE_CHECKING, Literal, cast, overload
 
 from juia._com.uia import Uia
 from juia.conditions import Criteria, Match
@@ -197,8 +197,8 @@ class Locator[E: Element]:
         )
         element_cls = control_class_for(control_type)
         # A Locator[E] serves as a Locator[Element] parent (E is bound by Element);
-        # Locator is invariant, so this widening needs an explicit ignore.
-        parent: Locator[Element] = self  # ty: ignore[invalid-assignment]
+        # Locator is invariant, so this widening needs an explicit cast.
+        parent = cast("Locator[Element]", self)
         return Locator(
             self._uia,
             element_cls,

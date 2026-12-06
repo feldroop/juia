@@ -146,7 +146,7 @@ class Element:
           :class:`PatternNotSupportedError` if ValuePattern is absent.
         """
         self.focus()
-        self._maybe_clear(clear_before)
+        self._maybe_clear(clear_before=clear_before)
 
         effective_pause = keyboard.default_pause if pause is None else pause
         for step in sequence.steps:
@@ -173,7 +173,7 @@ class Element:
         """
         self.enter(KeySequence.text(text), clear_before=clear_before, pause=pause)
 
-    def _maybe_clear(self, clear_before: bool | None) -> None:  # noqa: FBT001
+    def _maybe_clear(self, *, clear_before: bool | None) -> None:
         """Clear the element per the tri-state ``clear_before`` semantics.
 
         Only ever uses ``ValuePattern.SetValue("")`` (the synchronous, safe

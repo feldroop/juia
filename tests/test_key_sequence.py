@@ -71,4 +71,6 @@ def test_instance_method_text_appends() -> None:
 
 def test_keys_are_converted_to_int() -> None:
     seq = KeySequence.chord(Key.CONTROL, Key.KEY_C)
-    assert all(isinstance(k, int) for k in seq.steps[0].keys)  # ty: ignore[unresolved-attribute]
+    step = seq.steps[0]
+    assert isinstance(step, _ChordStep)
+    assert all(isinstance(k, int) for k in step.keys)

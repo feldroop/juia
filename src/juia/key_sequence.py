@@ -73,7 +73,7 @@ class _SequenceMethod:
             # Class-level access: start from an empty sequence.
 
             def classmethod_call(*args: object) -> KeySequence:
-                return build(KeySequence(steps=()), *args)  # type: ignore[arg-type]
+                return build(KeySequence(steps=()), *args)
 
             classmethod_call.__doc__ = self.__doc__
             classmethod_call.__name__ = self.__name__
@@ -81,7 +81,7 @@ class _SequenceMethod:
 
         # Instance-level access: append to this instance.
         def method_call(*args: object) -> KeySequence:
-            return build(instance, *args)  # type: ignore[arg-type]
+            return build(instance, *args)
 
         method_call.__doc__ = self.__doc__
         method_call.__name__ = self.__name__
