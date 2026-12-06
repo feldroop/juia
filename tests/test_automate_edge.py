@@ -217,7 +217,9 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
 
         # Type text using the KeySequence builder: clear (via ValuePattern),
         # type a string, then hit Tab to blur.
-        edit.enter(KeySequence.chord(Key.CONTROL, Key.KEY_A).text("juia typed this!").keys(Key.TAB))
+        edit.enter(
+            KeySequence().chord(Key.CONTROL, Key.KEY_A).text("juia typed this!").keys(Key.TAB)
+        )
 
         # Read back the value through UIA (ValuePattern, not Name — the Name is
         # the aria-label). The after_input_delay drain gives the target message

@@ -7,7 +7,7 @@ Demonstrates:
   * a **physical mouse click** on a real button (cursor moves, button reacts),
   * **keyboard typing** into a text field via ``Element.enter_text`` (focus +
     clear + SendInput keystrokes),
-  * a **key chord** (Ctrl+A) via ``KeySequence.chord(...)``,
+  * a **key chord** (Ctrl+A) via ``KeySequence().chord(...)``,
   * reading the result back through UIA (``ValuePattern.Value``).
 
 Delays are inserted between steps so you can watch each action happen.
@@ -108,7 +108,8 @@ def main() -> None:
         print("\n5. Replace text using KeySequence: Ctrl+A, type new text, Tab")
         _pause("sending Ctrl+A to select all, then typing replacement text")
         edit.enter(
-            KeySequence.chord(Key.CONTROL, Key.KEY_A)
+            KeySequence()
+            .chord(Key.CONTROL, Key.KEY_A)
             .text("Replaced via KeySequence!")
             .keys(Key.TAB)
         )

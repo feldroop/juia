@@ -93,7 +93,7 @@ def _make_enterable(
 
 def test_enter_focuses_first(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, _ = _make_enterable(monkeypatch)
-    element.enter(KeySequence.text("hi"))
+    element.enter(KeySequence().text("hi"))
     assert len(element._uia.focus_calls) == 1  # ty: ignore[unresolved-attribute]
 
 
@@ -105,7 +105,7 @@ def test_enter_text_calls_keyboard_type(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_enter_chord_calls_keyboard_hotkey(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, hotkey_calls = _make_enterable(monkeypatch)
-    element.enter(KeySequence.chord(Key.CONTROL, Key.KEY_C))
+    element.enter(KeySequence().chord(Key.CONTROL, Key.KEY_C))
     assert hotkey_calls == [[int(Key.CONTROL), int(Key.KEY_C)]]
 
 
@@ -118,7 +118,7 @@ def test_enter_keys_calls_keyboard_tap(monkeypatch: pytest.MonkeyPatch) -> None:
         "tap",
         lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005
     )
-    element.enter(KeySequence.keys(Key.ENTER, Key.TAB))
+    element.enter(KeySequence().keys(Key.ENTER, Key.TAB))
     assert tap_calls == [int(Key.ENTER), int(Key.TAB)]
 
 
@@ -131,7 +131,7 @@ def test_enter_mixed_sequence(monkeypatch: pytest.MonkeyPatch) -> None:
         lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005
     )
 
-    element.enter(KeySequence.chord(Key.CONTROL, Key.KEY_A).text("hello").keys(Key.ENTER))
+    element.enter(KeySequence().chord(Key.CONTROL, Key.KEY_A).text("hello").keys(Key.ENTER))
     assert hotkey_calls == [[int(Key.CONTROL), int(Key.KEY_A)]]
     assert type_calls == ["hello"]
     assert tap_calls == [int(Key.ENTER)]

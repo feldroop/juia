@@ -11,29 +11,29 @@ def test_empty_sequence_has_no_steps() -> None:
     assert seq.steps == ()
 
 
-def test_chord_classmethod_creates_one_step() -> None:
-    seq = KeySequence.chord(Key.CONTROL, Key.KEY_C)
+def test_chord_appends_one_step() -> None:
+    seq = KeySequence().chord(Key.CONTROL, Key.KEY_C)
     assert len(seq.steps) == 1
     assert isinstance(seq.steps[0], _ChordStep)
     assert seq.steps[0].keys == (int(Key.CONTROL), int(Key.KEY_C))
 
 
-def test_text_classmethod_creates_one_step() -> None:
-    seq = KeySequence.text("hello")
+def test_text_appends_one_step() -> None:
+    seq = KeySequence().text("hello")
     assert len(seq.steps) == 1
     assert isinstance(seq.steps[0], _TextStep)
     assert seq.steps[0].text == "hello"
 
 
-def test_keys_classmethod_creates_one_step() -> None:
-    seq = KeySequence.keys(Key.ENTER, Key.TAB)
+def test_keys_appends_one_step() -> None:
+    seq = KeySequence().keys(Key.ENTER, Key.TAB)
     assert len(seq.steps) == 1
     assert isinstance(seq.steps[0], _KeysStep)
     assert seq.steps[0].keys == (int(Key.ENTER), int(Key.TAB))
 
 
 def test_chaining_appends_steps() -> None:
-    seq = KeySequence.chord(Key.CONTROL, Key.KEY_A).text("hello").keys(Key.ENTER)
+    seq = KeySequence().chord(Key.CONTROL, Key.KEY_A).text("hello").keys(Key.ENTER)
     assert len(seq.steps) == 3
     assert isinstance(seq.steps[0], _ChordStep)
     assert isinstance(seq.steps[1], _TextStep)
@@ -41,7 +41,7 @@ def test_chaining_appends_steps() -> None:
 
 
 def test_builder_is_immable() -> None:
-    seq1 = KeySequence.text("a")
+    seq1 = KeySequence().text("a")
     seq2 = seq1.text("b")
     assert len(seq1.steps) == 1
     assert len(seq2.steps) == 2
@@ -49,28 +49,28 @@ def test_builder_is_immable() -> None:
 
 def test_chord_requires_at_least_one_key() -> None:
     with pytest.raises(ValueError, match="at least one key"):
-        KeySequence.chord()
+        KeySequence().chord()
 
 
 def test_keys_requires_at_least_one_key() -> None:
     with pytest.raises(ValueError, match="at least one key"):
-        KeySequence.keys()
+        KeySequence().keys()
 
 
-def test_instance_method_chord_appends() -> None:
-    seq = KeySequence.text("a").chord(Key.CONTROL, Key.KEY_C)
+def test_chord_appends_to_existing() -> None:
+    seq = KeySequence().text("a").chord(Key.CONTROL, Key.KEY_C)
     assert len(seq.steps) == 2
     assert isinstance(seq.steps[1], _ChordStep)
 
 
-def test_instance_method_text_appends() -> None:
-    seq = KeySequence.chord(Key.CONTROL, Key.KEY_A).text("replaced")
+def test_text_appends_to_existing() -> None:
+    seq = KeySequence().chord(Key.CONTROL, Key.KEY_A).text("replaced")
     assert len(seq.steps) == 2
     assert isinstance(seq.steps[1], _TextStep)
 
 
 def test_keys_are_converted_to_int() -> None:
-    seq = KeySequence.chord(Key.CONTROL, Key.KEY_C)
+    seq = KeySequence().chord(Key.CONTROL, Key.KEY_C)
     step = seq.steps[0]
     assert isinstance(step, _ChordStep)
     assert all(isinstance(k, int) for k in step.keys)

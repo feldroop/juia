@@ -21,9 +21,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, cast, overload
 
 from juia._com.uia import Uia
-from juia.conditions import Criteria, Match
+from juia.conditions import Criteria, Match, PropertyReader
 from juia.element import Element
-from juia.enums import ControlType, TreeScope
+from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import ElementAmbiguousError, ElementNotFoundError
 from juia.timing import (
     WaitStrategy,
@@ -82,6 +82,15 @@ class _ParentRoot:
 
 
 Root = _PinnedRoot | _ParentRoot
+
+
+def _make_reader(uia: Uia, native: NativeElement) -> PropertyReader:
+    """Build a :class:`~juia.conditions.PropertyReader` over ``native`` via ``uia``."""
+
+    def read(property_id: PropertyId, /) -> object:
+        return uia.get_property(native, property_id)
+
+    return read
 
 
 class Locator[E: Element]:
@@ -262,9 +271,7 @@ class Locator[E: Element]:
         if not self._criteria.needs_post_filter:
             return natives
         return [
-            native
-            for native in natives
-            if self._criteria.matches(lambda pid, n=native: self._uia.get_property(n, pid))
+            native for native in natives if self._criteria.matches(_make_reader(self._uia, native))
         ]
 
     def _resolve_one(self) -> NativeElement:

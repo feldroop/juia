@@ -167,11 +167,11 @@ class Element:
         clear_before: bool | None = None,
         pause: float | None = None,
     ) -> None:
-        """Shortcut for ``enter(KeySequence.text(text), ...)``.
+        """Shortcut for ``enter(KeySequence().text(text), ...)``.
 
         The common "type this text into this field" case.
         """
-        self.enter(KeySequence.text(text), clear_before=clear_before, pause=pause)
+        self.enter(KeySequence().text(text), clear_before=clear_before, pause=pause)
 
     def _maybe_clear(self, *, clear_before: bool | None) -> None:
         """Clear the element per the tri-state ``clear_before`` semantics.
@@ -182,7 +182,7 @@ class Element:
         if clear_before is False:
             return
         supports_value = self.patterns.supports(PatternId.VALUE)
-        if clear_before is True:
+        if clear_before:
             if not supports_value:
                 raise PatternNotSupportedError(
                     "clear_before=True requires the Value pattern, which this "
