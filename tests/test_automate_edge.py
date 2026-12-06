@@ -74,11 +74,17 @@ def edge(page: str = _DEFAULT_PAGE) -> Generator[subprocess.Popen[bytes]]:
                 "--no-first-run",
                 "--no-default-browser-check",
                 "--disable-sync",
+                # Chromium treats a fully covered window as hidden, hiding its web
+                # content from UIA; tests often run behind the terminal.
+                "--disable-features=CalculateNativeWinOcclusion",
                 "--new-window",
                 page,
             ]
         )
         try:
+            # Wait until Edge is up, then bring it to the foreground: physical
+            # input and screenshots must reach the browser, not the terminal.
+            _edge_window_locator().find(wait=WAIT).focus()
             yield proc
         finally:
             proc.terminate()

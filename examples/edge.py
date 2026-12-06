@@ -74,6 +74,9 @@ def launch_edge(page: str = _PAGE) -> Generator[subprocess.Popen[bytes]]:
                 # Chromium builds its accessibility tree lazily; ask for it eagerly
                 # so the examples do not depend on the AT-client detection heuristic.
                 "--force-renderer-accessibility",
+                # A fully covered window is treated as hidden, hiding its web
+                # content from UIA; examples often run behind the terminal.
+                "--disable-features=CalculateNativeWinOcclusion",
                 "--new-window",
                 page,
             ]

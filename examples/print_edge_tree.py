@@ -1,53 +1,36 @@
-"""Open Microsoft Edge and print its UI Automation subtree.
+"""Print Microsoft Edge's UI Automation subtree.
 
-Demonstrates:
-  * launching an application,
-  * building a locator (spec) and resolving it with ``find()``,
-  * *waiting for the content of interest to appear* rather than sleeping a fixed
-    time (Chromium/Edge only builds the web page's accessibility tree once an
-    assistive-technology client is detected, and populates it slightly *after*
-    the window appears),
-  * dumping the live subtree with ``Element.print_subtree`` (pretty UTF-8 by
-    default, safe on any console).
+Launches an isolated Edge instance, waits for its window and page, and dumps the
+live tree with ``Element.print_subtree``.
 
-Run it with the project's virtual environment::
+Run it with the project's environment::
 
-    python examples/print_edge_tree.py
+    uv run python examples/print_edge_tree.py
 """
-
-import logging
 
 from edge import edge_window, launch_edge
 from juia import ControlType, Poll
 
-logging.basicConfig(level=logging.DEBUG)
-logging.getLogger("comtypes").setLevel(logging.WARNING)
-
-#: Edge exposes the page content (the DOCUMENT and its controls) to UI Automation
-#: lazily, shortly *after* the window appears -- and only once it thinks an
-#: assistive-technology client is present, which our very query triggers. So
-#: instead of sleeping a fixed amount (racy), we poll until the page's DOCUMENT
-#: actually exists, then dump the tree. Edge can be slow to start, so poll
-#: generously.
-WAIT = Poll(timeout=10.0)
+#: Edge can take a few seconds to open its window and publish the page.
+# TODO: please move this wait into a common module, used in all the examples and call it EDGE_STARTUP_WAIT
+WAIT = Poll(timeout=20.0)
 
 
 def main() -> None:
     with launch_edge():
         window_locator = edge_window()
 
-        # Wait for the page's DOCUMENT to attach before snapshotting. Building the
-        # locator does no COM work; find() resolves it, polling until it appears.
-        window_locator.child(ControlType.DOCUMENT).find(wait=WAIT)
-
+        # The first descendant lookup also waits for Edge to open and publish the page.
+        document = window_locator.child(ControlType.DOCUMENT).find(wait=WAIT)
         window = window_locator.find()
-        print(f"Found window: {window.name!r}\n")
-        # max_depth defaults to None, so this prints the entire subtree, now
-        # including the page's DOCUMENT and its controls (e.g. "A button").
-        window.print_subtree()
+        button = document.as_locator().child(ControlType.BUTTON, name="A button").find()
 
-        button = window_locator.child(ControlType.BUTTON, name="A button").find()
-        print(button.details())
+        assert document.control_type is ControlType.DOCUMENT
+        assert button.name == "A button"
+
+        # max_depth defaults to None, so this prints the entire subtree, including
+        # the page's DOCUMENT and its controls.
+        window.print_subtree()
 
 
 if __name__ == "__main__":

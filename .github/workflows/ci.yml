@@ -61,13 +61,5 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --locked
-      - name: Run examples/print_edge_tree.py
-        run: uv run python examples/print_edge_tree.py
-      - name: Run examples/mouse_edge.py
-        run: uv run python examples/mouse_edge.py
-      - name: Run examples/keyboard_edge.py
-        run: uv run python examples/keyboard_edge.py
-      - name: Run examples/screenshot_edge.py
-        run: uv run python examples/screenshot_edge.py
-      - name: Run examples/edge_application_pom.py
-        run: uv run python examples/edge_application_pom.py
+      - name: Run all examples
+        run: uv run python examples/run_all.py
