@@ -2,7 +2,7 @@
 
 `juia` is a GUI automation library for Windows, designed for automated testing
 of native applications.
-It aims to be a modern successor to the [`pywinauto`](https://github.com/pywinauto/pywinauto) library. Other inspirations are [`FlaUI`](https://github.com/FlaUI/FlaUI) and [`playwright`](https://playwright.dev/).
+It aims to be a modern successor to [`pywinauto`](https://github.com/pywinauto/pywinauto). Other inspirations are [`FlaUI`](https://github.com/FlaUI/FlaUI) and [`playwright`](https://playwright.dev/).
 
 Please consult the [feature set](docs/feature_set.md) docs for the current state of the library, and the [roadmap](docs/roadmap.md) for upcoming features.
 
@@ -17,14 +17,14 @@ Please consult the [feature set](docs/feature_set.md) docs for the current state
 - **Robustness**: Built-in, configurable library behavior to prevent test flakiness. 🪵
 - **Performance**: Do not make test execution slower than it has to be. 🏎️
 - **No Abstraction Loss**: Deliberately single-platform, single-backend ([Microsoft UI Automation](https://learn.microsoft.com/en-us/windows/win32/winauto/entry-uiauto-win32)). 🪟
-- **Excellent Documentation**: Separate concise, focused human-targeted docs from AI-targeted detailed instructions/guidelines. 📜
+- **Excellent Documentation**: Separate concise, focused human-targeted docs and AI-targeted detailed instructions/guidelines. 📜
 
-## Code Example 🤖
+## Code Example 💻
 
 ```python
 from juia import Application, ControlType
 
-# controlling your app lifecycle through juia allows
+# Controlling your app lifecycle through juia allows
 # dynamically scoping locators to the process id of
 # the currently running app instance (optional feature).
 my_app = Application()
@@ -43,7 +43,3 @@ LoginPage.sign_in.find().invoke()
 ```
 
 More examples can be found in [`examples/`](examples/README.md).
-
-## License ⚖️
-
-MIT
