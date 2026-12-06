@@ -4,7 +4,7 @@ import logging
 
 from juia import draw, keyboard, mouse
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
-from juia.controls import Button, CheckBox, TextBox, Window
+from juia.controls import Button, CheckBox, Slider, TextBox, Window
 from juia.draw import Color
 from juia.element import Element
 from juia.enums import (
@@ -38,7 +38,7 @@ from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence
 from juia.keyboard import Key
 from juia.locator import Locator
-from juia.mouse import MouseButton
+from juia.mouse import MouseButton, WheelDirection
 from juia.patterns.toggle import ToggleState
 from juia.properties import (
     Properties,
@@ -97,6 +97,7 @@ __all__ = [
     "PropertyId",
     "PropertyNotSupportedError",
     "Rectangle",
+    "Slider",
     "StringMatch",
     "TextBox",
     "ToggleState",
@@ -106,6 +107,7 @@ __all__ = [
     "VisualEffects",
     "WaitStrategy",
     "WaitTimeoutError",
+    "WheelDirection",
     "Window",
     "collect_properties",
     "collect_subtree",

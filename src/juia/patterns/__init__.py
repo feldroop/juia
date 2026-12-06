@@ -6,8 +6,9 @@ accessor, never through inheritance.
 """
 
 from juia.patterns.invoke import InvokePattern
+from juia.patterns.range_value import RangeValuePattern
 from juia.patterns.registry import Patterns
 from juia.patterns.toggle import TogglePattern
 from juia.patterns.value import ValuePattern
 
-__all__ = ["InvokePattern", "Patterns", "TogglePattern", "ValuePattern"]
+__all__ = ["InvokePattern", "Patterns", "RangeValuePattern", "TogglePattern", "ValuePattern"]

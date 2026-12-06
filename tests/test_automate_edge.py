@@ -382,3 +382,113 @@ def test_edge_parent_navigation_walks_up_the_control_view() -> None:
         # ... whose own parent() raises (the walk-finite guarantee).
         with pytest.raises(ElementNotFoundError):
             desktop.parent()
+
+
+# -- Physical mouse: hover / scroll / drag ------------------------------------
+
+#: A page whose button reveals a marker on ``mouseenter`` (no braces in the JS so
+#: the data: URL stays plain-string friendly). The reaction is observable through
+#: the UIA tree as a new TEXT element.
+_HOVER_PAGE = (
+    f"data:text/html,<title>{_PAGE_TITLE}</title>"
+    "<button id='b'>Hover me</button>"
+    "<h2 id='state'>unhovered</h2>"
+    "<script>var b=document.getElementById('b'),s=document.getElementById('state');"
+    "b.onmouseenter=()=>s.textContent='hovered';"
+    "b.onmouseleave=()=>s.textContent='unhovered';</script>"
+)
+
+
+def test_edge_hover_reveals_hover_tracked_state() -> None:
+    """A stepped hover over a real element triggers its mouseenter handler.
+
+    Exercises the hover path end to end: resolve the button, travel the cursor
+    to its clickable point with interpolated steps, and confirm the page
+    reacted (a TEXT element appeared with the hover marker).
+    """
+    from juia import ControlType
+
+    with edge(_HOVER_PAGE):
+        window = _edge_window_locator()
+
+        button = window.child(ControlType.BUTTON, name="Hover me").find(wait=WAIT)
+        button.hover()
+
+        # The default find() polls, so it doubles as the "wait for the
+        # mouseenter handler to run" step.
+        marker = window.child(ControlType.TEXT, name="hovered").find()
+        assert marker.name == "hovered"
+
+
+#: A tall page that flips a marker once the window is scrolled down (the wheel
+#: lands on whatever is under the cursor, so we scroll over the DOCUMENT).
+_SCROLL_PAGE = (
+    f"data:text/html,<title>{_PAGE_TITLE}</title>"
+    "<h2 id='state'>no scroll</h2>"
+    "<div style='height:4000px'></div>"
+    "<script>onscroll=()=>{"
+    "if(scrollY>100)document.getElementById('state').textContent='did scroll';};</script>"
+)
+
+
+def test_edge_wheel_scroll_scrolls_the_page_under_the_cursor() -> None:
+    """A synthesized wheel scroll over the document scrolls the real page.
+
+    Exercises the scroll path end to end: move the cursor to the document's
+    clickable point, inject MOUSEEVENTF_WHEEL notches downward, and confirm the
+    page's scroll position changed (the marker TEXT element flipped).
+    """
+    from juia import ControlType, WheelDirection
+
+    with edge(_SCROLL_PAGE):
+        window = _edge_window_locator()
+
+        document = window.child(ControlType.DOCUMENT).find(wait=WAIT)
+        document.scroll(WheelDirection.DOWN, 5)
+
+        marker = window.child(ControlType.TEXT, name="did scroll").find()
+        assert marker.name == "did scroll"
+
+
+#: A page with a range slider. UIA exposes it as a SLIDER control whose current
+#: value is readable via the RangeValue pattern, so a physical drag is observable
+#: without screenshots: drag the thumb toward the right end of the track and the
+#: value must increase.
+_DRAG_PAGE = (
+    f"data:text/html,<title>{_PAGE_TITLE}</title>"
+    "<input id='s' type='range' min='0' max='100' value='10' aria-label='test-slider'>"
+)
+
+
+def test_edge_drag_moves_a_slider() -> None:
+    """A synthesized mouse drag moves a real slider's thumb.
+
+    Exercises the drag path end to end: resolve the SLIDER element, read its
+    value via the RangeValue pattern, drag toward the right end of its bounding
+    rectangle (press -> stepped travel -> release), and confirm the value
+    increased.
+    """
+    from juia import ControlType, Point, Slider
+
+    with edge(_DRAG_PAGE):
+        window = _edge_window_locator()
+
+        slider = window.child(ControlType.SLIDER, name="test-slider").find(wait=WAIT)
+        assert isinstance(slider, Slider)
+        initial_value = slider.value
+
+        # Drag toward the right end of the slider's own track.
+        rect = slider.bounding_rectangle
+        target = Point(int(rect.right) - 10, rect.center.y)
+        slider.drag_to(target)
+
+        def current_value() -> float:
+            return slider.value
+
+        final_value = Poll(timeout=5.0).wait_for(
+            current_value,
+            lambda value: value > initial_value + 20.0,
+        )
+        assert final_value > initial_value + 20.0, (
+            f"Slider value did not increase enough after the drag: {initial_value} -> {final_value}"
+        )

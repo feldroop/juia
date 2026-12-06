@@ -32,7 +32,7 @@ from juia.exceptions import (
 )
 from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
-from juia.mouse import MouseButton
+from juia.mouse import MouseButton, WheelDirection
 from juia.patterns.registry import Patterns
 from juia.properties import Properties
 from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
@@ -347,7 +347,11 @@ class Element:
         return rect.center
 
     def _click_point(self, offset: Point | tuple[int, int] | None) -> Point:
-        """Resolves the screen point a click should land on."""
+        """Resolves the screen point a mouse action should land on.
+
+        ``None`` selects the clickable point; otherwise ``offset`` is taken
+        relative to the bounding-rectangle top-left (and must be inside it).
+        """
         if offset is None:
             return self.clickable_point()
         if isinstance(offset, tuple):
@@ -414,6 +418,87 @@ class Element:
             point,
         )
         mouse.right_click(point)
+
+    def hover(self, *, offset: Point | tuple[int, int] | None = None) -> None:
+        """Move the cursor over this element and leave it there (no click).
+
+        By default the cursor travels to the element's :meth:`clickable_point`;
+        pass ``offset`` (relative to the bounding-rectangle top-left, as on
+        :meth:`click`) to hover a specific spot instead. The travel is stepped
+        and interpolated, so hover-tracking UIs (tooltips, hover-revealed menus)
+        see the cursor arrive; to *observe* the reaction, wait for it with
+        ``wait_until`` or a polling :meth:`~juia.locator.Locator.find` -- this
+        method does not sleep for tooltips to appear.
+        """
+        point = self._click_point(offset)
+        _log.debug("%s hover offset=%s point=%s", self, offset, point)
+        mouse.hover(point)
+
+    # TODO: add page scrolling. I think an enum arg for the kind of scroll and then an int arg for the number would be fitting
+    def scroll(
+        self,
+        direction: WheelDirection,
+        lines: float = 1.0,
+        *,
+        offset: Point | tuple[int, int] | None = None,
+    ) -> None:
+        """Scroll the mouse wheel over this element.
+
+        Moves the cursor to the element's hover point first (the window under
+        the cursor receives the wheel event), then scrolls ``lines`` notches in
+        ``direction`` (vertical or horizontal). ``offset`` selects a specific
+        spot, as on :meth:`click`.
+
+        This is the *physical* wheel; for scrollable UIA elements the cheaper,
+        cursor-free alternative is the ``Scroll`` pattern.
+        """
+        point = self._click_point(offset)
+        _log.debug(
+            "%s scroll direction=%s lines=%s offset=%s point=%s",
+            self,
+            direction.name,
+            lines,
+            offset,
+            point,
+        )
+        mouse.scroll(direction, lines, point=point)
+
+    def drag_to(
+        self,
+        target: Element | Point | tuple[int, int],
+        *,
+        offset: Point | tuple[int, int] | None = None,
+        button: MouseButton = MouseButton.LEFT,
+    ) -> None:
+        """Drag this element to ``target`` with a held mouse button.
+
+        Presses ``button`` at this element's point (clickable point, or
+        ``offset`` relative to the bounding-rectangle top-left, as on
+        :meth:`click`), travels stepped to the target point, and releases
+        there. ``target`` may be another :class:`Element` (dragged to *its*
+        clickable point), a :class:`~juia.geometry.Point` in absolute screen
+        coordinates, or an ``(x, y)`` tuple.
+
+        This does **not** focus anything; like :meth:`click` it is a purely
+        physical action on the cursor.
+        """
+        if isinstance(target, Element):
+            end = target.clickable_point()
+        elif isinstance(target, tuple):
+            end = Point(*target)
+        else:
+            end = target
+        start = self._click_point(offset)
+        _log.debug(
+            "%s drag_to target=%s button=%s offset=%s start=%s end=%s",
+            self,
+            target,
+            button.name,
+            offset,
+            start,
+            end,
+        )
+        mouse.drag(start, end, button)
 
     # -- Debugging visuals ----------------------------------------------------
 

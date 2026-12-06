@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from juia.enums import PatternId
 from juia.exceptions import PatternNotSupportedError
 from juia.patterns.invoke import InvokePattern
+from juia.patterns.range_value import RangeValuePattern
 from juia.patterns.toggle import TogglePattern
 from juia.patterns.value import ValuePattern
 
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 _INVOKE_IFACE = "IUIAutomationInvokePattern"
 _VALUE_IFACE = "IUIAutomationValuePattern"
 _TOGGLE_IFACE = "IUIAutomationTogglePattern"
+_RANGE_VALUE_IFACE = "IUIAutomationRangeValuePattern"
 
 
 class Patterns:
@@ -68,3 +70,9 @@ class Patterns:
     @property
     def toggle(self) -> TogglePattern:
         return TogglePattern(self._require(PatternId.TOGGLE, _TOGGLE_IFACE), self._element)
+
+    @property
+    def range_value(self) -> RangeValuePattern:
+        return RangeValuePattern(
+            self._require(PatternId.RANGE_VALUE, _RANGE_VALUE_IFACE), self._element
+        )

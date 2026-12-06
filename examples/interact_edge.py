@@ -1,14 +1,18 @@
-"""Drive Microsoft Edge with juia: click, type, and read back results.
+"""Drive Microsoft Edge with juia: click, hover, drag, scroll, type, read back.
 
 Demonstrates:
   * launching an application and locating its window,
   * *waiting for the content to appear* (Chromium builds the page's accessibility
     tree lazily, so we poll for the DOCUMENT instead of sleeping a fixed time),
   * a **physical mouse click** on a real button (cursor moves, button reacts),
+  * a **physical hover** (stepped cursor travel triggers a ``mouseenter``),
+  * a **mouse drag** of a slider (press -> interpolated travel -> release),
+  * a **wheel scroll** over the document (vertical, via ``WheelDirection``),
   * **keyboard typing** into a text field via ``Element.enter_text`` (focus +
     clear + SendInput keystrokes),
   * a **key chord** (Ctrl+A) via ``KeySequence().chord(...)``,
-  * reading the result back through UIA (``ValuePattern.Value``).
+  * reading the result back through UIA (``ValuePattern.Value``,
+    ``RangeValuePattern.Value``).
 
 Delays are inserted between steps so you can watch each action happen.
 
@@ -21,7 +25,17 @@ import logging
 import time
 
 from edge import edge_window, launch_edge
-from juia import Color, ControlType, Key, KeySequence, Poll
+from juia import (
+    Color,
+    Contains,
+    ControlType,
+    Key,
+    KeySequence,
+    Point,
+    Poll,
+    Slider,
+    WheelDirection,
+)
 
 logging.basicConfig(level=logging.DEBUG)
 logging.getLogger("comtypes").setLevel(logging.WARNING)
@@ -39,19 +53,35 @@ def _pause(reason: str) -> None:
 
 
 def main() -> None:
-    # A page with a button that counts clicks and a text input, so we can
-    # observe both mouse and keyboard actions.
+    # A page with a click-counting button, a hover target, a slider, a text
+    # input, and a tall body (so there is something to scroll), so we can
+    # observe mouse and keyboard actions.
     page = (
         "data:text/html,"
         "<title>juia-example</title>"
         "<h1 id='mirror'>nothing typed yet</h1>"
         "<button id='btn'>Click me</button>"
         "<input id='field' type='text' aria-label='demo-input' placeholder='type here'>"
+        "<button id='hov'>Hover me</button>"
+        "<h2 id='hover-state'>unhovered</h2>"
+        "<input id='s' type='range' min='0' max='100' value='10' aria-label='demo-slider'>"
+        "<h2 id='scroll-state'>no scroll</h2>"
+        "<div style='height:3000px'></div>"
         "<script>"
         "var n=0;"
         "document.getElementById('btn').addEventListener('click',function(){"
         "  n++;"
         "  this.textContent='Clicked '+n;"
+        "});"
+        "document.getElementById('hov').addEventListener('mouseenter',function(){"
+        "  document.getElementById('hover-state').textContent='hovered!';"
+        "});"
+        "document.getElementById('hov').addEventListener('mouseleave',function(){"
+        "  document.getElementById('hover-state').textContent='unhovered';"
+        "});"
+        "window.addEventListener('scroll',function(){"
+        "  if(window.scrollY>100)document.getElementById('scroll-state').textContent="
+        "  'scrolled to '+Math.round(window.scrollY);"
         "});"
         "</script>"
     )
@@ -131,6 +161,50 @@ def main() -> None:
 
         keyboard.hotkey(Key.CONTROL, Key.KEY_A)
         _pause("text should be selected (highlighted)")
+
+        # -- 7. Physical hover (stepped cursor travel) ------------------------
+        print("\n7. Hover the 'Hover me' button (watch the cursor travel step-wise)")
+        _pause("locating the hover target")
+        hover_btn = document_locator.child(ControlType.BUTTON, name="Hover me").find()
+        hover_btn.draw_bounding_rectangle(Color.MAGENTA, thickness=10)
+        _pause("hovering it")
+        hover_btn.hover()
+        _pause("mouseenter should have fired")
+        hovered = document_locator.child(ControlType.TEXT, name="hovered!").find()
+        print(f"   Hover state now reads: {hovered.name!r}")
+
+        # -- 8. Drag a slider (press -> interpolated travel -> release) -------
+        print("\n8. Drag the slider to the right end of its track")
+        _pause("locating the slider")
+        slider = document_locator.child(ControlType.SLIDER, name="demo-slider").find()
+        if not isinstance(slider, Slider):
+            raise AssertionError("expected a typed Slider control")
+        initial_value = slider.value
+        print(f"   Slider value before: {initial_value}")
+        slider.draw_bounding_rectangle(Color.GREEN, thickness=10)
+        # Drag toward the right end of the slider's own bounding rectangle.
+        rect = slider.bounding_rectangle
+        target = Point(int(rect.right) - 10, rect.center.y)
+        _pause("dragging the slider thumb")
+        slider.drag_to(target)
+        _pause("slider thumb should have moved")
+        final_value = Poll(timeout=5.0).wait_for(
+            lambda: slider.value, lambda value: value > initial_value + 20.0
+        )
+        print(f"   Slider value after: {final_value}")
+
+        # -- 9. Wheel-scroll the page -------------------------------------------
+        print("\n9. Scroll the page down 5 wheel notches (over the document)")
+        _pause("scrolling")
+        document = document_locator.find()
+        document.scroll(WheelDirection.DOWN, 5)
+        _pause("page should have scrolled; the marker heading updates")
+        # The scroll-state heading rewrites itself to 'scrolled to <y>' once
+        # past 100px -- find it with a substring match since y varies.
+        scroll_marker = document_locator.child(
+            ControlType.TEXT, name=Contains("scrolled to")
+        ).find()
+        print(f"   Scroll marker reads: {scroll_marker.name!r}")
 
         print("\nDone! Closing Edge.\n")
 

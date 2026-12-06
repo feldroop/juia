@@ -1,0 +1,71 @@
+"""RangeValue pattern."""
+
+import logging
+from typing import TYPE_CHECKING
+
+from juia._com.errors import com_call
+
+if TYPE_CHECKING:
+    from juia._com.uia import NativeElement
+    from juia.element import Element
+
+_log = logging.getLogger(__name__)
+
+
+class RangeValuePattern:
+    """Wraps ``IUIAutomationRangeValuePattern``.
+
+    The numeric-value pattern exposed by sliders and similar controls with a
+    bounded range (contrast :class:`~juia.patterns.value.ValuePattern`, whose
+    value is a string).
+    """
+
+    def __init__(self, native_pattern: NativeElement, element: Element) -> None:
+        self._native_pattern = native_pattern
+        self._element = element
+
+    @property
+    def value(self) -> float:
+        """The current value."""
+        result = float(com_call(lambda: self._native_pattern.CurrentValue))
+        _log.debug("%s read range value = %r", self._element, result)
+        return result
+
+    @property
+    def is_read_only(self) -> bool:
+        result = bool(com_call(lambda: self._native_pattern.CurrentIsReadOnly))
+        _log.debug("%s read range is_read_only = %s", self._element, result)
+        return result
+
+    @property
+    def maximum(self) -> float:
+        """The maximum value in the element's range."""
+        result = float(com_call(lambda: self._native_pattern.CurrentMaximum))
+        _log.debug("%s read range maximum = %r", self._element, result)
+        return result
+
+    @property
+    def minimum(self) -> float:
+        """The minimum value in the element's range."""
+        result = float(com_call(lambda: self._native_pattern.CurrentMinimum))
+        _log.debug("%s read range minimum = %r", self._element, result)
+        return result
+
+    @property
+    def large_change(self) -> float:
+        """The value change produced by a large step (e.g. a page click)."""
+        result = float(com_call(lambda: self._native_pattern.CurrentLargeChange))
+        _log.debug("%s read range large_change = %r", self._element, result)
+        return result
+
+    @property
+    def small_change(self) -> float:
+        """The value change produced by a small step (e.g. an arrow key)."""
+        result = float(com_call(lambda: self._native_pattern.CurrentSmallChange))
+        _log.debug("%s read range small_change = %r", self._element, result)
+        return result
+
+    def set_value(self, value: float) -> None:
+        """Set the value synchronously (clamped by the provider to the range)."""
+        _log.debug("%s set range value = %r", self._element, value)
+        com_call(lambda: self._native_pattern.SetValue(value))

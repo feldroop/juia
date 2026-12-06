@@ -11,6 +11,13 @@ Design notes:
   :mod:`juia._com.input`), never the deprecated ``mouse_event``.
 * Positioning uses ``SetCursorPos`` with a single bounded re-try to work around a
   known multi-monitor/DPI bug -- never a busy-loop.
+* :func:`move` is an instant jump; :func:`hover` and the travel inside
+  :func:`drag` are *stepped* (linearly interpolated ``SetCursorPos`` calls, so
+  the target receives intermediate ``WM_MOUSEMOVE`` events -- needed for
+  hover-reveals and drag detection). The stepping is governed by two module
+  tunables, :data:`move_pixels_per_step` and
+  :data:`move_pixels_per_millisecond` (FlaUI's model); a
+  ``move_pixels_per_millisecond`` of ``0`` disables stepping.
 * Double-click avoidance is *conditional and bounded*: a click only waits when it
   lands on the same spot as this module's previous click of the same button and
   still inside the system double-click window -- and then only for the remainder
@@ -25,6 +32,7 @@ This module keeps process-wide cursor state, so its functions are module-level
 """
 
 import logging
+import math
 import time
 from enum import Enum
 
@@ -38,6 +46,15 @@ _log = logging.getLogger(__name__)
 #: to disable.
 after_input_delay: float = 0.05
 
+#: How far the cursor travels per interpolation step when moving stepped
+#: (:func:`hover`, :func:`drag`). Distance-based (FlaUI's model), so call sites
+#: need no per-call parameters.
+move_pixels_per_step: float = 10.0
+
+#: Stepped-travel speed in pixels per millisecond (FlaUI's model). ``0`` (or any
+#: non-positive value) disables interpolation: stepped moves become single jumps.
+move_pixels_per_millisecond: float = 0.5
+
 
 class MouseButton(Enum):
     """A mouse button."""
@@ -45,6 +62,28 @@ class MouseButton(Enum):
     LEFT = "left"
     RIGHT = "right"
     MIDDLE = "middle"
+
+
+class WheelDirection(Enum):
+    """The direction a mouse wheel scrolls.
+
+    The enum member fully determines both the wheel (vertical/horizontal) and
+    the sign of the injected delta; ``lines`` is always a non-negative magnitude.
+    """
+
+    UP = "up"
+    DOWN = "down"
+    LEFT = "left"
+    RIGHT = "right"
+
+
+#: Maps each wheel direction to ``(SendInput flags, sign)`` for the delta.
+_WHEEL_SPECS: dict[WheelDirection, tuple[int, int]] = {
+    WheelDirection.UP: (_input.MOUSEEVENTF_WHEEL, 1),
+    WheelDirection.DOWN: (_input.MOUSEEVENTF_WHEEL, -1),
+    WheelDirection.LEFT: (_input.MOUSEEVENTF_HWHEEL, -1),
+    WheelDirection.RIGHT: (_input.MOUSEEVENTF_HWHEEL, 1),
+}
 
 
 # Per-button record of this module's last click, used only to avoid accidentally
@@ -87,13 +126,8 @@ def get_position() -> Point:
     return Point(x, y)
 
 
-def move(point: Point) -> None:
-    """Move the cursor to ``point`` instantly.
-
-    Uses ``SetCursorPos`` and, if the cursor did not land (a known multi-monitor
-    bug), re-issues it exactly once.
-    """
-    _log.debug("mouse move -> (%d, %d)", point.x, point.y)
+def _set_position(point: Point) -> None:
+    """Position the cursor instantly (single bounded re-try, no settle)."""
     _input.set_cursor_pos(point.x, point.y)
     if _input.get_cursor_pos() != (point.x, point.y):
         _log.warning(
@@ -103,7 +137,93 @@ def move(point: Point) -> None:
             point.y,
         )
         _input.set_cursor_pos(point.x, point.y)
+
+
+def move(point: Point) -> None:
+    """Move the cursor to ``point`` instantly.
+
+    Uses ``SetCursorPos`` and, if the cursor did not land (a known multi-monitor
+    bug), re-issues it exactly once. For a stepped, interpolated move (which
+    generates intermediate ``WM_MOUSEMOVE`` events) see :func:`hover`.
+    """
+    _log.debug("mouse move -> (%d, %d)", point.x, point.y)
+    _set_position(point)
     _settle()
+
+
+def _stepped_move(target: Point) -> None:
+    """Move the cursor to ``target`` in interpolated steps (FlaUI's ``MoveTo``).
+
+    Linear interpolation only, straight-line path, no easing. The step count
+    comes from :data:`move_pixels_per_step` and the pacing from
+    :data:`move_pixels_per_millisecond`; a non-positive speed collapses the
+    whole travel into a single jump. Each intermediate position is set via
+    :func:`_set_position` (so it inherits the bounded multi-monitor re-try).
+    """
+    start = get_position()
+    if start == target:
+        return
+    if move_pixels_per_millisecond <= 0 or move_pixels_per_step <= 0:
+        _set_position(target)
+        return
+    distance = math.hypot(target.x - start.x, target.y - start.y)
+    steps = max(int(distance / move_pixels_per_step), 1)
+    interval = distance / move_pixels_per_millisecond / 1000.0 / steps
+    _log.debug(
+        "stepped move (%d, %d) -> (%d, %d): %d step(s), %.1fms interval",
+        start.x,
+        start.y,
+        target.x,
+        target.y,
+        steps,
+        interval * 1000.0,
+    )
+    for step in range(1, steps + 1):
+        if interval > 0:
+            time.sleep(interval)
+        factor = step / steps
+        _set_position(
+            Point(
+                int(start.x + (target.x - start.x) * factor),
+                int(start.y + (target.y - start.y) * factor),
+            )
+        )
+
+
+def hover(point: Point) -> None:
+    """Move the cursor to ``point`` with a stepped, interpolated motion.
+
+    The cursor is left hovering at ``point`` (no click). The intermediate
+    positions make the travel visible to hover-tracking UIs (tooltips,
+    hover-revealed menus, drag detection); the pacing is governed by
+    :data:`move_pixels_per_step` / :data:`move_pixels_per_millisecond`.
+    """
+    _log.debug("mouse hover -> (%d, %d)", point.x, point.y)
+    _stepped_move(point)
+    _settle()
+
+
+def drag(start: Point, end: Point, button: MouseButton = MouseButton.LEFT) -> None:
+    """Press ``button`` at ``start`` and release it at ``end``.
+
+    FlaUI-style: instant jump to the grab point, button down, stepped travel to
+    the drop point (the interpolated positions double as the intermediate
+    ``WM_MOUSEMOVE``s most drag implementations need), button up. No extra
+    "shake" moves and no unbounded waits; the button down/up each drain via
+    :data:`after_input_delay` like every other action.
+    """
+    move(start)
+    _log.debug(
+        "mouse drag button=%s (%d, %d) -> (%d, %d)",
+        button.name.lower(),
+        start.x,
+        start.y,
+        end.x,
+        end.y,
+    )
+    press(button)
+    _stepped_move(end)
+    release(button)
 
 
 def press(button: MouseButton = MouseButton.LEFT) -> None:
@@ -183,11 +303,35 @@ def right_click(point: Point | None = None) -> None:
     click(MouseButton.RIGHT, point)
 
 
-def scroll(lines: float, point: Point | None = None) -> None:
-    """Scroll the vertical mouse wheel by ``lines`` (positive up, negative down)."""
+def scroll(
+    direction: WheelDirection,
+    lines: float = 1.0,
+    *,
+    point: Point | None = None,
+) -> None:
+    """Scroll the mouse wheel ``lines`` notches in ``direction``.
+
+    ``lines`` is a non-negative magnitude in wheel notches (one notch is
+    :data:`juia._com.input.WHEEL_DELTA`; fractions are allowed) -- the
+    :class:`WheelDirection` member alone determines both the wheel (vertical or
+    horizontal) and the sign of the injected delta. Optionally moves the cursor
+    to ``point`` first (the window under the cursor receives the wheel event).
+    """
+    if lines < 0:
+        raise ValueError(
+            f"lines must be a non-negative magnitude (got {lines}); "
+            "the WheelDirection member determines the sign."
+        )
     if point is not None:
         move(point)
-    data = int(lines * _input.WHEEL_DELTA) & 0xFFFFFFFF
-    _log.debug("mouse scroll lines=%s data=0x%08X", lines, data)
-    _input.send_mouse_events([(_input.MOUSEEVENTF_WHEEL, data)])
+    flags, sign = _WHEEL_SPECS[direction]
+    data = int(lines * _input.WHEEL_DELTA * sign) & 0xFFFFFFFF
+    _log.debug(
+        "mouse scroll direction=%s lines=%s flags=0x%04X data=0x%08X",
+        direction.name,
+        lines,
+        flags,
+        data,
+    )
+    _input.send_mouse_events([(flags, data)])
     _settle()

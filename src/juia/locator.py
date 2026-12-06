@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from juia._com.uia import NativeElement, Uia
     from juia.controls.button import Button
     from juia.controls.check_box import CheckBox
+    from juia.controls.slider import Slider
     from juia.controls.text_box import TextBox
     from juia.controls.window import Window
 
@@ -185,6 +186,25 @@ class Locator[E: Element]:
         found_index: int | None = ...,
         scope: TreeScope = ...,
     ) -> Locator[CheckBox]: ...
+
+    @overload
+    def child(
+        self,
+        control_type: Literal[ControlType.SLIDER],
+        *,
+        name: StringMatch | None = ...,
+        automation_id: str | None = ...,
+        class_name: str | None = ...,
+        help_text: StringMatch | None = ...,
+        aria_role: str | None = ...,
+        is_enabled: bool | None = ...,
+        is_offscreen: bool | None = ...,
+        has_keyboard_focus: bool | None = ...,
+        process_id: int | None = ...,
+        native_window_handle: int | None = ...,
+        found_index: int | None = ...,
+        scope: TreeScope = ...,
+    ) -> Locator[Slider]: ...
 
     @overload
     def child(
