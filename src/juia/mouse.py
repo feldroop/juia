@@ -33,6 +33,7 @@ This module keeps process-wide cursor state, so its functions are module-level
 
 import logging
 import math
+import threading
 import time
 from enum import Enum
 
@@ -91,6 +92,12 @@ _WHEEL_SPECS: dict[WheelDirection, tuple[int, int]] = {
 # turning two deliberate single clicks at the same spot into a system double click.
 _last_click_time: dict[MouseButton, float] = {}
 _last_click_pos: dict[MouseButton, Point] = {}
+
+# Serializes the click bookkeeping (the check in _avoid_accidental_double_click
+# and the state update in click/double_click) so the read-modify-write stays
+# consistent when several threads click through this module. The whole click is
+# performed under the lock, since the system cursor is process-wide regardless.
+_click_state_lock = threading.Lock()
 
 
 _DOWN_FLAGS = {
@@ -263,22 +270,23 @@ def click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) ->
     window, it first waits out the remainder of that window so two deliberate
     single clicks are not misread as a double click.
     """
-    if point is not None:
-        move(point)
-    at = get_position()
-    _avoid_accidental_double_click(button, at)
-    swapped = _swap(button)
-    _log.debug(
-        "mouse click button=%s at=(%d, %d)%s",
-        swapped.name.lower(),
-        at.x,
-        at.y,
-        " (swapped)" if swapped is not button else "",
-    )
-    _input.send_mouse_events([(_DOWN_FLAGS[swapped], 0), (_UP_FLAGS[swapped], 0)])
-    _last_click_time[button] = time.perf_counter()
-    _last_click_pos[button] = at
-    _settle()
+    with _click_state_lock:
+        if point is not None:
+            move(point)
+        at = get_position()
+        _avoid_accidental_double_click(button, at)
+        swapped = _swap(button)
+        _log.debug(
+            "mouse click button=%s at=(%d, %d)%s",
+            swapped.name.lower(),
+            at.x,
+            at.y,
+            " (swapped)" if swapped is not button else "",
+        )
+        _input.send_mouse_events([(_DOWN_FLAGS[swapped], 0), (_UP_FLAGS[swapped], 0)])
+        _last_click_time[button] = time.perf_counter()
+        _last_click_pos[button] = at
+        _settle()
 
 
 def double_click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) -> None:
@@ -287,16 +295,17 @@ def double_click(button: MouseButton = MouseButton.LEFT, point: Point | None = N
     Sends down/up/down/up as one atomic batch, so the OS reliably reads it as a
     double click regardless of timing.
     """
-    if point is not None:
-        move(point)
-    swapped = _swap(button)
-    down, up = _DOWN_FLAGS[swapped], _UP_FLAGS[swapped]
-    _log.debug("mouse double_click button=%s (one atomic 4-event batch)", swapped.name.lower())
-    _input.send_mouse_events([(down, 0), (up, 0), (down, 0), (up, 0)])
-    at = get_position()
-    _last_click_time[button] = time.perf_counter()
-    _last_click_pos[button] = at
-    _settle()
+    with _click_state_lock:
+        if point is not None:
+            move(point)
+        swapped = _swap(button)
+        down, up = _DOWN_FLAGS[swapped], _UP_FLAGS[swapped]
+        _log.debug("mouse double_click button=%s (one atomic 4-event batch)", swapped.name.lower())
+        _input.send_mouse_events([(down, 0), (up, 0), (down, 0), (up, 0)])
+        at = get_position()
+        _last_click_time[button] = time.perf_counter()
+        _last_click_pos[button] = at
+        _settle()
 
 
 def right_click(point: Point | None = None) -> None:

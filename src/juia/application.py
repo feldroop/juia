@@ -15,6 +15,7 @@ handle can exist long before its process does (building it performs no COM
 work), so POMs may be declared at import time.
 """
 
+import threading
 from typing import TYPE_CHECKING, Protocol
 
 from juia.conditions import Criteria
@@ -52,11 +53,13 @@ class Application:
 
     def __init__(self, pid: int | None = None) -> None:
         self._pid = pid
+        self._lock = threading.Lock()
 
     def __repr__(self) -> str:
-        if self._pid is None:
+        pid = self._peek_pid()
+        if pid is None:
             return f"{type(self).__name__}(unattached)"
-        return f"{type(self).__name__}(pid={self._pid})"
+        return f"{type(self).__name__}(pid={pid})"
 
     def attach(self, process: int | _ProcessLike) -> None:
         """Point this handle at an application process.
@@ -65,8 +68,14 @@ class Application:
         :class:`subprocess.Popen`, say). Call it again at any time -- typically
         right after each restart -- to re-target the handle, and therefore every
         locator built from it. Performs no COM work.
+
+        Safe to call from any thread: the process id is guarded by a lock, and a
+        re-attach during an in-progress ``Poll`` is picked up on the next
+        iteration (intended).
         """
-        self._pid = process if isinstance(process, int) else process.pid
+        new_pid = process if isinstance(process, int) else process.pid
+        with self._lock:
+            self._pid = new_pid
 
     @property
     def process_id(self) -> int:
@@ -75,11 +84,17 @@ class Application:
         Raises :class:`~juia.exceptions.ApplicationNotAttachedError` while the
         handle is unattached.
         """
-        if self._pid is None:
+        pid = self._peek_pid()
+        if pid is None:
             raise ApplicationNotAttachedError(
                 "Application is not attached to a process; call attach() first."
             )
-        return self._pid
+        return pid
+
+    def _peek_pid(self) -> int | None:
+        """The current process id, or ``None`` while unattached (lock-guarded)."""
+        with self._lock:
+            return self._pid
 
     def window(
         self,

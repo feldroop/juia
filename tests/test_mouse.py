@@ -5,6 +5,8 @@ these tests run anywhere (no real cursor movement or input injection) and can
 assert exactly which events would be sent to ``SendInput``.
 """
 
+import threading
+
 import pytest
 
 from juia import mouse
@@ -350,3 +352,26 @@ def test_click_does_not_wait_on_different_spot(
 
     assert sleeps == []
     assert len(fake.sent) == 2  # both clicks still happened
+
+
+def test_concurrent_clicks_to_the_same_spot_complete_safely(
+    fake: FakeInput, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The click bookkeeping lock keeps concurrent clicks free of races."""
+    monkeypatch.setattr(mouse.time, "sleep", lambda _s: None)
+    errors: list[BaseException] = []
+
+    def worker() -> None:
+        try:
+            mouse.click(MouseButton.LEFT, Point(50, 50))
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert errors == []
+    assert len(fake.sent) == 4

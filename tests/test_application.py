@@ -6,6 +6,8 @@ re-attaching the handle (after a restart) re-targets every existing locator
 without rebuilding it. All resolution goes through :class:`FakeUia`.
 """
 
+import threading
+
 import pytest
 from tests._fakes import FakeUia, patch_uia
 
@@ -160,3 +162,30 @@ def test_not_found_error_includes_live_pid(monkeypatch: pytest.MonkeyPatch) -> N
 
     with pytest.raises(ElementNotFoundError, match="process_id=111"):
         app.window(name="MyApp").find(wait=NoWait())
+
+
+def test_attach_is_safe_under_concurrent_reads() -> None:
+    """The pid is lock-guarded: attach() and reads may interleave freely."""
+    app = Application()
+    errors: list[BaseException] = []
+
+    def writer() -> None:
+        for pid in (111, 222, 333):
+            app.attach(pid)
+
+    def reader() -> None:
+        for _ in range(200):
+            try:
+                _ = app.process_id
+            except ApplicationNotAttachedError:
+                pass  # a read before the first attach is expected
+            except BaseException as exc:
+                errors.append(exc)
+
+    threads = [threading.Thread(target=writer), threading.Thread(target=reader)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert errors == []

@@ -403,7 +403,7 @@ class Locator[E: Element]:
         this stays safe for reprs, log records, and error messages.
         """
         if isinstance(self._root, _ApplicationRoot):
-            pid = self._root.app._pid
+            pid = self._root.app._peek_pid()
             if pid is not None:
                 return replace(self._criteria, process_id=pid)
         return self._criteria
@@ -477,7 +477,7 @@ class Locator[E: Element]:
         parts = [str(self._effective_criteria())]
         if self._scope is not TreeScope.DESCENDANTS:
             parts.append(f"scope={self._scope.name}")
-        if isinstance(self._root, _ApplicationRoot) and self._root.app._pid is None:
+        if isinstance(self._root, _ApplicationRoot) and self._root.app._peek_pid() is None:
             parts.append("process_id=<unattached>")
         inner = ", ".join(part for part in parts if part)
         cls = f"Locator[{self._element_cls.__name__}]"
