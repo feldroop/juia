@@ -11,7 +11,11 @@ APIs (`CUIAutomation8` / `IUIAutomation6`).
 - **No dynamic attributes**: every method is statically defined and typed.
 - **Composition over inheritance**: controls compose an `Element`; capabilities
   (patterns) are composed capability objects.
-- **The entry point is always the Desktop.**
+- **DPI-aware at import**: juia switches the process to Per-Monitor V2 DPI
+  awareness (like pywinauto), so all screen coordinates are physical pixels on
+  mixed-DPI multi-monitor setups. This is a process-wide, one-shot setting that
+  Windows requires before any window is created; a warning is logged if it cannot
+  be applied.
 
 ## Quick example
 

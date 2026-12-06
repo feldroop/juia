@@ -252,9 +252,9 @@ def test_edge_screenshot_captures_window() -> None:
     """Element.screenshot() captures the Edge window as a Pillow image.
 
     Resolves the Edge window, takes a screenshot, and verifies the resulting
-    Pillow image has non-zero dimensions (the screenshot is captured at physical
-    resolution under thread-level per-monitor DPI awareness, so dimensions may
-    exceed the logical bounding rectangle on high-DPI displays).
+    Pillow image has non-zero dimensions (the process is per-monitor DPI aware,
+    so the screenshot is captured at physical resolution and may exceed the
+    logical bounding rectangle on high-DPI displays).
     """
     from PIL import Image
 

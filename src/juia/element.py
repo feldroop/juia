@@ -18,7 +18,6 @@ from typing import TYPE_CHECKING, Self
 from PIL import ImageGrab
 
 from juia import draw, keyboard, mouse
-from juia._com.dpi import per_monitor_dpi_aware
 from juia._com.win32 import SMTO_NORMAL, WM_NULL, send_message_timeout
 from juia.conditions import Criteria
 from juia.enums import ControlType, PatternId, PropertyId, TreeScope
@@ -292,15 +291,11 @@ class Element:
         :raises ValueError: If the bounding rectangle is empty (zero or
             negative width/height).
 
-        .. note:: DPI handling.  The bounding rectangle is read under
-           **thread-level** per-monitor DPI awareness (Win10 1607+) so that
-           UIA returns physical-pixel coordinates matching Pillow's
-           physical-resolution capture.  This is thread-scoped and has no
-           effect on the host process's DPI manifest.  On older Windows, it
-           is a no-op (coordinates and capture share the same scale).
+        .. note:: DPI handling.  juia makes the process per-monitor DPI aware
+           at import, so the bounding rectangle is in physical pixels matching
+           Pillow's physical-resolution capture.
         """
-        with per_monitor_dpi_aware():
-            rect = self.bounding_rectangle
+        rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
             raise ValueError(f"Element has an empty bounding rectangle: {rect!r}.")
         _log.debug(
@@ -522,16 +517,11 @@ class Element:
         :raises ElementNotAvailableError: If the element has gone stale.
         :raises ValueError: If the bounding rectangle is empty.
 
-        .. note:: DPI handling.  The bounding rectangle is read under
-           **thread-level** per-monitor DPI awareness (Win10 1607+) so that
-           UIA returns physical-pixel coordinates matching the screen DC's
-           physical-pixel coordinate space.  Without this, a DPI-unaware
-           process gets logical coordinates while GDI draws at physical
-           resolution -- the outline would be misaligned on high-DPI displays.
-           Thread-scoped; no effect on the host process's DPI manifest.
+        .. note:: DPI handling.  juia makes the process per-monitor DPI aware
+           at import, so the bounding rectangle and the screen DC share the same
+           physical-pixel coordinate space.
         """
-        with per_monitor_dpi_aware():
-            rect = self.bounding_rectangle
+        rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
             raise ValueError(f"Element has an empty bounding rectangle: {rect!r}.")
         draw.draw_outline(rect, color, thickness=thickness)
@@ -564,8 +554,7 @@ class Element:
             an empty bounding rectangle (only when ``offset is None``).
         :raises ValueError: If ``offset`` is outside the bounding rectangle.
         """
-        with per_monitor_dpi_aware():
-            point = self._click_point(offset)
+        point = self._click_point(offset)
         draw.draw_point(point, color, radius=radius)
 
     # -- Focus & keyboard input ----------------------------------------------

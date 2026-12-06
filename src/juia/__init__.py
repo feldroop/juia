@@ -3,6 +3,7 @@
 import logging
 
 from juia import draw, keyboard, mouse
+from juia._com.dpi import enable_process_dpi_awareness
 from juia.application import Application
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
 from juia.controls import Button, CheckBox, Slider, TextBox, Window
@@ -59,6 +60,12 @@ from juia.timing import (
     default_find_all_wait,
     default_find_wait,
 )
+
+# Process-wide DPI awareness is a one-shot setting that Windows requires before
+# any window is created; importing juia is the earliest point we control.
+# Without it, UIA, mouse input and GDI use virtualized coordinates on scaled
+# multi-monitor setups. See ``juia._com.dpi``.
+enable_process_dpi_awareness()
 
 # Satisfy the stdlib's "no valid handler" guidance for
 # applications that do not configure logging.

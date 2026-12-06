@@ -21,9 +21,9 @@ Design notes:
   outline. (An overlay window could guarantee persistence, but it would enter the
   UIA tree and interfere with subsequent automation -- unacceptable for a
   debugging tool.) This matches pywinauto's behaviour.
-* No DPI awareness switch: the screen DC and UIA coordinates share the calling
-  process's DPI context, so they match naturally (unlike ``screenshot()``, where
-  Pillow sets its own thread-level DPI awareness).
+* Coordinates are physical screen pixels: juia makes the process per-monitor DPI
+  aware at import, so ``GetDC(NULL)`` and UIA's bounding rectangles share the
+  same physical coordinate space (no per-call awareness switch is needed).
 """
 
 from enum import IntEnum
