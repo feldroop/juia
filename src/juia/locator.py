@@ -24,7 +24,7 @@ from juia._com.uia import Uia, _Uia
 from juia.conditions import Criteria, Match, PropertyReader
 from juia.element import Element
 from juia.enums import ControlType, PropertyId, TreeScope
-from juia.exceptions import ElementAmbiguousError, ElementNotFoundError
+from juia.exceptions import ElementAmbiguousError, ElementNotAvailableError, ElementNotFoundError
 from juia.timing import (
     WaitStrategy,
     default_find_all_wait,
@@ -218,6 +218,13 @@ class Locator[E: Element]:
         )
 
     # -- Resolving to live elements (COM) -----------------------------------
+
+    def exists(self, *, wait: WaitStrategy | None = None) -> bool:
+        try:
+            self.find(wait=wait)
+            return True
+        except ElementNotAvailableError:
+            return False
 
     def find(self, *, wait: WaitStrategy | None = None) -> E:
         """Resolve to exactly one live :class:`Element`.
