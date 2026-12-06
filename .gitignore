@@ -13,3 +13,7 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .ty_cache/
+
+# Project specific: example-generated files and sandbox artifacts.
+screenshots/
+nul

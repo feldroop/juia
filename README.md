@@ -50,6 +50,8 @@ More examples can be found in [`examples/`](examples/README.md).
 - `ty` for type checking
 - `ruff` for linting/formatting
 - `pytest` for tests
+- Current Python version: `3.14`
+- The E2E tests require Microsoft Edge.
 
 ## License
 
