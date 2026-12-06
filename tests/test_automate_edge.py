@@ -242,3 +242,26 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
         assert "juia typed this!" in (result or ""), (
             f"Expected typed text in ValuePattern.Value, got: {result!r}"
         )
+
+
+def test_edge_screenshot_captures_window() -> None:
+    """Element.screenshot() captures the Edge window as a Pillow image.
+
+    Resolves the Edge window, takes a screenshot, and verifies the resulting
+    Pillow image has non-zero dimensions (the screenshot captures at physical
+    resolution under thread-level per-monitor DPI awareness, so dimensions may
+    exceed the logical bounding rectangle on high-DPI displays).
+    """
+    from PIL import Image
+
+    with edge():
+        window = _edge_window_locator().find(wait=WAIT)
+
+        image = window.screenshot()
+
+        assert isinstance(image, Image.Image)
+        # The screenshot is captured at physical resolution; on a 250%-scaling
+        # display the image is ~2.5x the logical bounding rectangle.  Just
+        # assert it's a real, non-empty capture.
+        assert image.width > 100, f"Image width too small: {image.width}"
+        assert image.height > 100, f"Image height too small: {image.height}"

@@ -35,3 +35,7 @@ class Rectangle:
             int(self.left + self.width / 2),
             int(self.top + self.height / 2),
         )
+
+    def to_int_box(self) -> tuple[int, int, int, int]:
+        """Return ``(left, top, right, bottom)`` as ints, for ``ImageGrab.grab``."""
+        return (int(self.left), int(self.top), int(self.right), int(self.bottom))

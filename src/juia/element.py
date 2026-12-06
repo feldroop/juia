@@ -14,7 +14,10 @@ import sys
 import time
 from typing import TYPE_CHECKING, Self
 
+from PIL import ImageGrab
+
 from juia import keyboard, mouse
+from juia._com.dpi import per_monitor_dpi_aware
 from juia._com.uia import NativeElement, Uia, control_type_of
 from juia.conditions import Criteria
 from juia.enums import ControlType, Key, PatternId, PropertyId, TreeScope
@@ -27,6 +30,8 @@ from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_sub
 
 if TYPE_CHECKING:
     from typing import TextIO
+
+    from PIL import Image
 
     from juia.locator import Locator
 
@@ -63,10 +68,45 @@ class Element:
 
     @property
     def bounding_rectangle(self) -> Rectangle:
-        left, top, right, bottom = self._uia.get_property(
+        left, top, width, height = self._uia.get_property(
             self._native, PropertyId.BOUNDING_RECTANGLE
         )
-        return Rectangle(left, top, right, bottom)
+        return Rectangle(left, top, left + width, top + height)
+
+    def screenshot(self, *, include_layered_windows: bool = True) -> Image.Image:
+        """Capture this element's bounding rectangle as a Pillow image.
+
+        Captures from the live screen at the element's current position using
+        :func:`PIL.ImageGrab.grab`.  Multi-monitor setups are handled
+        automatically (``all_screens=True``), so elements on any monitor --
+        including those with negative coordinates -- are captured correctly.
+
+        :param include_layered_windows: When ``True`` (the default), layered /
+            transparent windows (WPF ``AllowsTransparency``, tooltips, Electron
+            overlays) are included in the capture via the ``CAPTUREBLT`` flag.
+            Pass ``False`` to skip them (slightly faster, but such windows may
+            be missing).
+
+        :raises ElementNotAvailableError: If the element has gone stale.
+        :raises ValueError: If the bounding rectangle is empty (zero or
+            negative width/height).
+
+        .. note:: DPI handling.  The bounding rectangle is read under
+           **thread-level** per-monitor DPI awareness (Win10 1607+) so that
+           UIA returns physical-pixel coordinates matching Pillow's
+           physical-resolution capture.  This is thread-scoped and has no
+           effect on the host process's DPI manifest.  On older Windows, it
+           is a no-op (coordinates and capture share the same scale).
+        """
+        with per_monitor_dpi_aware():
+            rect = self.bounding_rectangle
+        if rect.width <= 0 or rect.height <= 0:
+            raise ValueError(f"Element has an empty bounding rectangle: {rect!r}.")
+        return ImageGrab.grab(
+            bbox=rect.to_int_box(),
+            include_layered_windows=include_layered_windows,
+            all_screens=True,
+        )
 
     @property
     def patterns(self) -> Patterns:
