@@ -14,11 +14,13 @@ import sys
 import time
 from typing import TYPE_CHECKING, Self
 
-from simple_uia import mouse
+from simple_uia import keyboard, mouse
 from simple_uia._com.uia import NativeElement, Uia, control_type_of
-from simple_uia.enums import ControlType, PatternId, PropertyId
+from simple_uia.conditions import Criteria
+from simple_uia.enums import ControlType, Key, PatternId, PropertyId, TreeScope
 from simple_uia.exceptions import NoClickablePointError, PatternNotSupportedError
 from simple_uia.geometry import Point, Rectangle
+from simple_uia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
 from simple_uia.mouse import MouseButton
 from simple_uia.patterns.registry import Patterns
 from simple_uia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
@@ -26,7 +28,6 @@ from simple_uia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, wri
 if TYPE_CHECKING:
     from typing import TextIO
 
-    from simple_uia.key_sequence import KeySequence
     from simple_uia.locator import Locator
 
 
@@ -144,10 +145,6 @@ class Element:
         * ``True`` -- clear via ``ValuePattern.SetValue("")``; raise
           :class:`PatternNotSupportedError` if ValuePattern is absent.
         """
-        from simple_uia import keyboard
-        from simple_uia.enums import Key
-        from simple_uia.key_sequence import _ChordStep, _KeysStep, _TextStep
-
         self.focus()
         self._maybe_clear(clear_before)
 
@@ -174,8 +171,6 @@ class Element:
 
         The common "type this text into this field" case.
         """
-        from simple_uia.key_sequence import KeySequence
-
         self.enter(KeySequence.text(text), clear_before=clear_before, pause=pause)
 
     def _maybe_clear(self, clear_before: bool | None) -> None:  # noqa: FBT001
@@ -213,8 +208,7 @@ class Element:
         The anchor is this specific live element; if it has gone stale, resolving
         the returned locator fails just like any other stale-element access.
         """
-        from simple_uia.conditions import Criteria
-        from simple_uia.enums import TreeScope
+        # Lazy import: `locator` -> `element` -> `locator` cycle.
         from simple_uia.locator import Locator, _PinnedRoot
 
         return Locator(
