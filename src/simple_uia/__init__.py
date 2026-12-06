@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from simple_uia.conditions import (
+    Match,
+    NameContains,
+    NameIs,
+    NameMatches,
+)
 from simple_uia.controls import Button, CheckBox, Control, TextBox, Window
 from simple_uia.desktop import Desktop
 from simple_uia.element import Element
@@ -40,6 +46,10 @@ __all__ = [
     "ElementNotEnabledError",
     "ElementNotFoundError",
     "FixedDelay",
+    "Match",
+    "NameContains",
+    "NameIs",
+    "NameMatches",
     "NoClickablePointError",
     "NoWait",
     "PatternId",

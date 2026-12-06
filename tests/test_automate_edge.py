@@ -1,0 +1,121 @@
+"""End-to-end smoke test against a real Windows application.
+
+Skipped automatically when not on Windows or when the UIA COM stack is
+unavailable.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import pytest
+
+from simple_uia import Window
+
+
+def _find_edge() -> str | None:
+    """Locate ``msedge.exe`` via the standard install locations."""
+
+    candidates = [
+        os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe")
+        for base in (
+            os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"),
+            os.environ.get("PROGRAMFILES", r"C:\Program Files"),
+        )
+    ]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+@contextmanager
+def edge() -> Iterator[subprocess.Popen[bytes]]:
+    """Launch a dedicated, isolated Edge instance and terminate it afterwards.
+
+    Uses a throwaway user-data dir and a ``data:`` URL so the test needs no
+    network access and does not disturb the user's real browser profile. Use it
+    in a ``with`` block::
+
+        with edge() as proc:
+            ...
+    """
+    msedge = _find_edge()
+    if msedge is None:
+        pytest.fail("msedge.exe is not available on this system")
+
+    # A self-contained page with a distinctive <title> so we can locate the
+    # window by its title in the UIA tree.
+    page = "data:text/html,<title>simple-uia-edge-test</title><h1>simple-uia edge smoke test</h1>"
+    # ``ignore_cleanup_errors``: Edge may still hold file handles in the profile
+    # dir for a moment after it is terminated, so best-effort cleanup avoids a
+    # spurious PermissionError on Windows.
+    with tempfile.TemporaryDirectory(
+        prefix="simple-uia-edge-", ignore_cleanup_errors=True
+    ) as profile:
+        proc = subprocess.Popen(
+            [
+                msedge,
+                f"--user-data-dir={profile}",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-sync",
+                "--new-window",
+                page,
+            ]
+        )
+        try:
+            yield proc
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+_PAGE_TITLE = "simple-uia-edge-test"
+
+
+def _find_edge_window() -> Window:
+    """Return the Edge top-level window whose title contains the page title."""
+    from simple_uia import ControlType, Desktop, NameMatches, TreeScope
+
+    desktop = Desktop()
+    return desktop.child(
+        ControlType.WINDOW,
+        NameMatches(rf"{re.escape(_PAGE_TITLE)}.*Edge"),
+        scope=TreeScope.DIRECT,
+    )
+
+
+def test_edge_window_is_found_in_uia_tree() -> None:
+    with edge():
+        window = _find_edge_window()
+        assert isinstance(window, Window)
+        assert _PAGE_TITLE in window.name
+        # Chromium-based Edge frames use this Win32 class name.
+        assert window.class_name == "Chrome_WidgetWin_1"
+
+
+def test_edge_document_and_content_are_reachable() -> None:
+    from simple_uia import ControlType, Poll
+
+    with edge():
+        window = _find_edge_window()
+
+        # The rendered page appears as a DOCUMENT element within the frame.
+        document = window.child(ControlType.DOCUMENT)
+        assert document.control_type is ControlType.DOCUMENT
+
+        # The <h1> heading text should be present as a TEXT element in the tree.
+        texts = window.children(
+            ControlType.TEXT,
+            wait=Poll(timeout=20.0),
+        )
+        assert any("simple-uia edge smoke test" in t.name for t in texts)

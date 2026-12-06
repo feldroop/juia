@@ -15,6 +15,7 @@ from simple_uia.geometry import Rectangle
 from simple_uia.timing import WaitStrategy
 
 if TYPE_CHECKING:
+    from simple_uia.conditions import Match
     from simple_uia.controls.button import Button
     from simple_uia.controls.check_box import CheckBox
     from simple_uia.controls.text_box import TextBox
@@ -65,6 +66,7 @@ class Control:
     def child(
         self,
         control_type: Literal[ControlType.BUTTON],
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -77,6 +79,7 @@ class Control:
     def child(
         self,
         control_type: Literal[ControlType.EDIT],
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -89,6 +92,7 @@ class Control:
     def child(
         self,
         control_type: Literal[ControlType.CHECK_BOX],
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -101,6 +105,7 @@ class Control:
     def child(
         self,
         control_type: Literal[ControlType.WINDOW],
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -113,6 +118,7 @@ class Control:
     def child(
         self,
         control_type: ControlType | None = ...,
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -124,6 +130,7 @@ class Control:
     def child(
         self,
         control_type: ControlType | None = None,
+        by: Match | None = None,
         *,
         name: str | None = None,
         automation_id: str | None = None,
@@ -134,6 +141,7 @@ class Control:
         """Delegate to the underlying element's :meth:`Element.child`."""
         return self._element.child(
             control_type,
+            by,
             name=name,
             automation_id=automation_id,
             class_name=class_name,
@@ -144,6 +152,7 @@ class Control:
     def children(
         self,
         control_type: ControlType | None = None,
+        by: Match | None = None,
         *,
         name: str | None = None,
         automation_id: str | None = None,
@@ -154,6 +163,7 @@ class Control:
         """Delegate to the underlying element's :meth:`Element.children`."""
         return self._element.children(
             control_type,
+            by,
             name=name,
             automation_id=automation_id,
             class_name=class_name,

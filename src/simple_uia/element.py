@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import Literal, overload
 
 from simple_uia._com.uia import NativeElement, Uia, control_type_of
-from simple_uia.conditions import Criteria
+from simple_uia.conditions import Criteria, Match
 from simple_uia.controls.button import Button
 from simple_uia.controls.check_box import CheckBox
 from simple_uia.controls.control import Control
@@ -79,6 +79,7 @@ class Element:
     def child(
         self,
         control_type: Literal[ControlType.BUTTON],
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -91,6 +92,7 @@ class Element:
     def child(
         self,
         control_type: Literal[ControlType.EDIT],
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -103,6 +105,7 @@ class Element:
     def child(
         self,
         control_type: Literal[ControlType.CHECK_BOX],
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -115,6 +118,7 @@ class Element:
     def child(
         self,
         control_type: Literal[ControlType.WINDOW],
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -127,6 +131,7 @@ class Element:
     def child(
         self,
         control_type: ControlType | None = ...,
+        by: Match | None = ...,
         *,
         name: str | None = ...,
         automation_id: str | None = ...,
@@ -138,6 +143,7 @@ class Element:
     def child(
         self,
         control_type: ControlType | None = None,
+        by: Match | None = None,
         *,
         name: str | None = None,
         automation_id: str | None = None,
@@ -149,14 +155,19 @@ class Element:
 
         The ``wait`` strategy controls how the search waits for a match; it
         defaults to :data:`~simple_uia.timing.default_child_wait` (polling until
-        at least one element appears). Raises :class:`ElementNotFoundError` if
-        none is found, or :class:`ElementAmbiguousError` if more than one matches.
+        at least one element appears). The ``name`` / ``automation_id`` /
+        ``class_name`` kwargs are exact native matches; ``by`` accepts a richer
+        :class:`~simple_uia.conditions.Match` (e.g. ``NameContains``,
+        ``NameMatches``) that may be post-filtered in Python. Raises
+        :class:`ElementNotFoundError` if none is found, or
+        :class:`ElementAmbiguousError` if more than one matches.
         """
         criteria = Criteria(
             control_type=control_type,
             name=name,
             automation_id=automation_id,
             class_name=class_name,
+            by=by,
         )
         strategy = wait if wait is not None else default_child_wait
         matches = strategy.wait_for(
@@ -176,6 +187,7 @@ class Element:
     def children(
         self,
         control_type: ControlType | None = None,
+        by: Match | None = None,
         *,
         name: str | None = None,
         automation_id: str | None = None,
@@ -188,13 +200,17 @@ class Element:
         The ``wait`` strategy controls how the search waits; it defaults to
         :data:`~simple_uia.timing.default_children_wait` (return immediately).
         Pass e.g. :class:`~simple_uia.timing.Poll` to wait until at least one
-        element appears.
+        element appears. The ``name`` / ``automation_id`` / ``class_name`` kwargs
+        are exact native matches; ``by`` accepts a richer
+        :class:`~simple_uia.conditions.Match` (e.g. ``NameContains``,
+        ``NameMatches``) that may be post-filtered in Python.
         """
         criteria = Criteria(
             control_type=control_type,
             name=name,
             automation_id=automation_id,
             class_name=class_name,
+            by=by,
         )
         strategy = wait if wait is not None else default_children_wait
         natives = strategy.wait_for(
@@ -207,7 +223,14 @@ class Element:
 
     def _find_all(self, criteria: Criteria, scope: TreeScope) -> list[NativeElement]:
         condition = criteria.to_native(self._uia)
-        return self._uia.find_all(self._native, scope, condition)
+        natives = self._uia.find_all(self._native, scope, condition)
+        if not criteria.needs_post_filter:
+            return natives
+        return [
+            native
+            for native in natives
+            if criteria.matches(lambda pid, n=native: self._uia.get_property(n, pid))
+        ]
 
     def _wrap(self, native: NativeElement, control_type: ControlType | None) -> Control:
         element = Element(self._uia, native)
