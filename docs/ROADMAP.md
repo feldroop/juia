@@ -27,4 +27,5 @@
 - XPath and UIA events (including event-backed waits).
 - More robust screenshots, including transparency handling.
 - Convenience APIs for menus (not built into UIA).
-- (Optional) server/client architecture for remote testing.
+- Server/client architecture for remote testing.
+- WebDriver implementation and Appium driver
