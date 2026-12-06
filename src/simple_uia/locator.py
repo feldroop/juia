@@ -218,13 +218,7 @@ class Locator[E: Element]:
         """
         strategy = wait if wait is not None else default_find_wait
         matches = strategy.wait_for(self._resolve_all, lambda found: len(found) >= 1)
-        if not matches:
-            raise ElementNotFoundError(f"No element matched {self._criteria!r}.")
-        if len(matches) > 1:
-            raise ElementAmbiguousError(
-                f"{len(matches)} elements matched {self._criteria!r}; expected exactly one."
-            )
-        return self._element_cls(self._uia, matches[0])
+        return self._element_cls(self._uia, self._strict_single(matches))
 
     def find_all(self, *, wait: WaitStrategy | None = None) -> list[E]:
         """Resolve to all matching live :class:`Element` objects (may be empty).
@@ -239,9 +233,8 @@ class Locator[E: Element]:
 
     # -- Internals -----------------------------------------------------------
 
-    def _resolve_one(self) -> NativeElement:
-        """Resolve this locator to a single native element (no wait)."""
-        matches = self._resolve_all()
+    def _strict_single(self, matches: list[NativeElement]) -> NativeElement:
+        """Return the single match, raising on none/ambiguous."""
         if not matches:
             raise ElementNotFoundError(f"No element matched {self._criteria!r}.")
         if len(matches) > 1:
@@ -272,6 +265,10 @@ class Locator[E: Element]:
             for native in natives
             if self._criteria.matches(lambda pid, n=native: self._uia.get_property(n, pid))
         ]
+
+    def _resolve_one(self) -> NativeElement:
+        """Resolve this locator to a single native element (no wait)."""
+        return self._strict_single(self._resolve_all())
 
     def __repr__(self) -> str:
         return (

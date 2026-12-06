@@ -69,11 +69,6 @@ class Uia:
 
     # -- Queries -------------------------------------------------------------
 
-    def find_first(
-        self, element: NativeElement, scope: TreeScope, condition: NativeCondition
-    ) -> NativeElement | None:
-        return com_call(lambda: element.FindFirst(int(scope), condition))
-
     def find_all(
         self, element: NativeElement, scope: TreeScope, condition: NativeCondition
     ) -> list[NativeElement]:
