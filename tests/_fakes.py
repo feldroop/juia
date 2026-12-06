@@ -1,0 +1,93 @@
+"""Shared test fakes.
+
+A single :class:`FakeUia` that satisfies the :class:`juia._com.uia.Uia` Protocol
+structurally, used by the unit tests that need to exercise the spec/resolution
+layers without a real COM stack.
+
+It combines two roles the previous per-test fakes played:
+
+* **Condition recording** — ``property_condition`` / ``and_conditions`` /
+  ``true_condition`` record their calls and return tuple stand-ins (so tests can
+  assert on which conditions were built).
+* **Canned query results** — ``find_all`` returns a pre-set list of native
+  "elements" (plain dicts keyed by :class:`PropertyId`), and ``get_property``
+  reads back from those dicts. ``find_all_calls`` / ``root_calls`` count
+  invocations.
+"""
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from juia.enums import PropertyId, TreeScope
+
+
+class FakeUia:
+    """A fake ``Uia`` for unit tests. Satisfies the ``Uia`` Protocol.
+
+    Pass ``results`` to control what ``find_all`` returns; inspect
+    ``property_calls`` / ``and_calls`` / ``true_calls`` / ``find_all_calls`` /
+    ``root_calls`` afterwards.
+    """
+
+    def __init__(self, results: list[dict[object, object]] | None = None) -> None:
+        self._results = results if results is not None else []
+        self.property_calls: list[tuple[PropertyId, object]] = []
+        self.and_calls: list[list[object]] = []
+        self.true_calls = 0
+        self.find_all_calls = 0
+        self.root_calls = 0
+
+    # -- Roots ---------------------------------------------------------------
+
+    def root_element(self) -> dict[object, object]:
+        self.root_calls += 1
+        return {"root": True}
+
+    # -- Conditions ----------------------------------------------------------
+
+    def true_condition(self) -> object:
+        self.true_calls += 1
+        return ("true",)
+
+    def property_condition(self, property_id: PropertyId, value: object) -> tuple[str, object]:
+        self.property_calls.append((property_id, value))
+        return ("prop", (property_id, value))
+
+    def and_conditions(self, conditions: list[object]) -> object:
+        self.and_calls.append(conditions)
+        if not conditions:
+            self.true_calls += 1
+            return ("true",)
+        if len(conditions) == 1:
+            return conditions[0]
+        return ("and", conditions)
+
+    # -- Queries -------------------------------------------------------------
+
+    def find_all(
+        self, element: object, scope: TreeScope, condition: object
+    ) -> list[dict[object, object]]:
+        self.find_all_calls += 1
+        return self._results
+
+    # -- Element property access --------------------------------------------
+
+    def get_property(self, element: dict[object, object], property_id: PropertyId) -> object:
+        return element.get(property_id)
+
+    def elements_equal(self, left: object, right: object) -> bool:
+        return left is right
+
+    def get_clickable_point(self, element: object) -> tuple[int, int] | None:
+        return None
+
+    def set_focus(self, element: object) -> None:
+        pass
+
+    # -- Pattern access ------------------------------------------------------
+
+    def get_pattern(self, element: object, pattern_id: object) -> object | None:
+        return None
+
+    def query_pattern_interface(self, pattern: object, interface_name: str) -> object:
+        return None
