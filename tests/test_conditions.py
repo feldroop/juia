@@ -3,10 +3,9 @@
 import re
 from typing import TYPE_CHECKING
 
-from tests._fakes import FakeUia
-
 from juia.conditions import Contains, Criteria, IgnoreCase, Matches
 from juia.enums import ControlType, PropertyConditionFlags, PropertyId
+from tests._fakes import FakeUia
 
 if TYPE_CHECKING:
     from collections.abc import Callable

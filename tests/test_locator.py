@@ -5,13 +5,13 @@ resolution happens only on ``find`` / ``find_all``.
 """
 
 import pytest
-from tests._fakes import FakeUia
 
 from juia import Button, Element, Locator
 from juia.conditions import Criteria, Matches
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import ElementAmbiguousError, ElementNotFoundError
 from juia.timing import NoWait
+from tests._fakes import FakeUia
 
 
 def _locator(

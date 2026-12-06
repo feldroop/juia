@@ -8,6 +8,7 @@ import ctypes
 import os
 import re
 import subprocess
+import sys
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -21,7 +22,9 @@ from juia import Locator, Poll, Window
 WAIT = Poll(timeout=10.0)
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
+
+pytestmark = pytest.mark.e2e
 
 
 def _find_edge() -> str | None:
@@ -46,7 +49,7 @@ _DEFAULT_PAGE = "data:text/html,<title>juia-edge-test</title><h1>juia edge smoke
 
 
 @contextmanager
-def edge(page: str = _DEFAULT_PAGE) -> Iterator[subprocess.Popen[bytes]]:
+def edge(page: str = _DEFAULT_PAGE) -> Generator[subprocess.Popen[bytes]]:
     """Launch a dedicated, isolated Edge instance and terminate it afterwards.
 
     Uses a throwaway user-data dir and a ``data:`` URL so the test needs no
@@ -533,3 +536,87 @@ def test_edge_application_scoped_locator_follows_restarts() -> None:
         app.attach(second)
         second_window = locator.find(wait=WAIT)
         assert second_window.process_id == second.pid
+
+
+# -- Application process lifecycle (real processes) ---------------------------
+
+
+def test_application_lifecycle_kills_a_windowless_process() -> None:
+    """start -> is_running -> close (escalates) -> wait_for_exit, on a real process.
+
+    The sleeper is a console process with no top-level window, so the graceful
+    ``WM_CLOSE`` request has nothing to reach and :meth:`close` escalates to
+    ``kill`` -- the full escalation path against a real process.
+    """
+    from juia import Application
+
+    app = Application()
+    app.start(sys.executable, "-c", "import time; time.sleep(60)")
+
+    assert app.is_running()
+    assert app.exit_code is None
+
+    assert app.close(timeout=0.5) is False
+
+    assert app.wait_for_exit(timeout=10) == 1
+    assert not app.is_running()
+    assert app.exit_code == 1
+
+
+def test_application_lifecycle_closes_edge_gracefully() -> None:
+    """A graceful shutdown of a real GUI app: WM_CLOSE makes Edge exit on its own."""
+    from juia import Application
+
+    msedge = _find_edge()
+    if msedge is None:
+        pytest.skip("msedge.exe is not available on this system")
+
+    with tempfile.TemporaryDirectory(prefix="juia-edge-", ignore_cleanup_errors=True) as profile:
+        app = Application()
+        app.start(
+            msedge,
+            f"--user-data-dir={profile}",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-sync",
+            "--new-window",
+            _DEFAULT_PAGE,
+        )
+        try:
+            # Wait until the window exists, then ask for a graceful close.
+            _edge_window_locator().find(wait=WAIT)
+            assert app.close(timeout=20.0) is True
+            assert not app.is_running()
+            assert app.exit_code is not None
+        finally:
+            app.kill()  # best-effort cleanup if anything above failed
+
+
+def test_edge_attach_by_executable_path() -> None:
+    """attach(<image path>) resolves a running process by its full image path.
+
+    Other Edge instances may share the image, so the matches are scanned until
+    the handle points at the process this test launched.
+    """
+    from juia import Application
+    from juia.exceptions import ProcessNotFoundError
+
+    msedge = _find_edge()
+    if msedge is None:
+        pytest.skip("msedge.exe is not available on this system")
+
+    with edge() as proc:
+        _edge_window_locator().find(wait=WAIT)  # wait until Edge is up
+
+        app = Application()
+        index = 0
+        while True:
+            try:
+                app.attach(msedge, index=index)
+            except ProcessNotFoundError:
+                pytest.fail("the launched Edge process was not found by image path")
+            if app.process_id == proc.pid:
+                break
+            index += 1
+
+        assert app.is_running()

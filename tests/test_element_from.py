@@ -12,10 +12,10 @@ in for the real one) so no COM is involved; they assert:
 """
 
 import pytest  # noqa: TC002 -- used in runtime annotations (pytest.MonkeyPatch)
-from tests._fakes import FakeUia
 
 from juia import Button, ControlType, Element, Locator
 from juia.enums import PropertyId
+from tests._fakes import FakeUia
 
 
 def _patch_uia(monkeypatch: pytest.MonkeyPatch, uia: FakeUia) -> None:

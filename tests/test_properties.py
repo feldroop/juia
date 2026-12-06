@@ -5,7 +5,6 @@ and ``details()`` tests use a fake ``Uia`` so no COM is involved.
 """
 
 import pytest
-from tests._fakes import FakeUia
 
 from juia import ControlType, Element, PatternId, PropertyId
 from juia.exceptions import PropertyNotSupportedError
@@ -14,6 +13,7 @@ from juia.properties import (
     format_property_name,
     format_property_value,
 )
+from tests._fakes import FakeUia
 
 # -- format_property_name ----------------------------------------------------
 

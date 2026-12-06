@@ -31,7 +31,7 @@ _PAGE = (
 )
 
 
-def _find_edge() -> str:
+def find_edge() -> str:
     """Locate ``msedge.exe`` via the standard install locations."""
     candidates = [
         Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
@@ -60,7 +60,7 @@ def launch_edge(page: str = _PAGE) -> Generator[subprocess.Popen[bytes]]:
     """
     import tempfile
 
-    msedge = _find_edge()
+    msedge = find_edge()
     with tempfile.TemporaryDirectory(prefix="juia-example-", ignore_cleanup_errors=True) as profile:
         proc = subprocess.Popen(
             [

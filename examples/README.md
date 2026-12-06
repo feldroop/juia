@@ -9,9 +9,12 @@ Runnable example scripts for the [`juia`](..) GUI automation library. Windows-on
 | --- | --- |
 | `examples/print_edge_tree.py` | Launch Microsoft Edge, locate its window, and print the UI Automation subtree (`Element.print_subtree`). |
 | `examples/interact_edge.py` | Drive Edge: physical click, keyboard typing, key chords, and readback via `ValuePattern`. |
+| `examples/edge_application_pom.py` | Declare a static POM against an `Application` handle and reuse it across two Edge restarts (live pid-at-resolution). |
 
 `examples/edge.py` holds the shared Edge launch / window-locator helpers used by
-both scripts.
+the scripts. `examples/edge_application_pom.py` shows the `Application`-scoped
+pattern; it requires a regular Windows desktop because hardened environments
+such as Windows Sandbox hide UIA's process id (see the caveat in `DESIGN.md`).
 
 Run one through uv from the repo root:
 

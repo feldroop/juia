@@ -9,9 +9,9 @@ cache, so no COM stack is involved.
 import threading
 
 import pytest  # noqa: TC002 -- used in runtime annotations (pytest.MonkeyPatch)
-from tests._fakes import FakeUia
 
 import juia._com.uia as uia_mod
+from tests._fakes import FakeUia
 
 
 def _isolate(monkeypatch: pytest.MonkeyPatch) -> list[FakeUia]:

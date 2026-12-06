@@ -9,12 +9,36 @@ without rebuilding it. All resolution goes through :class:`FakeUia`.
 import threading
 
 import pytest
-from tests._fakes import FakeUia, patch_uia
 
 from juia import Application, ControlType, Locator, Window
+from juia._process import ProcessIdentity
 from juia.enums import PropertyId, TreeScope
-from juia.exceptions import ApplicationNotAttachedError, ElementNotFoundError
+from juia.exceptions import (
+    ApplicationNotAttachedError,
+    ElementNotFoundError,
+    ProcessNotFoundError,
+)
 from juia.timing import NoWait
+from tests._fakes import FakeUia, patch_uia
+
+_RUNNING = {111, 222, 333}
+
+
+@pytest.fixture(autouse=True)
+def _fake_processes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make the fake pids in these tests look like live processes."""
+    import juia._process as process_module
+
+    def capture(pid: int) -> ProcessIdentity:
+        if pid not in _RUNNING:
+            raise ProcessNotFoundError(f"No running process with pid {pid}.")
+        return ProcessIdentity(pid, float(pid))
+
+    def is_running(identity: ProcessIdentity) -> bool:
+        return identity.pid in _RUNNING
+
+    monkeypatch.setattr(process_module, "capture", capture)
+    monkeypatch.setattr(process_module, "is_running", is_running)
 
 
 def _condition_properties(condition: object) -> set[object]:

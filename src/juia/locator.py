@@ -432,7 +432,10 @@ class Locator[E: Element]:
         if isinstance(self._root, _DesktopRoot):
             return [uia.root_element()]
         if isinstance(self._root, _ApplicationRoot):
-            criteria = replace(self._criteria, process_id=self._root.app.process_id)
+            pid = self._root.app._live_pid()
+            if pid is None:
+                return []
+            criteria = replace(self._criteria, process_id=pid)
             native_elements = uia.find_all(uia.root_element(), self._scope, criteria.to_native(uia))
         else:
             try:

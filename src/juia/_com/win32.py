@@ -1,8 +1,10 @@
 """Low-level Win32 message helpers (``ctypes``).
 
-This is the single place that talks to ``user32`` for window-message probing
-currently just the ``SendMessageTimeout`` responsiveness check used by
-:meth:`juia.element.Element.wait_until_responsive`.
+This is the single place that talks to ``user32`` for window messaging: the
+``SendMessageTimeout`` responsiveness check used by
+:meth:`juia.element.Element.wait_until_responsive`, posting a graceful
+``WM_CLOSE`` (used by :meth:`juia.application.Application.close`), and
+enumerating a process's top-level windows.
 
 Everything above this layer works with the typed helpers here and never touches
 ``ctypes`` directly.
@@ -49,6 +51,28 @@ _user32.SendMessageTimeoutW.argtypes = (
 )
 _user32.SendMessageTimeoutW.restype = _ULONG_PTR
 
+# The close request posted by the window manager when a user clicks the title-bar
+# X or presses Alt+F4. Posting it asks the application to shut down gracefully
+# (running its own handlers and any "save changes?" prompts) rather than having
+# its process terminated.
+# See https://learn.microsoft.com/windows/win32/winmsg/wm-close
+WM_CLOSE = 0x0010
+
+# Signature of the ``EnumWindows`` callback: ``BOOL CALLBACK(HWND, LPARAM)``.
+_WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+_user32.EnumWindows.argtypes = (_WNDENUMPROC, wintypes.LPARAM)
+_user32.EnumWindows.restype = wintypes.BOOL
+
+_user32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
+_user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+
+_user32.IsWindowVisible.argtypes = (wintypes.HWND,)
+_user32.IsWindowVisible.restype = wintypes.BOOL
+
+_user32.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+_user32.PostMessageW.restype = wintypes.BOOL
+
 
 def send_message_timeout(
     hwnd: int,
@@ -71,3 +95,33 @@ def send_message_timeout(
         hwnd, msg, wparam, lparam, flags, timeout_ms, ctypes.byref(result)
     )
     return int(ret)
+
+
+def top_level_window_handles(pid: int) -> list[int]:
+    """Return the visible top-level window handles owned by ``pid``.
+
+    Wraps ``EnumWindows``: enumerates every top-level window, keeps the visible
+    ones whose owning process is ``pid``. Message-only windows are not top-level
+    and are therefore not enumerated.
+    """
+    handles: list[int] = []
+
+    def _collect(hwnd: int, _lparam: int) -> bool:
+        owner = wintypes.DWORD()
+        _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and _user32.IsWindowVisible(hwnd):
+            handles.append(int(hwnd))
+        return True
+
+    _user32.EnumWindows(_WNDENUMPROC(_collect), 0)
+    return handles
+
+
+def post_close(hwnd: int) -> bool:
+    """Post a graceful ``WM_CLOSE`` to ``hwnd``.
+
+    Returns ``True`` if the message was queued. ``PostMessage`` does not wait for
+    the window to process it, and fails if the caller lacks the rights (e.g. a
+    lower-integrity process messaging a higher-integrity one -- UIPI).
+    """
+    return bool(_user32.PostMessageW(hwnd, WM_CLOSE, 0, 0))

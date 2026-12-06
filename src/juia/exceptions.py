@@ -13,6 +13,10 @@ class ApplicationNotAttachedError(JuiaError):
     """An app-scoped locator was resolved while its Application is unattached."""
 
 
+class ProcessNotFoundError(JuiaError):
+    """No running process matched the requested pid or executable image."""
+
+
 class ElementNotFoundError(JuiaError):
     """No element matched the given criteria within the timeout."""
 
