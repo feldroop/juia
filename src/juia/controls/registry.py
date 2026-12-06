@@ -1,17 +1,17 @@
 """Runtime mapping from :class:`ControlType` to a concrete control class.
 
-:class:`~simple_uia.locator.Locator` uses this to decide which
-:class:`~simple_uia.element.Element` subclass a resolved element should be
+:class:`~juia.locator.Locator` uses this to decide which
+:class:`~juia.element.Element` subclass a resolved element should be
 wrapped in. The static return types are provided separately by the ``@overload``
 signatures on :meth:`Locator.child`.
 """
 
-from simple_uia.controls.button import Button
-from simple_uia.controls.check_box import CheckBox
-from simple_uia.controls.text_box import TextBox
-from simple_uia.controls.window import Window
-from simple_uia.element import Element
-from simple_uia.enums import ControlType
+from juia.controls.button import Button
+from juia.controls.check_box import CheckBox
+from juia.controls.text_box import TextBox
+from juia.controls.window import Window
+from juia.element import Element
+from juia.enums import ControlType
 
 _CONTROL_CLASSES: dict[ControlType, type[Element]] = {
     ControlType.BUTTON: Button,

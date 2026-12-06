@@ -6,11 +6,11 @@ injected; asserts the focus/clear/type delegation is correct.
 
 import pytest
 
-from simple_uia import keyboard
-from simple_uia.element import Element
-from simple_uia.enums import Key, PatternId
-from simple_uia.exceptions import PatternNotSupportedError
-from simple_uia.key_sequence import KeySequence
+from juia import keyboard
+from juia.element import Element
+from juia.enums import Key, PatternId
+from juia.exceptions import PatternNotSupportedError
+from juia.key_sequence import KeySequence
 
 
 class FakeUia:

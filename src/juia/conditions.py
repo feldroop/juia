@@ -19,14 +19,14 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from simple_uia.enums import ControlType, PropertyId
+from juia.enums import ControlType, PropertyId
 
 if TYPE_CHECKING:
-    from simple_uia._com.uia import NativeCondition
+    from juia._com.uia import NativeCondition
 
 
 class ConditionBuilder(Protocol):
-    """The subset of :class:`~simple_uia._com.uia.Uia` used to build conditions."""
+    """The subset of :class:`~juia._com.uia.Uia` used to build conditions."""
 
     def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition: ...
 

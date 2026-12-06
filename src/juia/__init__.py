@@ -1,32 +1,32 @@
-"""simple-uia: a modern, statically-typed Windows UI Automation library."""
+"""juia: a modern, statically-typed Windows UI Automation library."""
 
-from simple_uia import keyboard, mouse
-from simple_uia.conditions import (
+from juia import keyboard, mouse
+from juia.conditions import (
     Match,
     NameContains,
     NameIs,
     NameMatches,
 )
-from simple_uia.controls import Button, CheckBox, TextBox, Window
-from simple_uia.element import Element
-from simple_uia.enums import ControlType, Key, PatternId, PropertyId, ToggleState, TreeScope
-from simple_uia.exceptions import (
+from juia.controls import Button, CheckBox, TextBox, Window
+from juia.element import Element
+from juia.enums import ControlType, Key, PatternId, PropertyId, ToggleState, TreeScope
+from juia.exceptions import (
     ComCallError,
     ElementAmbiguousError,
     ElementNotAvailableError,
     ElementNotEnabledError,
     ElementNotFoundError,
+    JuiaError,
     NoClickablePointError,
     PatternNotSupportedError,
-    SimpleUiaError,
     UiaTimeoutError,
 )
-from simple_uia.geometry import Point, Rectangle
-from simple_uia.key_sequence import KeySequence
-from simple_uia.locator import Locator, desktop
-from simple_uia.mouse import MouseButton
-from simple_uia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
-from simple_uia.timing import (
+from juia.geometry import Point, Rectangle
+from juia.key_sequence import KeySequence
+from juia.locator import Locator, desktop
+from juia.mouse import MouseButton
+from juia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
+from juia.timing import (
     FixedDelay,
     NoWait,
     Poll,
@@ -46,6 +46,7 @@ __all__ = [
     "ElementNotEnabledError",
     "ElementNotFoundError",
     "FixedDelay",
+    "JuiaError",
     "Key",
     "KeySequence",
     "Locator",
@@ -62,7 +63,6 @@ __all__ = [
     "Poll",
     "PropertyId",
     "Rectangle",
-    "SimpleUiaError",
     "TextBox",
     "ToggleState",
     "TreeNode",

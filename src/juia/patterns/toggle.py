@@ -2,11 +2,11 @@
 
 from typing import TYPE_CHECKING
 
-from simple_uia._com.errors import com_call
-from simple_uia.enums import ToggleState
+from juia._com.errors import com_call
+from juia.enums import ToggleState
 
 if TYPE_CHECKING:
-    from simple_uia._com.uia import NativeElement
+    from juia._com.uia import NativeElement
 
 
 class TogglePattern:

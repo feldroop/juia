@@ -2,13 +2,13 @@
 
 A thin, explicit mouse-control API modelled on FlaUI's ``Mouse`` (and avoiding the
 freeze sources in pywinauto's ``_perform_click_input``). It operates purely on
-screen pixels; see :meth:`~simple_uia.element.Element.click` for clicking a UIA
+screen pixels; see :meth:`~juia.element.Element.click` for clicking a UIA
 element (which resolves a clickable point and calls in here).
 
 Design notes:
 
 * Button/wheel events go through the modern, batched ``SendInput`` (see
-  :mod:`simple_uia._com.input`), never the deprecated ``mouse_event``.
+  :mod:`juia._com.input`), never the deprecated ``mouse_event``.
 * Positioning uses ``SetCursorPos`` with a single bounded re-try to work around a
   known multi-monitor/DPI bug -- never a busy-loop.
 * Double-click avoidance is *conditional and bounded*: a click only waits when it
@@ -27,8 +27,8 @@ This module keeps process-wide cursor state, so its functions are module-level
 import time
 from enum import Enum
 
-from simple_uia._com import input as _input
-from simple_uia.geometry import Point
+from juia._com import input as _input
+from juia.geometry import Point
 
 #: Seconds to wait after an action for the OS input queue to be processed. Mirrors
 #: FlaUI's ``Wait.UntilInputIsProcessed``. Bounded and adjustable; set to ``0.0``

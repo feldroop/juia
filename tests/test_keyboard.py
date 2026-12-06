@@ -1,15 +1,15 @@
 """Unit tests for the synthesized-keyboard module.
 
-The low-level Win32 primitives in ``simple_uia._com.input`` are monkeypatched so
+The low-level Win32 primitives in ``juia._com.input`` are monkeypatched so
 these tests run anywhere (no real input injection) and can assert exactly which
 events would be sent to ``SendInput``.
 """
 
 import pytest
 
-from simple_uia import keyboard
-from simple_uia._com import input as win_input
-from simple_uia.enums import Key
+from juia import keyboard
+from juia._com import input as win_input
+from juia.enums import Key
 
 
 class FakeInput:

@@ -3,8 +3,8 @@
 import re
 from typing import TYPE_CHECKING
 
-from simple_uia.conditions import Criteria, NameContains, NameIs, NameMatches
-from simple_uia.enums import ControlType, PropertyId
+from juia.conditions import Criteria, NameContains, NameIs, NameMatches
+from juia.enums import ControlType, PropertyId
 
 if TYPE_CHECKING:
     from collections.abc import Callable

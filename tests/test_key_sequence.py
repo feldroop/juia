@@ -2,8 +2,8 @@
 
 import pytest
 
-from simple_uia.enums import Key
-from simple_uia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
+from juia.enums import Key
+from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
 
 
 def test_empty_sequence_has_no_steps() -> None:

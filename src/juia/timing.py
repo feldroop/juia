@@ -2,8 +2,8 @@
 
 Finders decide *how* to wait for results by composing a :class:`WaitStrategy`
 rather than baking the behaviour into the elements themselves. Both
-:meth:`Locator.find <simple_uia.locator.Locator.find>` and
-:meth:`Locator.find_all <simple_uia.locator.Locator.find_all>` accept a
+:meth:`Locator.find <juia.locator.Locator.find>` and
+:meth:`Locator.find_all <juia.locator.Locator.find_all>` accept a
 ``wait=`` argument, so the polling/delay behaviour is fully customizable per
 call (or globally via :data:`default_find_wait` / :data:`default_find_all_wait`).
 """

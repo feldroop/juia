@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from simple_uia import Locator, Window
+from juia import Locator, Window
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -38,9 +38,7 @@ def _find_edge() -> str | None:
 
 #: A self-contained page with a distinctive <title> so we can locate the window by
 #: its title in the UIA tree.
-_DEFAULT_PAGE = (
-    "data:text/html,<title>simple-uia-edge-test</title><h1>simple-uia edge smoke test</h1>"
-)
+_DEFAULT_PAGE = "data:text/html,<title>juia-edge-test</title><h1>juia edge smoke test</h1>"
 
 
 @contextmanager
@@ -61,9 +59,7 @@ def edge(page: str = _DEFAULT_PAGE) -> Iterator[subprocess.Popen[bytes]]:
     # ``ignore_cleanup_errors``: Edge may still hold file handles in the profile
     # dir for a moment after it is terminated, so best-effort cleanup avoids a
     # spurious PermissionError on Windows.
-    with tempfile.TemporaryDirectory(
-        prefix="simple-uia-edge-", ignore_cleanup_errors=True
-    ) as profile:
+    with tempfile.TemporaryDirectory(prefix="juia-edge-", ignore_cleanup_errors=True) as profile:
         proc = subprocess.Popen(
             [
                 msedge,
@@ -85,7 +81,7 @@ def edge(page: str = _DEFAULT_PAGE) -> Iterator[subprocess.Popen[bytes]]:
                 proc.kill()
 
 
-_PAGE_TITLE = "simple-uia-edge-test"
+_PAGE_TITLE = "juia-edge-test"
 
 
 def _edge_window_locator() -> Locator[Window]:
@@ -95,7 +91,7 @@ def _edge_window_locator() -> Locator[Window]:
     ``.find()``. The full window title varies across Edge versions/locales, so we
     match it with a regex matcher.
     """
-    from simple_uia import ControlType, NameMatches, TreeScope, desktop
+    from juia import ControlType, NameMatches, TreeScope, desktop
 
     return desktop().child(
         ControlType.WINDOW,
@@ -115,7 +111,7 @@ def test_edge_window_is_found_in_uia_tree() -> None:
 
 
 def test_edge_document_and_content_are_reachable() -> None:
-    from simple_uia import ControlType, Poll
+    from juia import ControlType, Poll
 
     with edge():
         window_locator = _edge_window_locator()
@@ -126,7 +122,7 @@ def test_edge_document_and_content_are_reachable() -> None:
 
         # The <h1> heading text should be present as TEXT elements in the tree.
         texts = window_locator.child(ControlType.TEXT).find_all(wait=Poll(timeout=5.0))
-        assert any("simple-uia edge smoke test" in t.name for t in texts)
+        assert any("juia edge smoke test" in t.name for t in texts)
 
 
 def test_edge_locator_element_roundtrip_finds_same_element() -> None:
@@ -138,7 +134,7 @@ def test_edge_locator_element_roundtrip_finds_same_element() -> None:
     window locator. Element equality is by UIA RuntimeId, so this confirms both
     paths land on the exact same node.
     """
-    from simple_uia import ControlType, Poll
+    from juia import ControlType
 
     with edge():
         window_locator = _edge_window_locator()
@@ -174,7 +170,7 @@ def test_edge_physical_click_activates_a_web_button() -> None:
     compute its clickable point, move the OS cursor there and click via SendInput,
     then confirm the page reacted (the button's UIA Name changed).
     """
-    from simple_uia import ControlType, Poll
+    from juia import ControlType
 
     with edge(_CLICK_PAGE):
         window = _edge_window_locator()
@@ -211,7 +207,7 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
     SetFocus, clear it via ValuePattern, then synthesize keystrokes via SendInput.
     Verifies the typed text is readable back through UIA (ValuePattern.Value).
     """
-    from simple_uia import ControlType, Key, KeySequence, Poll
+    from juia import ControlType, Key, KeySequence, Poll
 
     with edge(_TYPE_PAGE):
         window = _edge_window_locator()
@@ -221,9 +217,7 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
 
         # Type text using the KeySequence builder: clear (via ValuePattern),
         # type a string, then hit Tab to blur.
-        edit.enter(
-            KeySequence.chord(Key.CONTROL, Key.KEY_A).text("simple-uia typed this!").keys(Key.TAB)
-        )
+        edit.enter(KeySequence.chord(Key.CONTROL, Key.KEY_A).text("juia typed this!").keys(Key.TAB))
 
         # Read back the value through UIA (ValuePattern, not Name — the Name is
         # the aria-label). The after_input_delay drain gives the target message
@@ -231,8 +225,8 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
         # value readback can lag slightly behind SendInput.
         result = Poll(timeout=5.0).wait_for(
             lambda: edit.patterns.value.value,
-            lambda value: "simple-uia typed this!" in (value or ""),
+            lambda value: "juia typed this!" in (value or ""),
         )
-        assert "simple-uia typed this!" in (result or ""), (
+        assert "juia typed this!" in (result or ""), (
             f"Expected typed text in ValuePattern.Value, got: {result!r}"
         )

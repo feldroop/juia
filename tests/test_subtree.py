@@ -6,8 +6,8 @@ collector is tested against a fake Uia so no real GUI is required.
 
 import io
 
-from simple_uia import TreeNode, collect_subtree, render_subtree, write_subtree
-from simple_uia.enums import ControlType, PropertyId, TreeScope
+from juia import TreeNode, collect_subtree, render_subtree, write_subtree
+from juia.enums import ControlType, PropertyId, TreeScope
 
 # -- Rendering (pure, no COM) -----------------------------------------------
 

@@ -4,7 +4,7 @@ A :class:`Locator` is a *specification*: it describes how to find an element
 (its parent spec, the match criteria, the search scope) but performs no COM work
 until you resolve it. Resolution happens explicitly via :meth:`Locator.find`
 (strict single) or :meth:`Locator.find_all` (list), which is where the ``wait``
-strategy is applied and where a live :class:`~simple_uia.element.Element` is
+strategy is applied and where a live :class:`~juia.element.Element` is
 produced.
 
 This separation is what makes locators reusable across time — e.g. stored on a
@@ -14,29 +14,29 @@ there is no stale state between uses.
 
 ``Locator`` is generic in the element type it produces, so
 ``child(ControlType.BUTTON)`` yields a ``Locator[Button]`` whose ``find()``
-returns a :class:`~simple_uia.controls.button.Button`.
+returns a :class:`~juia.controls.button.Button`.
 """
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, overload
 
-from simple_uia._com.uia import Uia
-from simple_uia.conditions import Criteria, Match
-from simple_uia.element import Element
-from simple_uia.enums import ControlType, TreeScope
-from simple_uia.exceptions import ElementAmbiguousError, ElementNotFoundError
-from simple_uia.timing import (
+from juia._com.uia import Uia
+from juia.conditions import Criteria, Match
+from juia.element import Element
+from juia.enums import ControlType, TreeScope
+from juia.exceptions import ElementAmbiguousError, ElementNotFoundError
+from juia.timing import (
     WaitStrategy,
     default_find_all_wait,
     default_find_wait,
 )
 
 if TYPE_CHECKING:
-    from simple_uia._com.uia import NativeElement
-    from simple_uia.controls.button import Button
-    from simple_uia.controls.check_box import CheckBox
-    from simple_uia.controls.text_box import TextBox
-    from simple_uia.controls.window import Window
+    from juia._com.uia import NativeElement
+    from juia.controls.button import Button
+    from juia.controls.check_box import CheckBox
+    from juia.controls.text_box import TextBox
+    from juia.controls.window import Window
 
 
 def desktop() -> Locator[Element]:
@@ -183,10 +183,10 @@ class Locator[E: Element]:
         """Return a child :class:`Locator` (a spec; performs no COM work).
 
         ``name`` / ``automation_id`` / ``class_name`` are exact native matches;
-        ``by`` accepts a richer :class:`~simple_uia.conditions.Match`. Resolve the
+        ``by`` accepts a richer :class:`~juia.conditions.Match`. Resolve the
         returned locator with :meth:`find` / :meth:`find_all`.
         """
-        from simple_uia.controls.registry import control_class_for
+        from juia.controls.registry import control_class_for
 
         criteria = Criteria(
             control_type=control_type,
@@ -212,7 +212,7 @@ class Locator[E: Element]:
     def find(self, *, wait: WaitStrategy | None = None) -> E:
         """Resolve to exactly one live :class:`Element`.
 
-        Applies ``wait`` (defaulting to :data:`~simple_uia.timing.default_find_wait`,
+        Applies ``wait`` (defaulting to :data:`~juia.timing.default_find_wait`,
         which polls until a match appears). Raises :class:`ElementNotFoundError` if
         none is found, or :class:`ElementAmbiguousError` if more than one matches.
         """
@@ -223,8 +223,8 @@ class Locator[E: Element]:
     def find_all(self, *, wait: WaitStrategy | None = None) -> list[E]:
         """Resolve to all matching live :class:`Element` objects (may be empty).
 
-        Applies ``wait`` (defaulting to :data:`~simple_uia.timing.default_find_all_wait`,
-        which returns immediately). Pass e.g. :class:`~simple_uia.timing.Poll` to
+        Applies ``wait`` (defaulting to :data:`~juia.timing.default_find_all_wait`,
+        which returns immediately). Pass e.g. :class:`~juia.timing.Poll` to
         wait until at least one element appears.
         """
         strategy = wait if wait is not None else default_find_all_wait

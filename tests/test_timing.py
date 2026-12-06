@@ -2,7 +2,7 @@
 
 import time
 
-from simple_uia.timing import FixedDelay, NoWait, Poll
+from juia.timing import FixedDelay, NoWait, Poll
 
 
 def test_no_wait_produces_once() -> None:

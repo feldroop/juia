@@ -105,7 +105,7 @@ class ToggleState(IntEnum):
 class Key(IntEnum):
     """Win32 virtual-key codes (``VK_*`` from ``winuser.h``).
 
-    Used by the :mod:`simple_uia.keyboard` module and :class:`KeySequence` builder.
+    Used by the :mod:`juia.keyboard` module and :class:`KeySequence` builder.
     Values are the raw VK codes; aliases (``ENTER = RETURN``, ``CTRL = CONTROL``)
     are provided for ergonomics.
     """

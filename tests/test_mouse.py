@@ -1,16 +1,16 @@
 """Unit tests for the synthesized-mouse module.
 
-The low-level Win32 primitives in ``simple_uia._com.input`` are monkeypatched so
+The low-level Win32 primitives in ``juia._com.input`` are monkeypatched so
 these tests run anywhere (no real cursor movement or input injection) and can
 assert exactly which events would be sent to ``SendInput``.
 """
 
 import pytest
 
-from simple_uia import mouse
-from simple_uia._com import input as win_input
-from simple_uia.geometry import Point
-from simple_uia.mouse import MouseButton
+from juia import mouse
+from juia._com import input as win_input
+from juia.geometry import Point
+from juia.mouse import MouseButton
 
 
 class FakeInput:

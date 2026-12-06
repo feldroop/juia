@@ -1,41 +1,41 @@
-"""Typed exceptions for simple-uia.
+"""Typed exceptions for juia.
 
 Native COM ``HRESULT`` failures are translated into these by the COM layer so
 call sites never deal with raw :class:`comtypes.COMError`.
 """
 
 
-class SimpleUiaError(Exception):
-    """Base class for all simple-uia errors."""
+class JuiaError(Exception):
+    """Base class for all juia errors."""
 
 
-class ElementNotFoundError(SimpleUiaError):
+class ElementNotFoundError(JuiaError):
     """No element matched the given criteria within the timeout."""
 
 
-class ElementAmbiguousError(SimpleUiaError):
+class ElementAmbiguousError(JuiaError):
     """More than one element matched a strict single-element query."""
 
 
-class PatternNotSupportedError(SimpleUiaError):
+class PatternNotSupportedError(JuiaError):
     """The requested control pattern is not supported by the element."""
 
 
-class ElementNotAvailableError(SimpleUiaError):
+class ElementNotAvailableError(JuiaError):
     """The element is no longer available (e.g. its window was closed)."""
 
 
-class ElementNotEnabledError(SimpleUiaError):
+class ElementNotEnabledError(JuiaError):
     """The element is disabled and cannot be interacted with."""
 
 
-class NoClickablePointError(SimpleUiaError):
+class NoClickablePointError(JuiaError):
     """The element does not expose a clickable point."""
 
 
-class UiaTimeoutError(SimpleUiaError):
+class UiaTimeoutError(JuiaError):
     """A UIA operation timed out."""
 
 
-class ComCallError(SimpleUiaError):
+class ComCallError(JuiaError):
     """An untranslated COM failure occurred during a UIA call."""

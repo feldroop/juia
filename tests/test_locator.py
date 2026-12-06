@@ -6,11 +6,11 @@ resolution happens only on ``find`` / ``find_all``.
 
 import pytest
 
-from simple_uia import Button, Element, Locator, NameContains
-from simple_uia.conditions import Criteria
-from simple_uia.enums import ControlType, PropertyId, TreeScope
-from simple_uia.exceptions import ElementAmbiguousError, ElementNotFoundError
-from simple_uia.timing import NoWait
+from juia import Button, Element, Locator, NameContains
+from juia.conditions import Criteria
+from juia.enums import ControlType, PropertyId, TreeScope
+from juia.exceptions import ElementAmbiguousError, ElementNotFoundError
+from juia.timing import NoWait
 
 
 class FakeUia:
@@ -57,7 +57,7 @@ def _locator(
     build a child-style locator (``_ParentRoot`` beneath a parent pinned to a fake
     root element), which is exactly what ``Locator.child`` produces.
     """
-    from simple_uia.locator import _ParentRoot, _PinnedRoot
+    from juia.locator import _ParentRoot, _PinnedRoot
 
     # A stand-in root element; we do not go through uia.root_element() so tests can
     # assert that merely *building* a locator does no COM (incl. no root lookup).

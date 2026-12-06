@@ -2,7 +2,7 @@
 
 An ``Element`` is a UI Automation element that has been *resolved* to a live
 native COM element. You obtain one by calling :meth:`Locator.find` (or
-:meth:`Locator.find_all`) on a :class:`~simple_uia.locator.Locator` spec.
+:meth:`Locator.find_all`) on a :class:`~juia.locator.Locator` spec.
 
 ``Element`` exposes the common live surface (properties, ``patterns``) and is the
 base class for the typed controls (:class:`Button`, :class:`TextBox`, ...), which
@@ -14,21 +14,21 @@ import sys
 import time
 from typing import TYPE_CHECKING, Self
 
-from simple_uia import keyboard, mouse
-from simple_uia._com.uia import NativeElement, Uia, control_type_of
-from simple_uia.conditions import Criteria
-from simple_uia.enums import ControlType, Key, PatternId, PropertyId, TreeScope
-from simple_uia.exceptions import NoClickablePointError, PatternNotSupportedError
-from simple_uia.geometry import Point, Rectangle
-from simple_uia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
-from simple_uia.mouse import MouseButton
-from simple_uia.patterns.registry import Patterns
-from simple_uia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
+from juia import keyboard, mouse
+from juia._com.uia import NativeElement, Uia, control_type_of
+from juia.conditions import Criteria
+from juia.enums import ControlType, Key, PatternId, PropertyId, TreeScope
+from juia.exceptions import NoClickablePointError, PatternNotSupportedError
+from juia.geometry import Point, Rectangle
+from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
+from juia.mouse import MouseButton
+from juia.patterns.registry import Patterns
+from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
 
 if TYPE_CHECKING:
     from typing import TextIO
 
-    from simple_uia.locator import Locator
+    from juia.locator import Locator
 
 
 class Element:
@@ -209,7 +209,7 @@ class Element:
         the returned locator fails just like any other stale-element access.
         """
         # Lazy import: `locator` -> `element` -> `locator` cycle.
-        from simple_uia.locator import Locator, _PinnedRoot
+        from juia.locator import Locator, _PinnedRoot
 
         return Locator(
             self._uia,

@@ -2,10 +2,10 @@
 
 from typing import TYPE_CHECKING
 
-from simple_uia._com.errors import com_call
+from juia._com.errors import com_call
 
 if TYPE_CHECKING:
-    from simple_uia._com.uia import NativeElement
+    from juia._com.uia import NativeElement
 
 
 class InvokePattern:

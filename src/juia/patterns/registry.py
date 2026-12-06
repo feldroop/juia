@@ -1,19 +1,19 @@
 """Lazy, typed access to an element's control patterns.
 
-``Patterns`` is composed by :class:`~simple_uia.element.Element` (``element.patterns``)
+``Patterns`` is composed by :class:`~juia.element.Element` (``element.patterns``)
 and creates pattern capability objects on demand.
 """
 
 from typing import TYPE_CHECKING
 
-from simple_uia.enums import PatternId
-from simple_uia.exceptions import PatternNotSupportedError
-from simple_uia.patterns.invoke import InvokePattern
-from simple_uia.patterns.toggle import TogglePattern
-from simple_uia.patterns.value import ValuePattern
+from juia.enums import PatternId
+from juia.exceptions import PatternNotSupportedError
+from juia.patterns.invoke import InvokePattern
+from juia.patterns.toggle import TogglePattern
+from juia.patterns.value import ValuePattern
 
 if TYPE_CHECKING:
-    from simple_uia._com.uia import NativeElement, Uia
+    from juia._com.uia import NativeElement, Uia
 
 # Interface names to QueryInterface for each pattern.
 _INVOKE_IFACE = "IUIAutomationInvokePattern"

@@ -10,20 +10,20 @@ three clearly separated concerns:
 * :func:`render_subtree` -- the *rendering* step: a pure function turning a
   :class:`TreeNode` into an indented, human-readable string. No COM, no I/O.
 
-:meth:`~simple_uia.element.Element.print_subtree` ties collection, rendering and
+:meth:`~juia.element.Element.print_subtree` ties collection, rendering and
 output together.
 """
 
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from simple_uia.enums import ControlType, PropertyId, TreeScope
+from juia.enums import ControlType, PropertyId, TreeScope
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from typing import TextIO
 
-    from simple_uia._com.uia import NativeElement, Uia
+    from juia._com.uia import NativeElement, Uia
 
 #: Default maximum depth to descend when collecting a subtree. ``None`` means no
 #: limit (capture the entire subtree).
@@ -64,7 +64,7 @@ def collect_subtree(
 
 
 def _collect(uia: Uia, native: NativeElement, *, depth: int, max_depth: int | None) -> TreeNode:
-    from simple_uia._com.uia import control_type_of
+    from juia._com.uia import control_type_of
 
     name = str(uia.get_property(native, PropertyId.NAME))
     control_type = control_type_of(uia, native)

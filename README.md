@@ -1,8 +1,8 @@
-# simple-uia
+# juia
 
-A modern, statically-typed GUI automation library for Windows, built as a thin
-wrapper around the latest Microsoft UI Automation (UIA) client APIs
-(`CUIAutomation8` / `IUIAutomation6`).
+juia (Just UIA) — a modern, statically-typed GUI automation library for Windows,
+built as a thin wrapper around the latest Microsoft UI Automation (UIA) client
+APIs (`CUIAutomation8` / `IUIAutomation6`).
 
 ## Design
 
@@ -16,7 +16,7 @@ wrapper around the latest Microsoft UI Automation (UIA) client APIs
 ## Quick example
 
 ```python
-from simple_uia import Desktop, ControlType
+from juia import Desktop, ControlType
 
 desktop = Desktop()
 calc = desktop.child(ControlType.WINDOW, name="Calculator")

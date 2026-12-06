@@ -1,4 +1,4 @@
-"""Translation of native COM failures into typed simple-uia exceptions.
+"""Translation of native COM failures into typed juia exceptions.
 
 This is a plain collaborator (a function), not a base class, in keeping with the
 composition-over-inheritance principle.
@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from comtypes import COMError
 
-from simple_uia.exceptions import (
+from juia.exceptions import (
     ComCallError,
     ElementNotAvailableError,
     ElementNotEnabledError,
@@ -36,7 +36,7 @@ def com_call[T](func: Callable[[], T]) -> T:
     """Invoke ``func`` and translate any :class:`COMError` into a typed error.
 
     All native UIA calls should be routed through this so that call sites raise
-    simple-uia exceptions rather than raw COM errors.
+    juia exceptions rather than raw COM errors.
     """
     try:
         return func()

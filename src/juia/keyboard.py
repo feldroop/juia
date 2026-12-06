@@ -3,14 +3,14 @@
 A thin, explicit keyboard-control API modelled on FlaUI's ``Keyboard`` (and
 avoiding pywinauto's mixed ``SendInput``/``keybd_event`` and string-grammar
 design). It operates purely on virtual keys and characters; see
-:meth:`~simple_uia.element.Element.enter` for typing into a UIA element (which
+:meth:`~juia.element.Element.enter` for typing into a UIA element (which
 focuses first and optionally clears).
 
 Design notes (see ``DESIGN.md`` and ``research/keyboard-input-research.md`` for
 the full rationale):
 
 * Key events go through the modern, batched ``SendInput`` (see
-  :mod:`simple_uia._com.input`), never the deprecated ``keybd_event``.
+  :mod:`juia._com.input`), never the deprecated ``keybd_event``.
 * A whole chord (modifier-down ... key-down ... key-up ... modifier-up) is sent
   as a single ``SendInput`` call so the OS delivers it atomically -- neither
   pywinauto nor FlaUI batch chords, which is a correctness gap we close.
@@ -28,8 +28,8 @@ import time
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
-from simple_uia._com import input as _input
-from simple_uia.enums import Key
+from juia._com import input as _input
+from juia.enums import Key
 
 if TYPE_CHECKING:
     from collections.abc import Iterator

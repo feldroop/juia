@@ -1,6 +1,6 @@
 """TextBox (Edit) control."""
 
-from simple_uia.element import Element
+from juia.element import Element
 
 
 class TextBox(Element):

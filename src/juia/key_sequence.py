@@ -2,11 +2,11 @@
 
 A :class:`KeySequence` is an immutable specification of a sequence of keyboard
 actions (chords, text, sequential key taps). It performs no input until resolved
-by :meth:`~simple_uia.element.Element.enter`, which focuses the element,
+by :meth:`~juia.element.Element.enter`, which focuses the element,
 optionally clears it, then translates the sequence into ``SendInput`` batches.
 
 This mirrors the spec-vs-live split used elsewhere in the library (cf.
-:class:`~simple_uia.locator.Locator`): build a spec, resolve it explicitly.
+:class:`~juia.locator.Locator`): build a spec, resolve it explicitly.
 
 Usage::
 
@@ -95,7 +95,7 @@ class KeySequence:
     Start with :class:`KeySequence` (empty) and append steps with
     :meth:`chord`, :meth:`text`, :meth:`keys`; each returns a new
     :class:`KeySequence`. Resolve it with
-    :meth:`Element.enter <simple_uia.element.Element.enter>`.
+    :meth:`Element.enter <juia.element.Element.enter>`.
     """
 
     steps: tuple[Step, ...] = ()

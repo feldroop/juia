@@ -2,7 +2,7 @@
 
 This module is the single place that talks to ``comtypes`` and the generated
 ``UIAutomationClient`` typelib. Everything above this layer works with the typed
-wrappers in :mod:`simple_uia` and never imports ``comtypes`` directly.
+wrappers in :mod:`juia` and never imports ``comtypes`` directly.
 
 Native COM objects are treated as opaque (typed as ``Any``) because the
 comtypes-generated interfaces have no static stubs; all interaction is funnelled
@@ -14,8 +14,8 @@ from typing import Any
 import comtypes
 import comtypes.client
 
-from simple_uia._com.errors import com_call
-from simple_uia.enums import ControlType, PatternId, PropertyId, TreeScope
+from juia._com.errors import com_call
+from juia.enums import ControlType, PatternId, PropertyId, TreeScope
 
 # CLSID of the modern CUIAutomation8 coclass.
 _CUIAUTOMATION8_CLSID = comtypes.GUID("{E22AD333-B25F-460C-83D0-0581107395C9}")
@@ -31,7 +31,7 @@ NativeValue = Any
 class Uia:
     """Owns the root ``IUIAutomation`` COM object and factory helpers.
 
-    A single instance is shared for a process; :class:`~simple_uia.desktop.Desktop`
+    A single instance is shared for a process; :class:`~juia.desktop.Desktop`
     creates it lazily.
     """
 

@@ -7,11 +7,11 @@ delegate to the mouse module with that point -- and never focus implicitly.
 
 import pytest
 
-from simple_uia import mouse
-from simple_uia.element import Element
-from simple_uia.exceptions import NoClickablePointError
-from simple_uia.geometry import Point
-from simple_uia.mouse import MouseButton
+from juia import mouse
+from juia.element import Element
+from juia.exceptions import NoClickablePointError
+from juia.geometry import Point
+from juia.mouse import MouseButton
 
 
 class FakeUia:
