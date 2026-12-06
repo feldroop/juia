@@ -23,6 +23,7 @@ from simple_uia.exceptions import (
 )
 from simple_uia.geometry import Rectangle
 from simple_uia.locator import Locator
+from simple_uia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
 from simple_uia.timing import (
     FixedDelay,
     NoWait,
@@ -59,10 +60,14 @@ __all__ = [
     "SimpleUiaError",
     "TextBox",
     "ToggleState",
+    "TreeNode",
     "TreeScope",
     "UiaTimeoutError",
     "WaitStrategy",
     "Window",
+    "collect_subtree",
     "default_find_all_wait",
     "default_find_wait",
+    "render_subtree",
+    "write_subtree",
 ]

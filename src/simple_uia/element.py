@@ -10,10 +10,17 @@ add control-specific capabilities. Property reads always hit COM live; nothing i
 memoized, so values reflect the current UI state.
 """
 
+import sys
+from typing import TYPE_CHECKING
+
 from simple_uia._com.uia import NativeElement, Uia, control_type_of
 from simple_uia.enums import ControlType, PropertyId
 from simple_uia.geometry import Rectangle
 from simple_uia.patterns.registry import Patterns
+from simple_uia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
+
+if TYPE_CHECKING:
+    from typing import TextIO
 
 
 class Element:
@@ -56,6 +63,39 @@ class Element:
     def patterns(self) -> Patterns:
         """Lazy accessor for this element's control patterns."""
         return Patterns(self._uia, self._native)
+
+    # -- Subtree inspection --------------------------------------------------
+
+    def collect_subtree(self, *, max_depth: int | None = DEFAULT_MAX_DEPTH) -> TreeNode:
+        """Snapshot this element and its descendants into a :class:`TreeNode`.
+
+        Descends at most ``max_depth`` levels (``None``, the default, captures the
+        entire subtree). This performs the COM traversal; the returned data
+        structure holds no live references.
+        """
+        return collect_subtree(self._uia, self._native, max_depth=max_depth)
+
+    def print_subtree(
+        self,
+        *,
+        max_depth: int | None = DEFAULT_MAX_DEPTH,
+        stream: TextIO | None = None,
+        ascii_only: bool = False,
+    ) -> None:
+        """Print an indented view of this element's subtree (a debugging aid).
+
+        Collects the subtree (down to ``max_depth``; ``None``, the default,
+        captures the entire subtree) and renders it to ``stream`` (defaulting to
+        standard output). Analogous to pywinauto's ``print_control_identifiers``.
+
+        By default the tree is drawn with pretty Unicode connectors and written as
+        UTF-8, which is safe even on a Windows console whose codepage cannot encode
+        every character (e.g. a zero-width space in a window title). Pass
+        ``ascii_only=True`` for plain-ASCII connectors with any non-ASCII
+        identifier characters escaped.
+        """
+        node = self.collect_subtree(max_depth=max_depth)
+        write_subtree(node, stream if stream is not None else sys.stdout, ascii_only=ascii_only)
 
     # -- Identity ------------------------------------------------------------
 
