@@ -21,13 +21,15 @@ if TYPE_CHECKING:
 #: Distinctive page title we can match on to find our specific Edge window.
 EDGE_PAGE_TITLE = "juia-example"
 
+
+def data_page(body: str, *, title: str = EDGE_PAGE_TITLE) -> str:
+    """Wrap ``body`` in a self-contained ``data:`` page with a distinctive title."""
+    return f"data:text/html,<title>{title}</title>{body}"
+
+
 #: A self-contained page (no network needed) with a known title and some content.
-_PAGE = (
-    "data:text/html,"
-    f"<title>{EDGE_PAGE_TITLE}</title>"
-    "<h1>juia example page</h1>"
-    "<button>A button</button>"
-    "<input type='text' value='some text'>"
+_PAGE = data_page(
+    "<h1>juia example page</h1><button>A button</button><input type='text' value='some text'>"
 )
 
 
@@ -69,6 +71,9 @@ def launch_edge(page: str = _PAGE) -> Generator[subprocess.Popen[bytes]]:
                 "--no-first-run",
                 "--no-default-browser-check",
                 "--disable-sync",
+                # Chromium builds its accessibility tree lazily; ask for it eagerly
+                # so the examples do not depend on the AT-client detection heuristic.
+                "--force-renderer-accessibility",
                 "--new-window",
                 page,
             ]
