@@ -68,7 +68,8 @@ class WheelDirection(Enum):
     """The direction a mouse wheel scrolls.
 
     The enum member fully determines both the wheel (vertical/horizontal) and
-    the sign of the injected delta; ``lines`` is always a non-negative magnitude.
+    the sign of the injected delta; ``lines`` is always a non-negative
+    magnitude counted in wheel notches (see :func:`scroll`).
     """
 
     UP = "up"
@@ -311,8 +312,16 @@ def scroll(
 ) -> None:
     """Scroll the mouse wheel ``lines`` notches in ``direction``.
 
-    ``lines`` is a non-negative magnitude in wheel notches (one notch is
-    :data:`juia._com.input.WHEEL_DELTA`; fractions are allowed) -- the
+    The parameter keeps the conventional ``lines`` name (and ``float`` type)
+    of FlaUI's ``Mouse.Scroll(double lines)``, but the unit is the wheel
+    *notch* -- one click of a physical wheel (``WHEEL_DELTA``, 120). How far a
+    notch travels is up to the receiving application: typically the system's
+    configurable lines-per-notch setting (three by default), while e.g.
+    browsers scroll a fixed pixel amount instead.
+
+    ``lines`` is a non-negative magnitude; fractions are allowed, because
+    Windows documents a ``WM_MOUSEWHEEL`` delta as a multiple *or division* of
+    a notch and smooth-scrolling applications accumulate partial notches. The
     :class:`WheelDirection` member alone determines both the wheel (vertical or
     horizontal) and the sign of the injected delta. Optionally moves the cursor
     to ``point`` first (the window under the cursor receives the wheel event).

@@ -434,7 +434,6 @@ class Element:
         _log.debug("%s hover offset=%s point=%s", self, offset, point)
         mouse.hover(point)
 
-    # TODO: add page scrolling. I think an enum arg for the kind of scroll and then an int arg for the number would be fitting
     def scroll(
         self,
         direction: WheelDirection,
@@ -445,9 +444,10 @@ class Element:
         """Scroll the mouse wheel over this element.
 
         Moves the cursor to the element's hover point first (the window under
-        the cursor receives the wheel event), then scrolls ``lines`` notches in
-        ``direction`` (vertical or horizontal). ``offset`` selects a specific
-        spot, as on :meth:`click`.
+        the cursor receives the wheel event), then scrolls ``lines`` wheel
+        notches (see :func:`juia.mouse.scroll` for the unit) in ``direction``
+        (vertical or horizontal). ``offset`` selects a specific spot, as on
+        :meth:`click`.
 
         This is the *physical* wheel; for scrollable UIA elements the cheaper,
         cursor-free alternative is the ``Scroll`` pattern.

@@ -54,6 +54,8 @@ def test_slider_value_reads_range_value_pattern() -> None:
     assert slider.value == pytest.approx(42.0)
     assert slider.minimum == pytest.approx(0.0)
     assert slider.maximum == pytest.approx(100.0)
+    assert slider.large_change == pytest.approx(10.0)
+    assert slider.small_change == pytest.approx(1.0)
     assert slider.is_read_only is False
 
 
