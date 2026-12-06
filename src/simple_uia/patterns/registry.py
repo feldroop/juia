@@ -4,12 +4,16 @@
 and creates pattern capability objects on demand.
 """
 
-from simple_uia._com.uia import NativeElement, Uia
+from typing import TYPE_CHECKING
+
 from simple_uia.enums import PatternId
 from simple_uia.exceptions import PatternNotSupportedError
 from simple_uia.patterns.invoke import InvokePattern
 from simple_uia.patterns.toggle import TogglePattern
 from simple_uia.patterns.value import ValuePattern
+
+if TYPE_CHECKING:
+    from simple_uia._com.uia import NativeElement, Uia
 
 # Interface names to QueryInterface for each pattern.
 _INVOKE_IFACE = "IUIAutomationInvokePattern"

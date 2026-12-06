@@ -5,7 +5,7 @@ composition-over-inheritance principle.
 """
 
 import ctypes
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from comtypes import COMError
 
@@ -16,6 +16,9 @@ from simple_uia.exceptions import (
     NoClickablePointError,
     UiaTimeoutError,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # Native UIA HRESULT values.
 _UIA_E_ELEMENTNOTENABLED = -0x7FFBFE00  # 0x80040200

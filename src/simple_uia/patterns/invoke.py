@@ -1,7 +1,11 @@
 """Invoke pattern."""
 
+from typing import TYPE_CHECKING
+
 from simple_uia._com.errors import com_call
-from simple_uia._com.uia import NativeElement
+
+if TYPE_CHECKING:
+    from simple_uia._com.uia import NativeElement
 
 
 class InvokePattern:

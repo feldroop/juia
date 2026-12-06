@@ -17,10 +17,12 @@ predicate for whatever cannot be expressed natively.
 
 import re
 from dataclasses import dataclass, field
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from simple_uia._com.uia import NativeCondition
 from simple_uia.enums import ControlType, PropertyId
+
+if TYPE_CHECKING:
+    from simple_uia._com.uia import NativeCondition
 
 
 class ConditionBuilder(Protocol):
@@ -78,7 +80,7 @@ class NameIs:
     def needs_post_filter(self) -> bool:
         return False
 
-    def matches(self, read: PropertyReader) -> bool:
+    def matches(self, read: PropertyReader) -> bool:  # noqa: ARG002
         return True
 
 
@@ -91,7 +93,7 @@ class NameContains:
 
     value: str
 
-    def native_conditions(self, uia: ConditionBuilder) -> list[NativeCondition]:
+    def native_conditions(self, uia: ConditionBuilder) -> list[NativeCondition]:  # noqa: ARG002
         return []
 
     @property
@@ -116,7 +118,7 @@ class NameMatches:
         compiled = pattern if isinstance(pattern, re.Pattern) else re.compile(pattern)
         object.__setattr__(self, "pattern", compiled)
 
-    def native_conditions(self, uia: ConditionBuilder) -> list[NativeCondition]:
+    def native_conditions(self, uia: ConditionBuilder) -> list[NativeCondition]:  # noqa: ARG002
         return []
 
     @property

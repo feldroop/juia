@@ -8,27 +8,31 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from simple_uia import Locator, Window
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 def _find_edge() -> str | None:
     """Locate ``msedge.exe`` via the standard install locations."""
 
     candidates = [
-        os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe")
+        Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
         for base in (
             os.environ.get("PROGRAMFILES(X86)", r"C:\Program Files (x86)"),
             os.environ.get("PROGRAMFILES", r"C:\Program Files"),
         )
     ]
     for candidate in candidates:
-        if os.path.isfile(candidate):
-            return candidate
+        if candidate.is_file():
+            return str(candidate)
     return None
 
 

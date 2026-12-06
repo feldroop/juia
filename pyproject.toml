@@ -25,14 +25,6 @@ dev = ["pytest>=8", "ruff>=0.6", "ty>=0.0.40"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/simple_uia"]
 
-[tool.ruff]
-line-length = 100
-src = ["src", "tests"]
-target-version = "py314"
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
-
 [tool.ty.src]
 include = ["src", "tests"]
 

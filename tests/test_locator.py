@@ -19,41 +19,43 @@ class FakeUia:
     Native "elements" are simple dicts of ``{PropertyId: value}``.
     """
 
-    def __init__(self, results: list[dict]) -> None:
+    def __init__(self, results: list[dict[object, object]]) -> None:
         self._results = results
         self.find_all_calls = 0
         self.root_calls = 0
 
-    def root_element(self) -> dict:
+    def root_element(self) -> dict[object, object]:
         self.root_calls += 1
         return {"root": True}
-
-    def to_native_condition(self) -> object:
-        return ("cond",)
 
     # Criteria.to_native needs these:
     def property_condition(self, property_id: PropertyId, value: object) -> object:
         return (property_id, value)
 
-    def and_conditions(self, conditions: list) -> object:
+    def and_conditions(self, conditions: list[object]) -> object:
         return ("and", conditions)
 
-    def find_all(self, parent, scope, condition) -> list[dict]:
+    def find_all(
+        self, _parent: object, _scope: object, _condition: object
+    ) -> list[dict[object, object]]:
         self.find_all_calls += 1
         return self._results
 
-    def get_property(self, native: dict, property_id: PropertyId) -> object:
+    def get_property(self, native: dict[object, object], property_id: PropertyId) -> object:
         return native.get(property_id)
 
 
-def _locator(uia: FakeUia, element_cls=Element, **criteria_kwargs) -> Locator:
-    return Locator(
+def _locator(
+    uia: FakeUia, element_cls: type[Element] = Element, **criteria_kwargs: object
+) -> Locator[Element]:
+    locator: Locator[Element] = Locator(  # ty: ignore[invalid-assignment]
         uia,  # ty: ignore[invalid-argument-type]
         element_cls,
         parent=None,
-        criteria=Criteria(**criteria_kwargs),
+        criteria=Criteria(**criteria_kwargs),  # ty: ignore[invalid-argument-type]
         scope=TreeScope.RECURSIVE,
     )
+    return locator
 
 
 def test_building_child_locator_does_no_com() -> None:

@@ -8,9 +8,11 @@ customizable per call (or globally via :data:`default_child_wait` /
 """
 
 import time
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Final, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _DEFAULT_TIMEOUT: Final = 5.0
 _DEFAULT_INTERVAL: Final = 0.1
@@ -32,7 +34,7 @@ class WaitStrategy(Protocol):
 class NoWait:
     """Produce the result exactly once, without waiting."""
 
-    def wait_for[T](self, produce: Callable[[], T], is_satisfied: Callable[[T], bool]) -> T:
+    def wait_for[T](self, produce: Callable[[], T], is_satisfied: Callable[[T], bool]) -> T:  # noqa: ARG002
         return produce()
 
 
@@ -42,7 +44,7 @@ class FixedDelay:
 
     delay: float
 
-    def wait_for[T](self, produce: Callable[[], T], is_satisfied: Callable[[T], bool]) -> T:
+    def wait_for[T](self, produce: Callable[[], T], is_satisfied: Callable[[T], bool]) -> T:  # noqa: ARG002
         time.sleep(self.delay)
         return produce()
 

@@ -1,0 +1,73 @@
+target-version = "py314"
+line-length = 100
+src = ["src", "tests"]
+
+[lint]
+# We use the recommended lints, plus a selection of lints that seem useful for this project.
+# They mostly relate to type checking, printing/logging, comment hygiene and unintuitive/complex code.
+# All ruff rules can be found here: https://docs.astral.sh/ruff/rules/
+select = [
+    # pycodestyle
+    "E",
+    "W",
+    # Pyflakes
+    "F",
+    # pyupgrade
+    "UP",
+    # flake8-bugbear
+    "B",
+    # flake8-simplify
+    "SIM",
+    # flake8-use-pathlib
+    "PTH",
+    # flake8-todos (developer name not required)
+    "TD001", "TD003", "TD005", "TD006",
+    # implicit-return
+    "RET503",
+    # flake8-pytest-style
+    "PT",
+    # flake8-print
+    "T20",
+    # flake8-logging
+    "LOG",
+    # flake8-boolean trap
+    "FBT",
+    #flake8-pie
+    "PIE",
+    # flake8-annotations
+    "ANN",
+    # flake8-type-checking
+    "TC",
+    # flake8-unused-arguments,
+    "ARG",
+    # flake8-tidy-imports
+    "TID",
+    # isort
+    "I",
+    # Disallow comment out code
+    "ERA",
+    # Ruff specific rules
+    "RUF",
+    # Pep8 naming
+    "N",
+    # Complex structure
+    "C901",
+]
+
+# Recommended according to https://docs.astral.sh/ruff/formatter/#conflicting-lint-rules
+ignore = [
+    "W191",
+    "E111",
+    "E114",
+    "E117",
+    "D206",
+    "D300",
+    "Q000",
+    "Q001",
+    "Q002",
+    "Q003",
+    "COM812",
+    "COM819",
+    "ISC002",
+    "E501",
+]

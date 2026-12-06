@@ -41,5 +41,5 @@ def test_poll_stops_when_satisfied() -> None:
 
 
 def test_poll_returns_last_result_on_timeout() -> None:
-    result = Poll(timeout=0.05, interval=0.01).wait_for(lambda: [], lambda found: len(found) >= 1)
+    result = Poll(timeout=0.05, interval=0.01).wait_for(list, lambda found: len(found) >= 1)
     assert result == []
