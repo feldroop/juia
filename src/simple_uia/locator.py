@@ -17,6 +17,7 @@ there is no stale state between uses.
 returns a :class:`~simple_uia.controls.button.Button`.
 """
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, overload
 
 from simple_uia.conditions import Criteria, Match
@@ -37,11 +38,44 @@ if TYPE_CHECKING:
     from simple_uia.controls.window import Window
 
 
+# -- Locator roots -----------------------------------------------------------
+#
+# A locator is anchored in exactly one of two ways, modelled as plain data (a
+# closed two-member union) that the single, concrete Locator dispatches on:
+#
+#   * _PinnedRoot -- pinned to an already-resolved live Element. The locator
+#     resolves directly *to* that element (identity, no search). The desktop is
+#     just this case pinned to the UIA root element (see Desktop).
+#   * _ParentRoot -- anchored beneath another locator. The locator resolves its
+#     parent, then *searches* beneath it for its own criteria.
+#
+# So "resolve to an element" vs "search under an element" is simply which anchor
+# a locator holds -- there is no separate desktop/root special case.
+
+
+@dataclass(frozen=True, slots=True)
+class _PinnedRoot:
+    """Pinned to one already-resolved live :class:`Element` (identity anchor)."""
+
+    element: Element
+
+
+@dataclass(frozen=True, slots=True)
+class _ParentRoot:
+    """Anchored beneath another locator, resolved (strictly) on demand (search anchor)."""
+
+    parent: Locator[Element]
+
+
+Root = _PinnedRoot | _ParentRoot
+
+
 class Locator[E: Element]:
     """A lazy specification for an element (or set of elements).
 
-    A locator resolves relative to its ``parent`` locator: to resolve, the parent
-    is resolved first, then a native search is run beneath it. The ``element_cls``
+    A locator is anchored either to a pinned live :class:`Element` (in which case
+    it resolves directly to that element) or beneath a parent locator (in which
+    case it resolves the parent, then searches beneath it). The ``element_cls``
     determines the concrete :class:`Element` subclass produced on resolution.
     """
 
@@ -50,13 +84,13 @@ class Locator[E: Element]:
         uia: Uia,
         element_cls: type[E],
         *,
-        parent: Locator[Element] | None,
         criteria: Criteria,
         scope: TreeScope,
+        root: Root,
     ) -> None:
         self._uia = uia
         self._element_cls = element_cls
-        self._parent = parent
+        self._root = root
         self._criteria = criteria
         self._scope = scope
 
@@ -154,7 +188,7 @@ class Locator[E: Element]:
         return Locator(
             self._uia,
             element_cls,
-            parent=parent,
+            root=_ParentRoot(parent),
             criteria=criteria,
             scope=scope,
         )
@@ -191,11 +225,6 @@ class Locator[E: Element]:
 
     # -- Internals -----------------------------------------------------------
 
-    def _resolve_parent_native(self) -> NativeElement:
-        if self._parent is None:
-            return self._uia.root_element()
-        return self._parent._resolve_one()
-
     def _resolve_one(self) -> NativeElement:
         """Resolve this locator to a single native element (no wait)."""
         matches = self._resolve_all()
@@ -208,15 +237,20 @@ class Locator[E: Element]:
         return matches[0]
 
     def _resolve_all(self) -> list[NativeElement]:
+        # A pinned locator *is* its element: it resolves directly to that element
+        # (identity, no search). Only a locator built via child() (a _ParentRoot)
+        # searches -- beneath its parent's resolved element.
+        if isinstance(self._root, _PinnedRoot):
+            return [self._root.element._native]
         try:
-            parent_native = self._resolve_parent_native()
+            root_native = self._root.parent._resolve_one()
         except ElementNotFoundError:
-            # A parent that has not appeared yet simply means "no matches yet";
-            # the caller's wait strategy will retry. (Ambiguous parents are a
-            # real error and are allowed to propagate.)
+            # A parent that has not appeared yet simply means "no matches yet"; the
+            # caller's wait strategy will retry. (An ambiguous parent is a real
+            # error and is allowed to propagate.)
             return []
         condition = self._criteria.to_native(self._uia)
-        natives = self._uia.find_all(parent_native, self._scope, condition)
+        natives = self._uia.find_all(root_native, self._scope, condition)
         if not self._criteria.needs_post_filter:
             return natives
         return [
@@ -227,6 +261,6 @@ class Locator[E: Element]:
 
     def __repr__(self) -> str:
         return (
-            f"Locator({self._element_cls.__name__}, "
+            f"Locator({self._element_cls.__name__}, root={self._root!r}, "
             f"criteria={self._criteria!r}, scope={self._scope!r})"
         )

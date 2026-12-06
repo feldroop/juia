@@ -11,7 +11,7 @@ memoized, so values reflect the current UI state.
 """
 
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from simple_uia._com.uia import NativeElement, Uia, control_type_of
 from simple_uia.enums import ControlType, PropertyId
@@ -21,6 +21,8 @@ from simple_uia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, wri
 
 if TYPE_CHECKING:
     from typing import TextIO
+
+    from simple_uia.locator import Locator
 
 
 class Element:
@@ -63,6 +65,32 @@ class Element:
     def patterns(self) -> Patterns:
         """Lazy accessor for this element's control patterns."""
         return Patterns(self._uia, self._native)
+
+    # -- Searching beneath this element --------------------------------------
+
+    def as_locator(self) -> Locator[Self]:
+        """Return a :class:`Locator` anchored to this exact live element.
+
+        This is the inverse of :meth:`Locator.find`: the returned spec resolves
+        directly back to *this* element (its ``find()`` returns the same element),
+        and building children from it (``element.as_locator().child(...)``) searches
+        beneath this element. Use it to run further searches under an element you
+        already have, or to hand a spec to code that expects a :class:`Locator`.
+
+        The anchor is this specific live element; if it has gone stale, resolving
+        the returned locator fails just like any other stale-element access.
+        """
+        from simple_uia.conditions import Criteria
+        from simple_uia.enums import TreeScope
+        from simple_uia.locator import Locator, _PinnedRoot
+
+        return Locator(
+            self._uia,
+            type(self),
+            root=_PinnedRoot(self),
+            criteria=Criteria(),
+            scope=TreeScope.RECURSIVE,
+        )
 
     # -- Subtree inspection --------------------------------------------------
 

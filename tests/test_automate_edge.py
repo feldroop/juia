@@ -124,3 +124,33 @@ def test_edge_document_and_content_are_reachable() -> None:
         # The <h1> heading text should be present as TEXT elements in the tree.
         texts = window_locator.child(ControlType.TEXT).find_all(wait=Poll(timeout=20.0))
         assert any("simple-uia edge smoke test" in t.name for t in texts)
+
+
+def test_edge_locator_element_roundtrip_finds_same_element() -> None:
+    """Hopping locator -> element -> locator resolves to the same live element.
+
+    Verifies the spec/live round-trip end-to-end: resolving a window, taking its
+    ``as_locator()``, and searching *beneath that pinned element* for the DOCUMENT
+    must yield the same element as searching for the DOCUMENT straight from the
+    window locator. Element equality is by UIA RuntimeId, so this confirms both
+    paths land on the exact same node.
+    """
+    from simple_uia import ControlType, Poll
+
+    with edge():
+        window_locator = _edge_window_locator()
+
+        # Path A: locator -> child -> find (search straight from the spec).
+        # Poll: the page's DOCUMENT attaches slightly after the window appears.
+        document_direct = window_locator.child(ControlType.DOCUMENT).find(wait=Poll(timeout=20.0))
+
+        # Path B: locator -> find -> as_locator -> child -> find (hop through a
+        # live element, then search beneath the pinned element).
+        window = window_locator.find()
+        document_via_element = (
+            window.as_locator().child(ControlType.DOCUMENT).find(wait=Poll(timeout=20.0))
+        )
+
+        assert document_direct == document_via_element
+        # And the round-tripped window locator resolves back to the same window.
+        assert window.as_locator().find() == window

@@ -44,14 +44,35 @@ class FakeUia:
     def get_property(self, native: dict[object, object], property_id: PropertyId) -> object:
         return native.get(property_id)
 
+    def elements_equal(self, a: object, b: object) -> bool:
+        return a is b
+
 
 def _locator(
     uia: FakeUia, element_cls: type[Element] = Element, **criteria_kwargs: object
 ) -> Locator[Element]:
+    """Build a *searching* locator anchored beneath a pinned root element.
+
+    A pinned locator resolves to its element itself; to exercise the search path we
+    build a child-style locator (``_ParentRoot`` beneath a parent pinned to a fake
+    root element), which is exactly what ``Locator.child`` produces.
+    """
+    from simple_uia.locator import _ParentRoot, _PinnedRoot
+
+    # A stand-in root element; we do not go through uia.root_element() so tests can
+    # assert that merely *building* a locator does no COM (incl. no root lookup).
+    root_element = Element(uia, {"root": True})  # ty: ignore[invalid-argument-type]
+    root_locator: Locator[Element] = Locator(  # ty: ignore[invalid-assignment]
+        uia,  # ty: ignore[invalid-argument-type]
+        Element,
+        root=_PinnedRoot(root_element),
+        criteria=Criteria(),
+        scope=TreeScope.RECURSIVE,
+    )
     locator: Locator[Element] = Locator(  # ty: ignore[invalid-assignment]
         uia,  # ty: ignore[invalid-argument-type]
         element_cls,
-        parent=None,
+        root=_ParentRoot(root_locator),
         criteria=Criteria(**criteria_kwargs),  # ty: ignore[invalid-argument-type]
         scope=TreeScope.RECURSIVE,
     )
@@ -113,3 +134,53 @@ def test_find_all_applies_post_filter() -> None:
     )
     elements = _locator(uia, by=NameContains("foo")).find_all()
     assert [e.name for e in elements] == ["foobar"]
+
+
+# -- as_locator -------------------------------------------------------------
+
+
+def test_as_locator_resolves_back_to_same_element_without_search() -> None:
+    uia = FakeUia(results=[])
+    native = {PropertyId.NAME: "anchor"}
+    element = Element(uia, native)  # ty: ignore[invalid-argument-type]
+
+    resolved = element.as_locator().find(wait=NoWait())
+
+    assert resolved == element
+    # No search or root lookup was needed to resolve an anchored locator.
+    assert uia.find_all_calls == 0
+    assert uia.root_calls == 0
+
+
+def test_as_locator_preserves_typed_control_class() -> None:
+    uia = FakeUia(results=[])
+    native = {PropertyId.NAME: "OK"}
+    button = Button(uia, native)  # ty: ignore[invalid-argument-type]
+
+    resolved = button.as_locator().find(wait=NoWait())
+
+    assert isinstance(resolved, Button)
+
+
+def test_as_locator_child_builds_spec_without_com() -> None:
+    uia = FakeUia(results=[])
+    element = Element(uia, {PropertyId.NAME: "anchor"})  # ty: ignore[invalid-argument-type]
+
+    spec = element.as_locator().child(ControlType.BUTTON, name="OK")
+
+    assert isinstance(spec, Locator)
+    assert uia.find_all_calls == 0
+    assert uia.root_calls == 0
+
+
+def test_as_locator_child_searches_beneath_the_element() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "OK"}])
+    element = Element(uia, {PropertyId.NAME: "anchor"})  # ty: ignore[invalid-argument-type]
+
+    button = element.as_locator().child(ControlType.BUTTON).find(wait=NoWait())
+
+    assert isinstance(button, Button)
+    assert button.name == "OK"
+    # The search ran (under the anchor); the desktop root was never consulted.
+    assert uia.find_all_calls == 1
+    assert uia.root_calls == 0

@@ -22,4 +22,4 @@ class Rectangle:
 
     @property
     def center(self) -> tuple[float, float]:
-        return (self.left + self.width / 2, self.top + self.height / 2)
+        return self.left + self.width / 2, self.top + self.height / 2
