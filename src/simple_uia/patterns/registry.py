@@ -1,0 +1,63 @@
+"""Lazy, typed access to an element's control patterns.
+
+``Patterns`` is composed by :class:`~simple_uia.element.Element` (``element.patterns``)
+and creates pattern capability objects on demand.
+"""
+
+from __future__ import annotations
+
+from simple_uia._com.uia import NativeElement, Uia
+from simple_uia.enums import PatternId
+from simple_uia.exceptions import PatternNotSupportedError
+from simple_uia.patterns.invoke import InvokePattern
+from simple_uia.patterns.toggle import TogglePattern
+from simple_uia.patterns.value import ValuePattern
+
+# Interface names to QueryInterface for each pattern.
+_INVOKE_IFACE = "IUIAutomationInvokePattern"
+_VALUE_IFACE = "IUIAutomationValuePattern"
+_TOGGLE_IFACE = "IUIAutomationTogglePattern"
+
+
+class Patterns:
+    """Accessor exposing an element's patterns as typed capability objects."""
+
+    def __init__(self, uia: Uia, native_element: NativeElement) -> None:
+        self._uia = uia
+        self._native = native_element
+
+    def _acquire(self, pattern_id: PatternId, interface_name: str) -> NativeElement | None:
+        native_pattern = self._uia.get_pattern(self._native, pattern_id)
+        if native_pattern is None:
+            return None
+        return self._uia.query_pattern_interface(native_pattern, interface_name)
+
+    def _require(self, pattern_id: PatternId, interface_name: str) -> NativeElement:
+        pattern = self._acquire(pattern_id, interface_name)
+        if pattern is None:
+            raise PatternNotSupportedError(f"Pattern {pattern_id.name} is not supported.")
+        return pattern
+
+    # -- Availability --------------------------------------------------------
+
+    def supports(self, pattern_id: PatternId) -> bool:
+        interface = {
+            PatternId.INVOKE: _INVOKE_IFACE,
+            PatternId.VALUE: _VALUE_IFACE,
+            PatternId.TOGGLE: _TOGGLE_IFACE,
+        }[pattern_id]
+        return self._acquire(pattern_id, interface) is not None
+
+    # -- Typed accessors -----------------------------------------------------
+
+    @property
+    def invoke(self) -> InvokePattern:
+        return InvokePattern(self._require(PatternId.INVOKE, _INVOKE_IFACE))
+
+    @property
+    def value(self) -> ValuePattern:
+        return ValuePattern(self._require(PatternId.VALUE, _VALUE_IFACE))
+
+    @property
+    def toggle(self) -> TogglePattern:
+        return TogglePattern(self._require(PatternId.TOGGLE, _TOGGLE_IFACE))

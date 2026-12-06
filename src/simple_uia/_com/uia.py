@@ -1,0 +1,109 @@
+"""Low-level access to the native UI Automation COM library.
+
+This module is the single place that talks to ``comtypes`` and the generated
+``UIAutomationClient`` typelib. Everything above this layer works with the typed
+wrappers in :mod:`simple_uia` and never imports ``comtypes`` directly.
+
+Native COM objects are treated as opaque (typed as ``Any``) because the
+comtypes-generated interfaces have no static stubs; all interaction is funnelled
+through the small, typed helper functions here.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import comtypes
+import comtypes.client
+
+from simple_uia._com.errors import com_call
+from simple_uia.enums import ControlType, PatternId, PropertyId, TreeScope
+
+# CLSID of the modern CUIAutomation8 coclass.
+_CUIAUTOMATION8_CLSID = comtypes.GUID("{E22AD333-B25F-460C-83D0-0581107395C9}")
+
+# A native COM object; comtypes provides no static types for these.
+NativeElement = Any
+NativeCondition = Any
+NativeAutomation = Any
+# A value read from a native VARIANT property (int, str, bool, tuple, ...).
+NativeValue = Any
+
+
+class Uia:
+    """Owns the root ``IUIAutomation`` COM object and factory helpers.
+
+    A single instance is shared for a process; :class:`~simple_uia.desktop.Desktop`
+    creates it lazily.
+    """
+
+    def __init__(self) -> None:
+        self._module = comtypes.client.GetModule("UIAutomationCore.dll")
+        self._iuia: NativeAutomation = com_call(
+            lambda: comtypes.CoCreateInstance(
+                _CUIAUTOMATION8_CLSID,
+                interface=self._module.IUIAutomation,
+                clsctx=comtypes.CLSCTX_INPROC_SERVER,
+            )
+        )
+
+    # -- Roots ---------------------------------------------------------------
+
+    def root_element(self) -> NativeElement:
+        """Return the desktop root element."""
+        return com_call(self._iuia.GetRootElement)
+
+    # -- Conditions ----------------------------------------------------------
+
+    def true_condition(self) -> NativeCondition:
+        return com_call(self._iuia.CreateTrueCondition)
+
+    def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition:
+        return com_call(lambda: self._iuia.CreatePropertyCondition(int(property_id), value))
+
+    def and_conditions(self, conditions: list[NativeCondition]) -> NativeCondition:
+        """Combine conditions with AND, short-circuiting the trivial cases."""
+        if not conditions:
+            return self.true_condition()
+        if len(conditions) == 1:
+            return conditions[0]
+        return com_call(lambda: self._iuia.CreateAndConditionFromArray(conditions))
+
+    # -- Queries -------------------------------------------------------------
+
+    def find_first(
+        self, element: NativeElement, scope: TreeScope, condition: NativeCondition
+    ) -> NativeElement | None:
+        return com_call(lambda: element.FindFirst(int(scope), condition))
+
+    def find_all(
+        self, element: NativeElement, scope: TreeScope, condition: NativeCondition
+    ) -> list[NativeElement]:
+        array = com_call(lambda: element.FindAll(int(scope), condition))
+        return [com_call(lambda i=i: array.GetElement(i)) for i in range(array.Length)]
+
+    # -- Element property access ---------------------------------------------
+
+    def get_property(self, element: NativeElement, property_id: PropertyId) -> NativeValue:
+        return com_call(lambda: element.GetCurrentPropertyValue(int(property_id)))
+
+    def elements_equal(self, left: NativeElement, right: NativeElement) -> bool:
+        return bool(com_call(lambda: self._iuia.CompareElements(left, right)))
+
+    # -- Pattern access ------------------------------------------------------
+
+    def get_pattern(self, element: NativeElement, pattern_id: PatternId) -> NativeElement | None:
+        return com_call(lambda: element.GetCurrentPattern(int(pattern_id)))
+
+    def query_pattern_interface(self, pattern: NativeElement, interface_name: str) -> NativeElement:
+        interface = getattr(self._module, interface_name)
+        return com_call(lambda: pattern.QueryInterface(interface))
+
+
+def control_type_of(uia: Uia, element: NativeElement) -> ControlType | None:
+    """Read an element's control type as a :class:`ControlType`, if known."""
+    raw = uia.get_property(element, PropertyId.CONTROL_TYPE)
+    try:
+        return ControlType(int(raw))
+    except ValueError:
+        return None
