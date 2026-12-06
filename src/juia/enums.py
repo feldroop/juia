@@ -75,12 +75,35 @@ class PropertyId(IntEnum):
     """
 
     RUNTIME_ID = 30000
+    PROCESS_ID = 30002
     NAME = 30005
+    HAS_KEYBOARD_FOCUS = 30008
+    IS_ENABLED = 30010
     AUTOMATION_ID = 30011
     CLASS_NAME = 30012
-    CONTROL_TYPE = 30003
-    IS_ENABLED = 30010
+    HELP_TEXT = 30013
+    IS_OFFSCREEN = 30022
+    FRAMEWORK_ID = 30024
+    ARIA_ROLE = 30101
+    NATIVE_WINDOW_HANDLE = 30020
     BOUNDING_RECTANGLE = 30001
+    CONTROL_TYPE = 30003
+
+
+class PropertyConditionFlags(IntFlag):
+    """Flags for native UIA property conditions (``PropertyConditionFlags``).
+
+    Passed to ``IUIAutomation::CreatePropertyConditionEx`` to control how
+    string properties are compared. Combinable via bitwise OR.
+
+    * :attr:`NONE` -- exact, case-sensitive equality (the default).
+    * :attr:`IGNORE_CASE` -- case-insensitive equality.
+    * :attr:`MATCH_SUBSTRING` -- substring match (Windows 10 1809+, Oct 2018).
+    """
+
+    NONE = 0
+    IGNORE_CASE = 0x1
+    MATCH_SUBSTRING = 0x2
 
 
 class PatternId(IntEnum):

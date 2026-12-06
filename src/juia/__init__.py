@@ -1,14 +1,18 @@
 """juia: a modern, statically-typed Windows UI Automation library."""
 
 from juia import keyboard, mouse
-from juia.conditions import (
-    Match,
-    NameContains,
-    NameMatches,
-)
+from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
 from juia.controls import Button, CheckBox, TextBox, Window
 from juia.element import Element
-from juia.enums import ControlType, Key, PatternId, PropertyId, ToggleState, TreeScope
+from juia.enums import (
+    ControlType,
+    Key,
+    PatternId,
+    PropertyConditionFlags,
+    PropertyId,
+    ToggleState,
+    TreeScope,
+)
 from juia.exceptions import (
     ComCallError,
     ElementAmbiguousError,
@@ -39,6 +43,7 @@ __all__ = [
     "Button",
     "CheckBox",
     "ComCallError",
+    "Contains",
     "ControlType",
     "Element",
     "ElementAmbiguousError",
@@ -46,22 +51,23 @@ __all__ = [
     "ElementNotEnabledError",
     "ElementNotFoundError",
     "FixedDelay",
+    "IgnoreCase",
     "JuiaError",
     "Key",
     "KeySequence",
     "Locator",
-    "Match",
+    "Matches",
     "MouseButton",
-    "NameContains",
-    "NameMatches",
     "NoClickablePointError",
     "NoWait",
     "PatternId",
     "PatternNotSupportedError",
     "Point",
     "Poll",
+    "PropertyConditionFlags",
     "PropertyId",
     "Rectangle",
+    "StringMatch",
     "TextBox",
     "ToggleState",
     "TreeNode",

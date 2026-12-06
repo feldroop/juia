@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from juia import ControlType, Locator, NameMatches, TreeScope, desktop
+from juia import ControlType, Locator, Matches, TreeScope, desktop
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -93,5 +93,5 @@ def edge_window() -> Locator[Window]:
     return desktop().child(
         ControlType.WINDOW,
         scope=TreeScope.CHILDREN,
-        refine=NameMatches(rf"{re.escape(EDGE_PAGE_TITLE)}.*Edge"),
+        name=Matches(rf"{re.escape(EDGE_PAGE_TITLE)}.*Edge"),
     )

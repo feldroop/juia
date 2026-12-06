@@ -7,8 +7,8 @@ resolution happens only on ``find`` / ``find_all``.
 import pytest
 from tests._fakes import FakeUia
 
-from juia import Button, Element, Locator, NameContains
-from juia.conditions import Criteria
+from juia import Button, Element, Locator
+from juia.conditions import Criteria, Matches
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import ElementAmbiguousError, ElementNotFoundError
 from juia.timing import NoWait
@@ -94,8 +94,49 @@ def test_find_all_applies_post_filter() -> None:
     uia = FakeUia(
         results=[{PropertyId.NAME: "foobar"}, {PropertyId.NAME: "baz"}],
     )
-    elements = _locator(uia, refine=NameContains("foo")).find_all()
+    elements = _locator(uia, name=Matches("foo")).find_all()
     assert [e.name for e in elements] == ["foobar"]
+
+
+# -- found_index -------------------------------------------------------------
+
+
+def test_found_index_selects_nth_match() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "b"}, {PropertyId.NAME: "c"}])
+    element = _locator(uia, found_index=1).find(wait=NoWait())
+    assert element.name == "b"
+
+
+def test_found_index_zero_selects_first() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "b"}])
+    element = _locator(uia, found_index=0).find(wait=NoWait())
+    assert element.name == "a"
+
+
+def test_found_index_out_of_range_raises() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}])
+    with pytest.raises(ElementNotFoundError):
+        _locator(uia, found_index=5).find(wait=NoWait())
+
+
+def test_found_index_out_of_range_find_all_returns_empty() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}])
+    elements = _locator(uia, found_index=5).find_all()
+    assert elements == []
+
+
+def test_found_index_applies_after_post_filter() -> None:
+    """found_index selects from the post-filtered results."""
+    uia = FakeUia(
+        results=[
+            {PropertyId.NAME: "foo1"},
+            {PropertyId.NAME: "bar"},
+            {PropertyId.NAME: "foo2"},
+        ],
+    )
+    # Post-filter keeps only "foo*" matches, then found_index=1 picks the 2nd.
+    element = _locator(uia, name=Matches(r"foo\d"), found_index=1).find(wait=NoWait())
+    assert element.name == "foo2"
 
 
 # -- as_locator -------------------------------------------------------------

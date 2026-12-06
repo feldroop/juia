@@ -15,7 +15,7 @@ import comtypes
 import comtypes.client
 
 from juia._com.errors import com_call
-from juia.enums import ControlType, PatternId, PropertyId, TreeScope
+from juia.enums import ControlType, PatternId, PropertyConditionFlags, PropertyId, TreeScope
 
 # CLSID of the modern CUIAutomation8 coclass.
 _CUIAUTOMATION8_CLSID = comtypes.GUID("{E22AD333-B25F-460C-83D0-0581107395C9}")
@@ -46,6 +46,10 @@ class Uia(Protocol):
     def true_condition(self) -> NativeCondition: ...
 
     def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition: ...
+
+    def property_condition_ex(
+        self, property_id: PropertyId, value: object, flags: PropertyConditionFlags
+    ) -> NativeCondition: ...
 
     def and_conditions(self, conditions: list[NativeCondition]) -> NativeCondition: ...
 
@@ -106,6 +110,13 @@ class _Uia:
 
     def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition:
         return com_call(lambda: self._iuia.CreatePropertyCondition(int(property_id), value))
+
+    def property_condition_ex(
+        self, property_id: PropertyId, value: object, flags: PropertyConditionFlags
+    ) -> NativeCondition:
+        return com_call(
+            lambda: self._iuia.CreatePropertyConditionEx(int(property_id), value, int(flags))
+        )
 
     def and_conditions(self, conditions: list[NativeCondition]) -> NativeCondition:
         """Combine conditions with AND, short-circuiting the trivial cases."""

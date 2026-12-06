@@ -74,6 +74,34 @@ class Element:
         return bool(self._uia.get_property(self._native, PropertyId.IS_ENABLED))
 
     @property
+    def help_text(self) -> str:
+        return str(self._uia.get_property(self._native, PropertyId.HELP_TEXT))
+
+    @property
+    def framework_id(self) -> str:
+        return str(self._uia.get_property(self._native, PropertyId.FRAMEWORK_ID))
+
+    @property
+    def is_offscreen(self) -> bool:
+        return bool(self._uia.get_property(self._native, PropertyId.IS_OFFSCREEN))
+
+    @property
+    def has_keyboard_focus(self) -> bool:
+        return bool(self._uia.get_property(self._native, PropertyId.HAS_KEYBOARD_FOCUS))
+
+    @property
+    def process_id(self) -> int:
+        return int(self._uia.get_property(self._native, PropertyId.PROCESS_ID))
+
+    @property
+    def native_window_handle(self) -> int:
+        return int(self._uia.get_property(self._native, PropertyId.NATIVE_WINDOW_HANDLE))
+
+    @property
+    def aria_role(self) -> str:
+        return str(self._uia.get_property(self._native, PropertyId.ARIA_ROLE))
+
+    @property
     def bounding_rectangle(self) -> Rectangle:
         left, top, width, height = self._uia.get_property(
             self._native, PropertyId.BOUNDING_RECTANGLE

@@ -94,12 +94,12 @@ def _edge_window_locator() -> Locator[Window]:
     ``.find()``. The full window title varies across Edge versions/locales, so we
     match it with a regex matcher.
     """
-    from juia import ControlType, NameMatches, TreeScope, desktop
+    from juia import ControlType, Matches, TreeScope, desktop
 
     return desktop().child(
         ControlType.WINDOW,
         scope=TreeScope.CHILDREN,
-        refine=NameMatches(rf"{re.escape(_PAGE_TITLE)}.*Edge"),
+        name=Matches(rf"{re.escape(_PAGE_TITLE)}.*Edge"),
     )
 
 

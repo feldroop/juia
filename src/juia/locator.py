@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, cast, overload
 
 from juia._com.uia import Uia, _Uia
-from juia.conditions import Criteria, Match, PropertyReader
+from juia.conditions import Criteria, PropertyReader, StringMatch
 from juia.element import Element
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import ElementAmbiguousError, ElementNotAvailableError, ElementNotFoundError
@@ -124,11 +124,19 @@ class Locator[E: Element]:
         self,
         control_type: Literal[ControlType.BUTTON],
         *,
-        name: str | None = ...,
+        name: StringMatch | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
+        help_text: StringMatch | None = ...,
+        framework_id: str | None = ...,
+        aria_role: str | None = ...,
+        is_enabled: bool | None = ...,
+        is_offscreen: bool | None = ...,
+        has_keyboard_focus: bool | None = ...,
+        process_id: int | None = ...,
+        native_window_handle: int | None = ...,
+        found_index: int | None = ...,
         scope: TreeScope = ...,
-        refine: Match | None = ...,
     ) -> Locator[Button]: ...
 
     @overload
@@ -136,11 +144,19 @@ class Locator[E: Element]:
         self,
         control_type: Literal[ControlType.EDIT],
         *,
-        name: str | None = ...,
+        name: StringMatch | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
+        help_text: StringMatch | None = ...,
+        framework_id: str | None = ...,
+        aria_role: str | None = ...,
+        is_enabled: bool | None = ...,
+        is_offscreen: bool | None = ...,
+        has_keyboard_focus: bool | None = ...,
+        process_id: int | None = ...,
+        native_window_handle: int | None = ...,
+        found_index: int | None = ...,
         scope: TreeScope = ...,
-        refine: Match | None = ...,
     ) -> Locator[TextBox]: ...
 
     @overload
@@ -148,11 +164,19 @@ class Locator[E: Element]:
         self,
         control_type: Literal[ControlType.CHECK_BOX],
         *,
-        name: str | None = ...,
+        name: StringMatch | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
+        help_text: StringMatch | None = ...,
+        framework_id: str | None = ...,
+        aria_role: str | None = ...,
+        is_enabled: bool | None = ...,
+        is_offscreen: bool | None = ...,
+        has_keyboard_focus: bool | None = ...,
+        process_id: int | None = ...,
+        native_window_handle: int | None = ...,
+        found_index: int | None = ...,
         scope: TreeScope = ...,
-        refine: Match | None = ...,
     ) -> Locator[CheckBox]: ...
 
     @overload
@@ -160,11 +184,19 @@ class Locator[E: Element]:
         self,
         control_type: Literal[ControlType.WINDOW],
         *,
-        name: str | None = ...,
+        name: StringMatch | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
+        help_text: StringMatch | None = ...,
+        framework_id: str | None = ...,
+        aria_role: str | None = ...,
+        is_enabled: bool | None = ...,
+        is_offscreen: bool | None = ...,
+        has_keyboard_focus: bool | None = ...,
+        process_id: int | None = ...,
+        native_window_handle: int | None = ...,
+        found_index: int | None = ...,
         scope: TreeScope = ...,
-        refine: Match | None = ...,
     ) -> Locator[Window]: ...
 
     @overload
@@ -172,29 +204,51 @@ class Locator[E: Element]:
         self,
         control_type: ControlType | None = ...,
         *,
-        name: str | None = ...,
+        name: StringMatch | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
+        help_text: StringMatch | None = ...,
+        framework_id: str | None = ...,
+        aria_role: str | None = ...,
+        is_enabled: bool | None = ...,
+        is_offscreen: bool | None = ...,
+        has_keyboard_focus: bool | None = ...,
+        process_id: int | None = ...,
+        native_window_handle: int | None = ...,
+        found_index: int | None = ...,
         scope: TreeScope = ...,
-        refine: Match | None = ...,
     ) -> Locator[Element]: ...
 
     def child(
         self,
         control_type: ControlType | None = None,
         *,
-        name: str | None = None,
+        name: StringMatch | None = None,
         automation_id: str | None = None,
         class_name: str | None = None,
+        help_text: StringMatch | None = None,
+        framework_id: str | None = None,
+        aria_role: str | None = None,
+        is_enabled: bool | None = None,
+        is_offscreen: bool | None = None,
+        has_keyboard_focus: bool | None = None,
+        process_id: int | None = None,
+        native_window_handle: int | None = None,
+        found_index: int | None = None,
         scope: TreeScope = TreeScope.DESCENDANTS,
-        refine: Match | None = None,
     ) -> Locator[Element]:
         """Return a child :class:`Locator` (a spec; performs no COM work).
 
-        ``name`` / ``automation_id`` / ``class_name`` are exact native matches;
-        ``refine`` accepts a richer :class:`~juia.conditions.Match` applied as a
-        Python-side post-filter. Resolve the returned locator with
-        :meth:`find` / :meth:`find_all`.
+        String properties ``name`` and ``help_text`` accept a bare ``str``
+        (exact, native), :class:`Contains` (substring, native on Win10 1809+),
+        :class:`IgnoreCase` (case-insensitive exact, native), or :class:`Matches`
+        (regex, post-filter). ``automation_id``, ``class_name``,
+        ``framework_id``, and ``aria_role`` accept a bare ``str`` only (exact,
+        native). Boolean and integer properties accept plain values (native
+        exact). ``found_index`` selects the Nth match (0-indexed) after all
+        property filtering. All constraints are combined with AND.
+
+        Resolve the returned locator with :meth:`find` / :meth:`find_all`.
         """
         from juia.controls.registry import control_class_for
 
@@ -203,7 +257,15 @@ class Locator[E: Element]:
             name=name,
             automation_id=automation_id,
             class_name=class_name,
-            refine=refine,
+            help_text=help_text,
+            framework_id=framework_id,
+            aria_role=aria_role,
+            is_enabled=is_enabled,
+            is_offscreen=is_offscreen,
+            has_keyboard_focus=has_keyboard_focus,
+            process_id=process_id,
+            native_window_handle=native_window_handle,
+            found_index=found_index,
         )
         element_cls = control_class_for(control_type)
         # A Locator[E] serves as a Locator[Element] parent (E is bound by Element);
@@ -275,11 +337,16 @@ class Locator[E: Element]:
             return []
         condition = self._criteria.to_native(self._uia)
         natives = self._uia.find_all(root_native, self._scope, condition)
-        if not self._criteria.needs_post_filter:
-            return natives
-        return [
-            native for native in natives if self._criteria.matches(_make_reader(self._uia, native))
-        ]
+        if self._criteria.needs_post_filter:
+            natives = [
+                native
+                for native in natives
+                if self._criteria.matches(_make_reader(self._uia, native))
+            ]
+        if self._criteria.found_index is not None:
+            idx = self._criteria.found_index
+            natives = natives[idx : idx + 1] if idx < len(natives) else []
+        return natives
 
     def _resolve_one(self) -> NativeElement:
         """Resolve this locator to a single native element (no wait)."""

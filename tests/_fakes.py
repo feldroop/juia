@@ -18,20 +18,21 @@ It combines two roles the previous per-test fakes played:
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from juia.enums import PropertyId, TreeScope
+    from juia.enums import PropertyConditionFlags, PropertyId, TreeScope
 
 
 class FakeUia:
     """A fake ``Uia`` for unit tests. Satisfies the ``Uia`` Protocol.
 
     Pass ``results`` to control what ``find_all`` returns; inspect
-    ``property_calls`` / ``and_calls`` / ``true_calls`` / ``find_all_calls`` /
-    ``root_calls`` afterwards.
+    ``property_calls`` / ``property_ex_calls`` / ``and_calls`` / ``true_calls`` /
+    ``find_all_calls`` / ``root_calls`` afterwards.
     """
 
     def __init__(self, results: list[dict[object, object]] | None = None) -> None:
         self._results = results if results is not None else []
         self.property_calls: list[tuple[PropertyId, object]] = []
+        self.property_ex_calls: list[tuple[PropertyId, object, PropertyConditionFlags]] = []
         self.and_calls: list[list[object]] = []
         self.true_calls = 0
         self.find_all_calls = 0
@@ -52,6 +53,12 @@ class FakeUia:
     def property_condition(self, property_id: PropertyId, value: object) -> tuple[str, object]:
         self.property_calls.append((property_id, value))
         return ("prop", (property_id, value))
+
+    def property_condition_ex(
+        self, property_id: PropertyId, value: object, flags: PropertyConditionFlags
+    ) -> tuple[str, object, PropertyConditionFlags]:
+        self.property_ex_calls.append((property_id, value, flags))
+        return ("propex", (property_id, value), flags)
 
     def and_conditions(self, conditions: list[object]) -> object:
         self.and_calls.append(conditions)
