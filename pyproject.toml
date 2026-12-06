@@ -9,7 +9,7 @@ description = "juia (Just UIA) — a modern, statically-typed GUI automation lib
 readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
-authors = [{ name = "juia contributors" }]
+authors = [{ name = "Felix Leander Droop" }]
 keywords = ["juia", "uia", "ui-automation", "windows", "gui", "automation", "testing"]
 classifiers = [
     "Development Status :: 3 - Alpha",
