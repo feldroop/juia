@@ -187,3 +187,24 @@ def test_as_locator_child_searches_beneath_the_element() -> None:
     # The search ran (under the anchor); the desktop root was never consulted.
     assert uia.find_all_calls == 1
     assert uia.root_calls == 0
+
+
+# -- Desktop entry point -----------------------------------------------------
+
+
+def test_desktop_child_spec_builds_without_com(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The desktop entry point and its children are pure specs until resolved."""
+    import juia._com.uia as uia_mod
+
+    called: list[bool] = []
+
+    def make_uia() -> FakeUia:
+        called.append(True)
+        return FakeUia()
+
+    monkeypatch.setattr(uia_mod, "get_uia", make_uia)
+
+    locator = Locator.desktop().child(ControlType.BUTTON, name="OK")
+
+    assert isinstance(locator, Locator)
+    assert called == []

@@ -19,10 +19,10 @@ from juia.enums import PropertyId
 
 
 def _patch_uia(monkeypatch: pytest.MonkeyPatch, uia: FakeUia) -> None:
-    """Replace ``juia._com.uia._Uia`` with a callable returning ``uia``."""
+    """Replace ``juia._com.uia.get_uia`` with a callable returning ``uia``."""
     import juia._com.uia as uia_mod
 
-    monkeypatch.setattr(uia_mod, "_Uia", lambda: uia)
+    monkeypatch.setattr(uia_mod, "get_uia", lambda: uia)
 
 
 # -- from_point --------------------------------------------------------------
@@ -155,10 +155,11 @@ def test_desktop_is_a_classmethod_returning_locator(monkeypatch: pytest.MonkeyPa
     desktop = Locator.desktop()
 
     assert isinstance(desktop, Locator)
-    # It eagerly fetches the root element.
-    assert uia.root_calls == 1
-    # A bare desktop locator resolves to the pinned root element (no search).
+    # Building the spec performs no COM work: the desktop root is fetched lazily.
+    assert uia.root_calls == 0
+    # A bare desktop locator resolves to the desktop root element (identity, no search).
     desktop._resolve_one()
+    assert uia.root_calls == 1
     assert uia.find_all_calls == 0
 
 

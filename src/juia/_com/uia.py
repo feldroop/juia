@@ -10,6 +10,7 @@ through the small, typed helper functions here.
 """
 
 import logging
+import threading
 from enum import IntEnum
 from typing import Any, Protocol, runtime_checkable
 
@@ -20,6 +21,10 @@ from juia._com.errors import com_call
 from juia.enums import ControlType, PatternId, PropertyConditionFlags, PropertyId, TreeScope
 
 _log = logging.getLogger(__name__)
+
+# Per-thread state: one ``Uia`` connection per thread, plus a flag recording that
+# this thread's COM apartment has been initialized.
+_thread_state = threading.local()
 
 # CLSID of the modern CUIAutomation8 coclass.
 _CUIAUTOMATION8_CLSID = comtypes.GUID("{E22AD333-B25F-460C-83D0-0581107395C9}")
@@ -277,6 +282,45 @@ class _Uia:
     def query_pattern_interface(self, pattern: NativeElement, interface_name: str) -> NativeElement:
         interface = getattr(self._module, interface_name)
         return com_call(lambda: pattern.QueryInterface(interface))
+
+
+def _ensure_com_initialized() -> None:
+    """Join this thread's COM apartment, at most once per thread.
+
+    comtypes initializes only the thread that imported it, so every other thread
+    must initialize COM for itself before it can use an interface pointer. We ask
+    for the multithreaded apartment; if the thread already belongs to an STA the
+    request is refused (``RPC_E_CHANGED_MODE``) and the thread simply keeps its
+    apartment -- the per-thread connection is then created there instead, so no
+    mode is ever forced on the host.
+
+    ``CoUninitialize`` is deliberately not paired here: Windows releases a
+    thread's apartment when the thread terminates, and this runs at most once
+    per thread, so there is nothing to leak on repeated use.
+    """
+    if getattr(_thread_state, "com_initialized", False):
+        return
+    comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
+    _thread_state.com_initialized = True
+
+
+def get_uia() -> Uia:
+    """The :class:`Uia` connection for the calling thread, created on first use.
+
+    One connection per thread, reused for every subsequent call in that thread.
+    Each connection is created in the calling thread's own apartment, so it is
+    never shared across apartments. This is the single connection source for
+    every entry point (the desktop and :class:`~juia.application.Application`),
+    so locators declared at import time perform no COM work until resolved.
+
+    Private to the library; tests inject a fake by patching this function.
+    """
+    uia = getattr(_thread_state, "uia", None)
+    if uia is None:
+        _ensure_com_initialized()
+        uia = _Uia()
+        _thread_state.uia = uia
+    return uia
 
 
 def control_type_of(uia: Uia, element: NativeElement) -> ControlType | None:

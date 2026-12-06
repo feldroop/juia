@@ -4,6 +4,7 @@ Skipped automatically when not on Windows or when the UIA COM stack is
 unavailable.
 """
 
+import ctypes
 import os
 import re
 import subprocess
@@ -492,3 +493,43 @@ def test_edge_drag_moves_a_slider() -> None:
         assert final_value > initial_value + 20.0, (
             f"Slider value did not increase enough after the drag: {initial_value} -> {final_value}"
         )
+
+
+def _win32_process_id(hwnd: int) -> int:
+    """The real (Win32) pid owning ``hwnd``, independent of UIA."""
+    pid = ctypes.c_ulong()
+    ctypes.windll.user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+    return pid.value
+
+
+def test_edge_application_scoped_locator_follows_restarts() -> None:
+    """An Application-scoped locator follows the app across a restart.
+
+    One ``Application`` handle and one stored window locator are aimed at a
+    first Edge process; after that instance is terminated and a new one starts,
+    re-attaching the handle makes the *same* locator resolve against the new
+    process -- the pid is read at resolution time, nothing is rebuilt.
+
+    Windows Sandbox deliberately reports 0 for UIA's ProcessId property (so the
+    process-scoping condition would match nothing); the probe below skips there.
+    The pid re-read itself is covered by the unit tests in either environment.
+    """
+    from juia import Application, Matches
+
+    app = Application()
+    locator = app.window(name=Matches(rf"{re.escape(_PAGE_TITLE)}.*Edge"))
+
+    with edge() as first:
+        # Probe unscoped (works even where UIA process ids are hidden).
+        window = _edge_window_locator().find(wait=WAIT)
+        if window.process_id != _win32_process_id(window.native_window_handle):
+            pytest.skip("this environment does not expose UIA process ids (Windows Sandbox)")
+
+        app.attach(first)
+        first_window = locator.find(wait=WAIT)
+        assert first_window.process_id == first.pid
+
+    with edge() as second:
+        app.attach(second)
+        second_window = locator.find(wait=WAIT)
+        assert second_window.process_id == second.pid

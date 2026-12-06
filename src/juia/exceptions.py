@@ -9,6 +9,10 @@ class JuiaError(Exception):
     """Base class for all juia errors."""
 
 
+class ApplicationNotAttachedError(JuiaError):
+    """An app-scoped locator was resolved while its Application is unattached."""
+
+
 class ElementNotFoundError(JuiaError):
     """No element matched the given criteria within the timeout."""
 

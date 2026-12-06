@@ -83,10 +83,10 @@ class Element:
         generic :class:`Element`. Call against a subclass to force the wrapper
         type (rarely needed).
         """
-        from juia._com.uia import _Uia
+        from juia._com.uia import get_uia
 
         _log.debug("Element.from_point(x=%d, y=%d)", x, y)
-        uia = _Uia()
+        uia = get_uia()
         native_element = uia.element_from_point(x, y)
         return cls._wrap(uia, native_element)
 
@@ -101,10 +101,10 @@ class Element:
 
         Returns the element wrapped in its typed control class when known.
         """
-        from juia._com.uia import _Uia
+        from juia._com.uia import get_uia
 
         _log.debug("Element.from_handle(hwnd=0x%X)", hwnd)
-        uia = _Uia()
+        uia = get_uia()
         native_element = uia.element_from_handle(hwnd)
         return cls._wrap(uia, native_element)
 
@@ -116,10 +116,10 @@ class Element:
         element receives synthesized input, or for "type into the focused field"
         flows. Returns the element wrapped in its typed control class when known.
         """
-        from juia._com.uia import _Uia
+        from juia._com.uia import get_uia
 
         _log.debug("Element.focused()")
-        uia = _Uia()
+        uia = get_uia()
         native_element = uia.focused_element()
         return cls._wrap(uia, native_element)
 

@@ -3,6 +3,7 @@
 import logging
 
 from juia import draw, keyboard, mouse
+from juia.application import Application
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
 from juia.controls import Button, CheckBox, Slider, TextBox, Window
 from juia.draw import Color
@@ -22,6 +23,7 @@ from juia.enums import (
     VisualEffects,
 )
 from juia.exceptions import (
+    ApplicationNotAttachedError,
     ComCallError,
     ElementAmbiguousError,
     ElementNotAvailableError,
@@ -62,6 +64,8 @@ logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
     "AnnotationType",
+    "Application",
+    "ApplicationNotAttachedError",
     "Button",
     "CheckBox",
     "Color",

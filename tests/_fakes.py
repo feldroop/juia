@@ -12,7 +12,8 @@ It combines two roles the previous per-test fakes played:
 * **Canned query results** — ``find_all`` returns a pre-set list of native
   "elements" (plain dicts keyed by :class:`PropertyId`), and ``get_property``
   reads back from those dicts. ``find_all_calls`` / ``root_calls`` count
-  invocations.
+  invocations, and ``find_all_args`` records each call's
+  ``(element, scope, condition)`` for condition inspection.
 """
 
 from typing import TYPE_CHECKING
@@ -20,6 +21,8 @@ from typing import TYPE_CHECKING
 from juia.enums import PatternId, PropertyId
 
 if TYPE_CHECKING:
+    import pytest
+
     from juia.enums import PropertyConditionFlags, TreeScope
 
 
@@ -38,6 +41,7 @@ class FakeUia:
         self.and_calls: list[list[object]] = []
         self.true_calls = 0
         self.find_all_calls = 0
+        self.find_all_args: list[tuple[object, TreeScope, object]] = []
         self.root_calls = 0
         self.from_point_calls: list[tuple[int, int]] = []
         self.from_handle_calls: list[int] = []
@@ -92,6 +96,7 @@ class FakeUia:
         self, element: object, scope: TreeScope, condition: object
     ) -> list[dict[object, object]]:
         self.find_all_calls += 1
+        self.find_all_args.append((element, scope, condition))
         return self._results
 
     def get_parent(self, element: object) -> object | None:
@@ -131,3 +136,15 @@ class FakeUia:
 
     def query_pattern_interface(self, pattern: object, interface_name: str) -> object:
         return None
+
+
+def patch_uia(monkeypatch: pytest.MonkeyPatch, uia: FakeUia) -> None:
+    """Replace ``juia._com.uia.get_uia`` with a callable returning ``uia``.
+
+    Patching the getter (not the ``_Uia`` class) bypasses the per-thread
+    connection cache, so the fake is returned on every call regardless of what a
+    previous test cached on this thread.
+    """
+    import juia._com.uia as uia_mod
+
+    monkeypatch.setattr(uia_mod, "get_uia", lambda: uia)

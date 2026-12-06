@@ -18,7 +18,7 @@ returns a :class:`~juia.controls.button.Button`.
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal, cast, overload
 
 from juia.conditions import Criteria, PropertyReader, StringMatch
@@ -35,6 +35,7 @@ _log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from juia._com.uia import NativeElement, Uia
+    from juia.application import Application
     from juia.controls.button import Button
     from juia.controls.check_box import CheckBox
     from juia.controls.slider import Slider
@@ -44,17 +45,26 @@ if TYPE_CHECKING:
 
 # -- Locator roots -----------------------------------------------------------
 #
-# A locator is anchored in exactly one of two ways, modelled as plain data (a
-# closed two-member union) that the single, concrete Locator dispatches on:
+# A locator is anchored in exactly one of four ways, modelled as plain data (a
+# closed four-member union) that the single, concrete Locator dispatches on:
 #
 #   * _PinnedRoot -- pinned to an already-resolved live Element. The locator
-#     resolves directly *to* that element (identity, no search). The desktop is
-#     just this case pinned to the UIA root element (see Locator.desktop).
+#     resolves directly *to* that element (identity, no search).
+#   * _DesktopRoot -- the UIA desktop root element, fetched lazily (see
+#     Locator.desktop). Resolves directly *to* that element (identity, no
+#     search), but performs no COM until resolution -- so the desktop entry point
+#     and anything built from it may be declared at import time.
 #   * _ParentRoot -- anchored beneath another locator. The locator resolves its
 #     parent, then *searches* beneath it for its own criteria.
+#   * _ApplicationRoot -- the *dynamic* process scope of an Application handle
+#     (see juia.application). The locator searches the desktop's top-level
+#     children, ANDing the handle's *current* process id into its criteria afresh
+#     at every resolution -- so re-attaching the handle (after a restart)
+#     re-targets every existing spec, with nothing rebuilt or cached.
 #
-# So "resolve to an element" vs "search under an element" is simply which anchor
-# a locator holds -- there is no separate desktop/root special case.
+# So "resolve to an element" vs "search under an element" vs "search one live
+# process" is simply which anchor a locator holds -- there is no separate
+# desktop/root special case.
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,13 +75,38 @@ class _PinnedRoot:
 
 
 @dataclass(frozen=True, slots=True)
+class _DesktopRoot:
+    """The UIA desktop root element, fetched lazily (identity anchor).
+
+    Holds no data: the root element is not fetched until resolution, so
+    :meth:`Locator.desktop` (and every spec built from it) can be declared at
+    import time with zero COM. Resolution returns the root element itself -- the
+    locator *is* the desktop, it does not search beneath it.
+    """
+
+
+@dataclass(frozen=True, slots=True)
 class _ParentRoot:
     """Anchored beneath another locator, resolved (strictly) on demand (search anchor)."""
 
     parent: Locator[Element]
 
 
-Root = _PinnedRoot | _ParentRoot
+@dataclass(frozen=True, slots=True)
+class _ApplicationRoot:
+    """Anchored to an :class:`~juia.application.Application` process scope.
+
+    Unlike the other anchors this one holds no element: it is a live handle.
+    Resolution reads the application's current process id (plain Python state,
+    read anew at every ``find`` -- and every poll iteration within one) and
+    searches the desktop's top-level children for the locator's criteria AND
+    that id.
+    """
+
+    app: Application
+
+
+Root = _PinnedRoot | _DesktopRoot | _ParentRoot | _ApplicationRoot
 
 
 def _make_reader(uia: Uia, native_element: NativeElement) -> PropertyReader:
@@ -86,21 +121,26 @@ def _make_reader(uia: Uia, native_element: NativeElement) -> PropertyReader:
 class Locator[E: Element]:
     """A lazy specification for an element (or set of elements).
 
-    A locator is anchored either to a pinned live :class:`Element` (in which case
-    it resolves directly to that element) or beneath a parent locator (in which
-    case it resolves the parent, then searches beneath it). The ``element_cls``
-    determines the concrete :class:`Element` subclass produced on resolution.
+    A locator is anchored to a pinned live :class:`Element` (it resolves directly
+    to that element), to the desktop root element (it resolves directly to that
+    element, fetched lazily), beneath a parent locator (it resolves the parent,
+    then searches beneath it), or to an
+    :class:`~juia.application.Application` process scope (it searches the desktop
+    for the handle's *live* process id). The ``element_cls`` determines the
+    concrete :class:`Element` subclass produced on resolution.
     """
 
     def __init__(
         self,
-        uia: Uia,
+        uia: Uia | None,
         element_cls: type[E],
         *,
         criteria: Criteria,
         scope: TreeScope,
         root: Root,
     ) -> None:
+        # None for app-scoped locators: they may be declared before any COM use
+        # (even at import time), so the Uia is acquired on demand at resolution.
         self._uia = uia
         self._element_cls = element_cls
         self._root = root
@@ -111,19 +151,16 @@ class Locator[E: Element]:
     def desktop(cls) -> Locator[Element]:
         """The root of the UI Automation tree and entry point for all locators.
 
-        Resolves the desktop root element eagerly (one COM call) and returns a
-        :class:`Locator` pinned to it. ``Locator.desktop().child(...)`` searches
-        beneath the desktop; ``Locator.desktop().find()`` returns the desktop
-        element itself.
+        Performs no COM work when called: the desktop root element is fetched only
+        on resolution, so ``Locator.desktop()`` and any spec built from it may be
+        declared at import time. ``Locator.desktop().child(...)`` searches beneath
+        the desktop; ``Locator.desktop().find()`` returns the desktop element
+        itself.
         """
-        from juia._com.uia import _Uia
-
-        uia = _Uia()
-        root_element = Element(uia, uia.root_element())
         return Locator(
-            uia,
+            None,
             Element,
-            root=_PinnedRoot(root_element),
+            root=_DesktopRoot(),
             criteria=Criteria(),
             scope=TreeScope.DESCENDANTS,
         )
@@ -318,10 +355,11 @@ class Locator[E: Element]:
         none is found, or :class:`ElementAmbiguousError` if more than one matches.
         """
         strategy = wait if wait is not None else default_find_wait
-        matches = strategy.wait_for(self._resolve_all, lambda found: len(found) >= 1)
+        uia = self._acquire_uia()
+        matches = strategy.wait_for(lambda: self._resolve_all(uia), lambda found: len(found) >= 1)
         _log.debug("find %s -> %d match(es)", self, len(matches))
         native_element = self._strict_single(matches)
-        return self._element_cls(self._uia, native_element, criteria=self._criteria)
+        return self._element_cls(uia, native_element, criteria=self._effective_criteria())
 
     def find_all(self, *, wait: WaitStrategy | None = None) -> list[E]:
         """Resolve to all matching live :class:`Element` objects (may be empty).
@@ -331,18 +369,48 @@ class Locator[E: Element]:
         wait until at least one element appears.
         """
         strategy = wait if wait is not None else default_find_all_wait
-        native_elements = strategy.wait_for(self._resolve_all, lambda found: len(found) >= 1)
+        uia = self._acquire_uia()
+        native_elements = strategy.wait_for(
+            lambda: self._resolve_all(uia), lambda found: len(found) >= 1
+        )
         _log.debug("find_all %s -> %d match(es)", self, len(native_elements))
         return [
-            self._element_cls(self._uia, native_element, criteria=self._criteria)
+            self._element_cls(uia, native_element, criteria=self._effective_criteria())
             for native_element in native_elements
         ]
 
     # -- Internals -----------------------------------------------------------
 
+    def _acquire_uia(self) -> Uia:
+        """The COM automation object for one resolution operation.
+
+        A locator may carry one explicitly (``Element.as_locator()`` pins the
+        element's connection); otherwise the calling thread's connection is used.
+        It is never cached on the locator, so a long-lived spec declared at import
+        time (the desktop or an app scope) always resolves against the current
+        thread's connection rather than whichever thread built it.
+        """
+        if self._uia is not None:
+            return self._uia
+        from juia._com.uia import get_uia
+
+        return get_uia()
+
+    def _effective_criteria(self) -> Criteria:
+        """The stored criteria; for app-scoped locators, plus the handle's live pid.
+
+        Zero-COM: the pid is plain Python state on the application handle, so
+        this stays safe for reprs, log records, and error messages.
+        """
+        if isinstance(self._root, _ApplicationRoot):
+            pid = self._root.app._pid
+            if pid is not None:
+                return replace(self._criteria, process_id=pid)
+        return self._criteria
+
     def _strict_single(self, matches: list[NativeElement]) -> NativeElement:
         """Return the single match, raising on none/ambiguous."""
-        description = str(self._criteria) or "any element"
+        description = str(self._effective_criteria()) or "any element"
         if not matches:
             raise ElementNotFoundError(f"No element matched {description}.")
         if len(matches) > 1:
@@ -351,45 +419,66 @@ class Locator[E: Element]:
             )
         return matches[0]
 
-    def _resolve_all(self) -> list[NativeElement]:
-        # A pinned locator *is* its element: it resolves directly to that element
-        # (identity, no search). Only a locator built via child() (a _ParentRoot)
-        # searches -- beneath its parent's resolved element.
+    def _resolve_all(self, uia: Uia | None = None) -> list[NativeElement]:
+        # An identity locator *is* its element: _PinnedRoot resolves to an
+        # already-live element, _DesktopRoot to the freshly fetched desktop root.
+        # A child() locator (_ParentRoot) searches beneath its parent's resolved
+        # element; an app-scoped locator (_ApplicationRoot) searches the desktop
+        # for its handle's *current* process id.
+        if uia is None:
+            uia = self._acquire_uia()
         if isinstance(self._root, _PinnedRoot):
             return [self._root.element._native_element]
-        try:
-            root_native_element = self._root.parent._resolve_one()
-        except ElementNotFoundError:
-            # A parent that has not appeared yet simply means "no matches yet"; the
-            # caller's wait strategy will retry. (An ambiguous parent is a real
-            # error and is allowed to propagate.)
-            return []
-        condition = self._criteria.to_native(self._uia)
-        native_elements = self._uia.find_all(root_native_element, self._scope, condition)
+        if isinstance(self._root, _DesktopRoot):
+            return [uia.root_element()]
+        if isinstance(self._root, _ApplicationRoot):
+            criteria = replace(self._criteria, process_id=self._root.app.process_id)
+            native_elements = uia.find_all(uia.root_element(), self._scope, criteria.to_native(uia))
+        else:
+            try:
+                root_native_element = self._root.parent._resolve_one(uia)
+            except ElementNotFoundError:
+                # A parent that has not appeared yet simply means "no matches yet"; the
+                # caller's wait strategy will retry. (An ambiguous parent is a real
+                # error and is allowed to propagate.)
+                return []
+            native_elements = uia.find_all(
+                root_native_element, self._scope, self._criteria.to_native(uia)
+            )
+        return self._filter_matches(uia, native_elements)
+
+    def _filter_matches(
+        self, uia: Uia, native_elements: list[NativeElement]
+    ) -> list[NativeElement]:
+        """Apply the Python-side post-filter and ``found_index`` to fresh matches."""
         if self._criteria.needs_post_filter:
             native_elements = [
                 native_element
                 for native_element in native_elements
-                if self._criteria.matches(_make_reader(self._uia, native_element))
+                if self._criteria.matches(_make_reader(uia, native_element))
             ]
         if self._criteria.found_index is not None:
             idx = self._criteria.found_index
             native_elements = native_elements[idx : idx + 1] if idx < len(native_elements) else []
         return native_elements
 
-    def _resolve_one(self) -> NativeElement:
+    def _resolve_one(self, uia: Uia | None = None) -> NativeElement:
         """Resolve this locator to a single native element (no wait)."""
-        return self._strict_single(self._resolve_all())
+        return self._strict_single(self._resolve_all(uia))
 
     def __repr__(self) -> str:
         """A readable, zero-COM description -- the string find records log.
 
-        Criteria and (non-default) scope only; the parent chain is omitted --
-        its own find records appear in the log when it resolves.
+        Criteria and (non-default) scope only; for app-scoped locators the
+        handle's *live* pid is part of the criteria (plain Python state, no COM),
+        and an unattached handle is called out explicitly. The parent chain is
+        omitted -- its own find records appear in the log when it resolves.
         """
-        parts = [str(self._criteria)]
+        parts = [str(self._effective_criteria())]
         if self._scope is not TreeScope.DESCENDANTS:
             parts.append(f"scope={self._scope.name}")
+        if isinstance(self._root, _ApplicationRoot) and self._root.app._pid is None:
+            parts.append("process_id=<unattached>")
         inner = ", ".join(part for part in parts if part)
         cls = f"Locator[{self._element_cls.__name__}]"
         return f"{cls}({inner})" if inner else cls
