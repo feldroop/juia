@@ -20,6 +20,7 @@ returns a :class:`~simple_uia.controls.button.Button`.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, overload
 
+from simple_uia._com.uia import Uia
 from simple_uia.conditions import Criteria, Match
 from simple_uia.element import Element
 from simple_uia.enums import ControlType, TreeScope
@@ -31,11 +32,24 @@ from simple_uia.timing import (
 )
 
 if TYPE_CHECKING:
-    from simple_uia._com.uia import NativeElement, Uia
+    from simple_uia._com.uia import NativeElement
     from simple_uia.controls.button import Button
     from simple_uia.controls.check_box import CheckBox
     from simple_uia.controls.text_box import TextBox
     from simple_uia.controls.window import Window
+
+
+def desktop() -> Locator[Element]:
+    """The root of the UI Automation tree and entry point for all locators."""
+    uia = Uia()
+    root_element = Element(uia, uia.root_element())
+    return Locator(
+        uia,
+        Element,
+        root=_PinnedRoot(root_element),
+        criteria=Criteria(),
+        scope=TreeScope.RECURSIVE,
+    )
 
 
 # -- Locator roots -----------------------------------------------------------

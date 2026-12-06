@@ -80,8 +80,6 @@ def _locator(
 
 
 def test_building_child_locator_does_no_com() -> None:
-    from simple_uia import Desktop
-
     # We cannot construct a real Desktop without COM, so exercise Locator.child
     # directly on a fake-backed root locator.
     uia = FakeUia(results=[])
@@ -91,8 +89,6 @@ def test_building_child_locator_does_no_com() -> None:
     # No searches happened just from building the spec.
     assert uia.find_all_calls == 0
     assert uia.root_calls == 0
-    # And the desktop symbol is importable (sanity, unrelated to COM here).
-    assert Desktop is not None
 
 
 def test_child_locator_selects_typed_control_class() -> None:
