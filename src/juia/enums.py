@@ -56,25 +56,23 @@ class ControlType(IntEnum):
 class TreeScope(IntFlag):
     """Search scope for element queries (``TreeScope_*``).
 
-    The public finders expose only the two commonly useful scopes as aliases:
-    :attr:`DIRECT` (immediate children) and :attr:`RECURSIVE` (all descendants).
+    Only the two downward scopes the finders use are mirrored: :attr:`CHILDREN`
+    (immediate children only) and :attr:`DESCENDANTS` (the full subtree beneath
+    the element). Upward scopes (``PARENT``/``ANCESTORS``) are not supported --
+    they would require a ``TreeWalker`` API, which is not yet implemented.
     """
 
-    NONE = 0
-    ELEMENT = 1
     CHILDREN = 2
     DESCENDANTS = 4
-    PARENT = 8
-    ANCESTORS = 16
-    SUBTREE = 7
-
-    # Friendly aliases used by the public API.
-    DIRECT = CHILDREN
-    RECURSIVE = DESCENDANTS
 
 
 class PropertyId(IntEnum):
-    """UIA property identifiers (``UIA_*PropertyId``)."""
+    """UIA property identifiers (``UIA_*PropertyId``).
+
+    A *partial* mirror of the Win32 enum: only the properties the library reads
+    are listed here. Compare :class:`ControlType` and :class:`Key`, which are
+    full mirrors of their respective Win32 enums.
+    """
 
     RUNTIME_ID = 30000
     NAME = 30005
@@ -83,7 +81,6 @@ class PropertyId(IntEnum):
     CONTROL_TYPE = 30003
     IS_ENABLED = 30010
     BOUNDING_RECTANGLE = 30001
-    PROCESS_ID = 30002
 
 
 class PatternId(IntEnum):

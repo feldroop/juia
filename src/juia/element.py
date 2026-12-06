@@ -37,6 +37,7 @@ class Element:
     def __init__(self, uia: Uia, native: NativeElement) -> None:
         self._uia = uia
         self._native = native
+        self._patterns = Patterns(uia, native)
 
     # -- Common properties ---------------------------------------------------
 
@@ -69,8 +70,13 @@ class Element:
 
     @property
     def patterns(self) -> Patterns:
-        """Lazy accessor for this element's control patterns."""
-        return Patterns(self._uia, self._native)
+        """Accessor for this element's control patterns.
+
+        The :class:`Patterns` instance is created once in :meth:`__init__` and
+        reused; acquiring a pattern handle still hits COM lazily on first access
+        (and on every access, per UIA's dynamic-patterns model).
+        """
+        return self._patterns
 
     # -- Physical mouse interaction ------------------------------------------
 
@@ -181,18 +187,20 @@ class Element:
         """
         if clear_before is False:
             return
-        supports_value = self.patterns.supports(PatternId.VALUE)
+
+        patterns = self.patterns
+        supports_value = patterns.supports(PatternId.VALUE)
         if clear_before:
             if not supports_value:
                 raise PatternNotSupportedError(
                     "clear_before=True requires the Value pattern, which this "
                     "element does not support."
                 )
-            self.patterns.value.set_value("")
+            patterns.value.set_value("")
             return
         # clear_before is None: clear iff ValuePattern is supported.
         if supports_value:
-            self.patterns.value.set_value("")
+            patterns.value.set_value("")
 
     # -- Searching beneath this element --------------------------------------
 
@@ -216,7 +224,7 @@ class Element:
             type(self),
             root=_PinnedRoot(self),
             criteria=Criteria(),
-            scope=TreeScope.RECURSIVE,
+            scope=TreeScope.DESCENDANTS,
         )
 
     # -- Subtree inspection --------------------------------------------------

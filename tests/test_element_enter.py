@@ -52,8 +52,8 @@ class FakeValuePattern:
 def _element(*, supports_value: bool = False) -> Element:
     uia = FakeUia(supports_value=supports_value)
     element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
-    # Inject a fake Patterns accessor.
-    object.__setattr__(element, "_patterns_cache", FakePatterns(supports_value=supports_value))
+    # Replace the real Patterns accessor with a fake (no COM needed).
+    element._patterns = FakePatterns(supports_value=supports_value)  # ty: ignore[invalid-assignment]
     return element
 
 
@@ -62,12 +62,6 @@ def _make_enterable(
 ) -> tuple[Element, list[str], list[list[int]]]:
     """Return (element, type_calls, hotkey_calls) with keyboard monkeypatched."""
     element = _element(supports_value=supports_value)
-    # Monkeypatch the lazy `patterns` property to return our fake.
-    monkeypatch.setattr(
-        type(element),
-        "patterns",
-        property(lambda self: self._patterns_cache),
-    )
     # Monkeypatch keyboard functions to record calls.
     type_calls: list[str] = []
     hotkey_calls: list[list[int]] = []
@@ -141,7 +135,7 @@ def test_enter_clear_before_none_clears_if_value_supported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns_cache.set_value_calls  # ty: ignore[unresolved-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[unresolved-attribute]
     element.enter_text("hello", clear_before=None)
     assert set_value_calls == [""]
 
@@ -150,14 +144,14 @@ def test_enter_clear_before_none_skips_clear_if_no_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=False)
-    set_value_calls: list[str] = element._patterns_cache.set_value_calls  # ty: ignore[unresolved-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[unresolved-attribute]
     element.enter_text("hello", clear_before=None)
     assert set_value_calls == []
 
 
 def test_enter_clear_before_false_never_clears(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns_cache.set_value_calls  # ty: ignore[unresolved-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[unresolved-attribute]
     element.enter_text("hello", clear_before=False)
     assert set_value_calls == []
 
@@ -174,7 +168,7 @@ def test_enter_clear_before_true_clears_with_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns_cache.set_value_calls  # ty: ignore[unresolved-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[unresolved-attribute]
     element.enter_text("hello", clear_before=True)
     assert set_value_calls == [""]
 

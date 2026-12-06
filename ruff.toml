@@ -46,6 +46,10 @@ select = [
     "I",
     # Disallow comment out code
     "ERA",
+    # flake8-comprehensions
+    "C4",
+    # Perflint (performance)
+    "PERF",
     # Ruff specific rules
     "RUF",
     # Pep8 naming

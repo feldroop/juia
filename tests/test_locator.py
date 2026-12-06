@@ -67,14 +67,14 @@ def _locator(
         Element,
         root=_PinnedRoot(root_element),
         criteria=Criteria(),
-        scope=TreeScope.RECURSIVE,
+        scope=TreeScope.DESCENDANTS,
     )
     locator: Locator[Element] = Locator(  # ty: ignore[invalid-assignment]
         uia,  # ty: ignore[invalid-argument-type]
         element_cls,
         root=_ParentRoot(root_locator),
         criteria=Criteria(**criteria_kwargs),  # ty: ignore[invalid-argument-type]
-        scope=TreeScope.RECURSIVE,
+        scope=TreeScope.DESCENDANTS,
     )
     return locator
 

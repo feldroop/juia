@@ -48,7 +48,7 @@ def desktop() -> Locator[Element]:
         Element,
         root=_PinnedRoot(root_element),
         criteria=Criteria(),
-        scope=TreeScope.RECURSIVE,
+        scope=TreeScope.DESCENDANTS,
     )
 
 
@@ -186,7 +186,7 @@ class Locator[E: Element]:
         name: str | None = None,
         automation_id: str | None = None,
         class_name: str | None = None,
-        scope: TreeScope = TreeScope.RECURSIVE,
+        scope: TreeScope = TreeScope.DESCENDANTS,
         refine: Match | None = None,
     ) -> Locator[Element]:
         """Return a child :class:`Locator` (a spec; performs no COM work).

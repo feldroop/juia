@@ -123,8 +123,9 @@ def hotkey(*keys: Key, pause: float = default_pause) -> None:
     events = [_input._keyboard_input(vk) for vk in vks]
     last = vks[-1]
     events.append(_input._keyboard_input(last, flags=_input.KEYEVENTF_KEYUP))
-    for vk in reversed(vks[:-1]):
-        events.append(_input._keyboard_input(vk, flags=_input.KEYEVENTF_KEYUP))
+    events.extend(
+        _input._keyboard_input(vk, flags=_input.KEYEVENTF_KEYUP) for vk in reversed(vks[:-1])
+    )
     _input.send_keyboard_events(events)
     _pace(pause)
     _settle()
