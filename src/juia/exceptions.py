@@ -2,7 +2,15 @@
 
 Native COM ``HRESULT`` failures are translated into these by the COM layer so
 call sites never deal with raw :class:`comtypes.COMError`.
+
+The hierarchy separates the three failure layers:
+
+* **Application / process** -- handling a logical application and its process.
+* **Element resolution** -- searching for an element (not found / ambiguous).
+* **Element state** -- a live element handle became stale or cannot act.
 """
+
+from typing import NoReturn
 
 
 class JuiaError(Exception):
@@ -10,35 +18,65 @@ class JuiaError(Exception):
 
 
 class ApplicationNotAttachedError(JuiaError):
-    """An app-scoped locator was resolved while its Application is unattached."""
+    """An operation needed an attached application, but the handle is unattached."""
 
 
 class ApplicationStillRunningError(JuiaError):
     """A new attach/start was attempted while the launched process still runs."""
 
 
+class ApplicationStartError(JuiaError):
+    """Launching an executable for :meth:`Application.start` failed."""
+
+
 class ProcessNotFoundError(JuiaError):
     """No running process matched the requested pid or executable image."""
 
 
+class ProcessAccessDeniedError(JuiaError):
+    """The process exists but the OS refused to terminate it (e.g. protected)."""
+
+
 class ElementNotFoundError(JuiaError):
-    """No element matched the given criteria within the timeout."""
+    """A search (``find`` / ``find_all``) produced no matching element.
+
+    This is a *resolution* failure: the criteria were not satisfied in the
+    current tree. The element may appear later, so retrying or widening the
+    wait/criteria can help. Use :class:`ElementNotAvailableError` when an
+    already-resolved live handle went stale.
+    """
 
 
 class ElementAmbiguousError(JuiaError):
-    """More than one element matched a strict single-element query."""
+    """A strict single-element search matched more than one element."""
 
 
-class PatternNotSupportedError(JuiaError):
+class NotSupportedError(JuiaError):
+    """A UIA operation/property/pattern is not supported by the provider.
+
+    The COM layer maps ``UIA_E_NOTSUPPORTED`` here because it cannot know
+    whether a property or a pattern was requested. Typed accessors reclassify
+    this into :class:`PropertyNotSupportedError` or
+    :class:`PatternNotSupportedError`.
+    """
+
+
+class PatternNotSupportedError(NotSupportedError):
     """The requested control pattern is not supported by the element."""
 
 
-class PropertyNotSupportedError(JuiaError):
+class PropertyNotSupportedError(NotSupportedError):
     """The requested element property is not supported by the element."""
 
 
 class ElementNotAvailableError(JuiaError):
-    """The element is no longer available (e.g. its window was closed)."""
+    """A resolved element handle is stale (removed, closed, or otherwise gone).
+
+    This is a *state* failure: the element existed when resolved but no longer
+    can be used. Retrying the same handle cannot help; re-resolve a
+    :class:`~juia.locator.Locator` instead. Distinct from
+    :class:`ElementNotFoundError`, which means a search matched nothing.
+    """
 
 
 class ElementNotEnabledError(JuiaError):
@@ -46,17 +84,27 @@ class ElementNotEnabledError(JuiaError):
 
 
 class NoClickablePointError(JuiaError):
-    """The element does not expose a clickable point."""
+    """The element does not expose a usable clickable point."""
 
 
 class WaitTimeoutError(JuiaError):
-    """A :meth:`~juia.element.Element.wait_until` condition was not satisfied
-    within the timeout."""
+    """A juia-level wait condition was not satisfied within the timeout."""
 
 
 class UiaTimeoutError(JuiaError):
-    """A UIA operation timed out."""
+    """A UIA COM operation itself timed out."""
 
 
 class ComCallError(JuiaError):
     """An untranslated COM failure occurred during a UIA call."""
+
+
+def _raise_with_context(exc: JuiaError, context: str) -> NoReturn:
+    """Re-raise a juia exception with a short context prefix.
+
+    Used at API boundaries (elements, patterns, finders, lifecycle methods) so a
+    test failure says *what* was being attempted, while keeping the original
+    exception as ``__cause__``. Prefer this over embedding state in every
+    low-level call.
+    """
+    raise type(exc)(f"{context}: {exc}") from exc

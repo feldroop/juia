@@ -11,13 +11,20 @@ Everything above this layer works with the typed helpers here and never touches
 
 import ctypes
 from ctypes import wintypes
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NoReturn
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 _gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
+
+
+def _raise_win_error(action: str) -> NoReturn:
+    """Raise an ``OSError`` for the last Win32 error, prefixed with the action."""
+    cause = ctypes.WinError(ctypes.get_last_error())
+    raise OSError(f"{action} failed: {cause}") from cause
+
 
 # Pen styles (a subset; the full LOGBRUSH-based brush API is not needed here).
 # See https://learn.microsoft.com/windows/win32/api/wingdi/nf-wingdi-createpen
@@ -77,11 +84,11 @@ _user32.ReleaseDC.restype = wintypes.INT
 def _with_dc(draw_fn: Callable[[int], None]) -> None:
     """Get a shared screen DC, call ``draw_fn(dc)``, and always release the DC.
 
-    Raises ``ctypes.WinError`` if ``GetDC`` fails.
+    Raises ``OSError`` if ``GetDC`` fails.
     """
     dc = _user32.GetDC(None)
     if not dc:
-        raise ctypes.WinError(ctypes.get_last_error())
+        _raise_win_error("GetDC")
     try:
         draw_fn(dc)
     finally:
@@ -111,12 +118,12 @@ def draw_rectangle(
     def _do(dc: int) -> None:
         pen = _gdi32.CreatePen(PS_SOLID, thickness, color)
         if not pen:
-            raise ctypes.WinError(ctypes.get_last_error())
+            _raise_win_error("CreatePen")
         try:
             _gdi32.SelectObject(dc, _gdi32.GetStockObject(NULL_BRUSH))
             _gdi32.SelectObject(dc, pen)
             if not _gdi32.Rectangle(dc, left, top, right, bottom):
-                raise ctypes.WinError(ctypes.get_last_error())
+                _raise_win_error("Rectangle")
         finally:
             _gdi32.DeleteObject(pen)
 
@@ -145,12 +152,12 @@ def draw_ellipse(
     def _do(dc: int) -> None:
         brush = _gdi32.CreateSolidBrush(color)
         if not brush:
-            raise ctypes.WinError(ctypes.get_last_error())
+            _raise_win_error("CreateSolidBrush")
         try:
             _gdi32.SelectObject(dc, brush)
             _gdi32.SelectObject(dc, _gdi32.GetStockObject(NULL_PEN))
             if not _gdi32.Ellipse(dc, left, top, right, bottom):
-                raise ctypes.WinError(ctypes.get_last_error())
+                _raise_win_error("Ellipse")
         finally:
             _gdi32.DeleteObject(brush)
 

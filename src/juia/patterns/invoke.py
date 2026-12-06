@@ -22,4 +22,7 @@ class InvokePattern:
     def invoke(self) -> None:
         """Invoke the control (e.g. click a button)."""
         _log.debug("%s invoke()", self._element)
-        com_call(self._native_pattern.Invoke)
+        com_call(
+            self._native_pattern.Invoke,
+            context=f"while invoking {self._element!r}",
+        )

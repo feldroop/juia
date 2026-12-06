@@ -7,7 +7,12 @@ and creates pattern capability objects on demand.
 from typing import TYPE_CHECKING
 
 from juia.enums import PatternId
-from juia.exceptions import PatternNotSupportedError
+from juia.exceptions import (
+    JuiaError,
+    NotSupportedError,
+    PatternNotSupportedError,
+    _raise_with_context,
+)
 from juia.patterns.invoke import InvokePattern
 from juia.patterns.range_value import RangeValuePattern
 from juia.patterns.toggle import TogglePattern
@@ -34,15 +39,24 @@ class Patterns:
 
     def _acquire(self, pattern_id: PatternId, interface_name: str) -> NativeElement | None:
         native_pattern = self._uia.get_pattern(self._native_element, pattern_id)
-        if native_pattern is None:
+        if not native_pattern:
             return None
         return self._uia.query_pattern_interface(native_pattern, interface_name)
 
     def _require(self, pattern_id: PatternId, interface_name: str) -> NativeElement:
-        pattern = self._acquire(pattern_id, interface_name)
+        try:
+            pattern = self._acquire(pattern_id, interface_name)
+        except NotSupportedError as exc:
+            raise PatternNotSupportedError(self._unsupported_message(pattern_id)) from exc
         if pattern is None:
-            raise PatternNotSupportedError(f"Pattern {pattern_id.name} is not supported.")
+            raise PatternNotSupportedError(self._unsupported_message(pattern_id))
         return pattern
+
+    def _unsupported_message(self, pattern_id: PatternId) -> str:
+        return (
+            f"Pattern {pattern_id.name} is not supported by {self._element!r}. "
+            "Use element.patterns.supported() to list supported patterns."
+        )
 
     # -- Availability --------------------------------------------------------
 
@@ -55,7 +69,10 @@ class Patterns:
         Wraps ``IUIAutomation::PollForPotentialSupportedPatterns``. Custom
         pattern ids (not in :class:`~juia.enums.PatternId`) are filtered out.
         """
-        return self._uia.get_supported_patterns(self._native_element)
+        try:
+            return self._uia.get_supported_patterns(self._native_element)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while listing supported patterns of {self._element!r}")
 
     # -- Typed accessors -----------------------------------------------------
 

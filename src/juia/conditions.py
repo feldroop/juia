@@ -130,6 +130,10 @@ class Criteria:
     native_window_handle: int | None = None
     found_index: int | None = None
 
+    def __post_init__(self) -> None:
+        if self.found_index is not None and self.found_index < 0:
+            raise ValueError(f"found_index must be >= 0 (got {self.found_index}).")
+
     def __repr__(self) -> str:
         return f"{type(self).__name__}({self})"
 

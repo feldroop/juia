@@ -11,8 +11,16 @@ Everything above this layer works with the typed helpers here and never touches
 
 import ctypes
 from ctypes import wintypes
+from typing import NoReturn
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
+
+
+def _raise_win_error(action: str) -> NoReturn:
+    """Raise an ``OSError`` for the last Win32 error, prefixed with the action."""
+    cause = ctypes.WinError(ctypes.get_last_error())
+    raise OSError(f"{action} failed: {cause}") from cause
+
 
 # -- SendInput structures ----------------------------------------------------
 # See https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput
@@ -132,8 +140,7 @@ def send_keyboard_events(events: list[_INPUT]) -> None:
     array = array_type(*events)
     sent = _user32.SendInput(len(events), array, ctypes.sizeof(_INPUT))
     if sent != len(events):
-        error = ctypes.get_last_error()
-        raise ctypes.WinError(error)
+        _raise_win_error(f"SendInput for {len(events)} keyboard event(s)")
 
 
 def vk_key_scan(character: str) -> int:
@@ -162,22 +169,21 @@ def send_mouse_events(events: list[tuple[int, int]]) -> None:
     array = array_type(*(_mouse_input(flags, data) for flags, data in events))
     sent = _user32.SendInput(len(events), array, ctypes.sizeof(_INPUT))
     if sent != len(events):
-        error = ctypes.get_last_error()
-        raise ctypes.WinError(error)
+        _raise_win_error(f"SendInput for {len(events)} mouse event(s)")
 
 
 def get_cursor_pos() -> tuple[int, int]:
     """Return the current cursor position in screen pixels."""
     point = wintypes.POINT()
     if not _user32.GetCursorPos(ctypes.byref(point)):
-        raise ctypes.WinError(ctypes.get_last_error())
+        _raise_win_error("GetCursorPos")
     return point.x, point.y
 
 
 def set_cursor_pos(x: int, y: int) -> None:
     """Move the cursor to ``(x, y)`` in screen pixels (no retry)."""
     if not _user32.SetCursorPos(x, y):
-        raise ctypes.WinError(ctypes.get_last_error())
+        _raise_win_error(f"SetCursorPos({x}, {y})")
 
 
 def buttons_swapped() -> bool:

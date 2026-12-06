@@ -9,8 +9,12 @@ import pytest
 from juia import Button, Element, Locator
 from juia.conditions import Criteria, Matches
 from juia.enums import ControlType, PropertyId, TreeScope
-from juia.exceptions import ElementAmbiguousError, ElementNotFoundError
-from juia.timing import NoWait
+from juia.exceptions import (
+    ElementAmbiguousError,
+    ElementNotAvailableError,
+    ElementNotFoundError,
+)
+from juia.timing import NoWait, Poll
 from tests._fakes import FakeUia
 
 
@@ -190,6 +194,68 @@ def test_as_locator_child_searches_beneath_the_element() -> None:
 
 
 # -- Desktop entry point -----------------------------------------------------
+
+
+# -- exists ------------------------------------------------------------------
+
+
+def test_exists_is_true_when_one_matches() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}])
+    assert _locator(uia, name="a").exists(wait=NoWait()) is True
+
+
+def test_exists_is_false_when_none_match() -> None:
+    uia = FakeUia(results=[])
+    assert _locator(uia, name="nope").exists(wait=NoWait()) is False
+
+
+def test_exists_default_is_true_for_multiple_matches() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "a"}])
+    assert _locator(uia, name="a").exists(wait=NoWait()) is True
+
+
+def test_exists_unique_raises_when_ambiguous() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "a"}])
+    with pytest.raises(ElementAmbiguousError):
+        _locator(uia, name="a").exists(wait=NoWait(), unique=True)
+
+
+def test_exists_unique_is_false_when_none_match() -> None:
+    uia = FakeUia(results=[])
+    assert _locator(uia, name="nope").exists(wait=NoWait(), unique=True) is False
+
+
+def test_exists_propagates_stale_elements() -> None:
+    class StaleUia(FakeUia):
+        def find_all(
+            self, element: object, scope: TreeScope, condition: object
+        ) -> list[dict[object, object]]:
+            del element, scope, condition
+            raise ElementNotAvailableError("element went stale")
+
+    uia = StaleUia(results=[])
+    with pytest.raises(ElementNotAvailableError):
+        _locator(uia, name="a").exists(wait=NoWait())
+
+
+def test_negative_found_index_is_rejected() -> None:
+    with pytest.raises(ValueError, match="found_index must be >= 0"):
+        Locator.desktop().child(ControlType.BUTTON, found_index=-1)
+
+
+def test_find_error_includes_parent_and_wait() -> None:
+    uia = FakeUia(results=[])
+    with pytest.raises(ElementNotFoundError) as info:
+        _locator(uia, name="nope").find(wait=Poll(timeout=0.0))
+    assert "under Locator" in str(info.value)
+    assert "Locator[Element](name='nope')" in str(info.value)
+    assert "within 0.0s" in str(info.value)
+
+
+def test_ambiguous_error_suggests_find_all() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "a"}])
+    with pytest.raises(ElementAmbiguousError, match="find_all"):
+        _locator(uia, name="a").find(wait=NoWait())
 
 
 def test_desktop_child_spec_builds_without_com(monkeypatch: pytest.MonkeyPatch) -> None:

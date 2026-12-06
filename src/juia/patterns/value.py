@@ -22,16 +22,29 @@ class ValuePattern:
     @property
     def value(self) -> str:
         """The current value as a string."""
-        result = str(com_call(lambda: self._native_pattern.CurrentValue))
+        result = str(
+            com_call(
+                lambda: self._native_pattern.CurrentValue,
+                context=f"while reading the value of {self._element!r}",
+            )
+        )
         _log.debug("%s read value = %r", self._element, result)
         return result
 
     @property
     def is_read_only(self) -> bool:
-        result = bool(com_call(lambda: self._native_pattern.CurrentIsReadOnly))
+        result = bool(
+            com_call(
+                lambda: self._native_pattern.CurrentIsReadOnly,
+                context=f"while reading the read-only state of {self._element!r}",
+            )
+        )
         _log.debug("%s read is_read_only = %s", self._element, result)
         return result
 
     def set_value(self, value: str) -> None:
         _log.debug("%s set_value text=%r", self._element, value)
-        com_call(lambda: self._native_pattern.SetValue(value))
+        com_call(
+            lambda: self._native_pattern.SetValue(value),
+            context=f"while setting the value of {self._element!r}",
+        )

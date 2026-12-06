@@ -11,10 +11,11 @@ in for the real one) so no COM is involved; they assert:
 * ``Locator.desktop()`` is now the entry-point classmethod (no module function).
 """
 
-import pytest  # noqa: TC002 -- used in runtime annotations (pytest.MonkeyPatch)
+import pytest
 
 from juia import Button, ControlType, Element, Locator
 from juia.enums import PropertyId
+from juia.exceptions import ElementNotAvailableError, ElementNotFoundError
 from tests._fakes import FakeUia
 
 
@@ -143,6 +144,51 @@ def test_no_control_type_falls_back_to_generic_element(
     element = Element.focused()
 
     assert type(element) is Element
+
+
+# -- null / unavailable sources ----------------------------------------------
+
+
+def test_from_point_null_element_is_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    uia = FakeUia()
+    monkeypatch.setattr(uia, "element_from_point", lambda _x, _y: None)
+    _patch_uia(monkeypatch, uia)
+
+    with pytest.raises(ElementNotFoundError, match=r"screen point \(1, 2\)"):
+        Element.from_point(1, 2)
+
+
+def test_from_handle_null_element_is_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    uia = FakeUia()
+    monkeypatch.setattr(uia, "element_from_handle", lambda _hwnd: None)
+    _patch_uia(monkeypatch, uia)
+
+    with pytest.raises(ElementNotFoundError, match="HWND 0x123"):
+        Element.from_handle(0x123)
+
+
+def test_from_handle_unavailable_error_mentions_the_handle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    uia = FakeUia()
+
+    def _unavailable(_hwnd: int) -> object:
+        raise ElementNotAvailableError("element is no longer available")
+
+    monkeypatch.setattr(uia, "element_from_handle", _unavailable)
+    _patch_uia(monkeypatch, uia)
+
+    with pytest.raises(ElementNotAvailableError, match="HWND 0x123"):
+        Element.from_handle(0x123)
+
+
+def test_focused_null_element_is_not_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    uia = FakeUia()
+    monkeypatch.setattr(uia, "focused_element", lambda: None)
+    _patch_uia(monkeypatch, uia)
+
+    with pytest.raises(ElementNotFoundError, match="keyboard focus"):
+        Element.focused()
 
 
 # -- Locator.desktop() -------------------------------------------------------

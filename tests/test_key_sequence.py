@@ -84,5 +84,5 @@ def test_raw_vk_codes_are_coerced_to_key_members() -> None:
 
 
 def test_unknown_vk_code_is_rejected() -> None:
-    with pytest.raises(ValueError, match="is not a valid Key"):
+    with pytest.raises(ValueError, match=r"keys\(\): .*is not a valid Key"):
         KeySequence().keys(0x99)

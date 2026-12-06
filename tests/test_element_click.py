@@ -52,8 +52,17 @@ def test_clickable_point_falls_back_to_rect_center() -> None:
 
 def test_clickable_point_raises_when_no_point_and_empty_rect() -> None:
     element = _element(clickable=None, rect=(5, 5, 0, 0))
-    with pytest.raises(NoClickablePointError):
+    with pytest.raises(NoClickablePointError, match="empty bounding rectangle"):
         element.clickable_point()
+
+
+def test_clickable_point_hr_can_fall_back_to_rect_center() -> None:
+    class NoPointUia(FakeUia):
+        def get_clickable_point(self, _element: object) -> tuple[int, int] | None:
+            raise NoClickablePointError("UIA has no clickable point")
+
+    element = Element(NoPointUia(clickable=None, rect=(0, 0, 100, 40)), {"fake": True})  # ty: ignore[invalid-argument-type]
+    assert element.clickable_point() == Point(50, 20)
 
 
 def test_click_delegates_to_mouse_with_clickable_point(monkeypatch: pytest.MonkeyPatch) -> None:

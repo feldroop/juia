@@ -19,6 +19,7 @@ import comtypes.client
 
 from juia._com.errors import com_call
 from juia.enums import ControlType, PatternId, PropertyConditionFlags, PropertyId, TreeScope
+from juia.exceptions import ComCallError
 
 _log = logging.getLogger(__name__)
 
@@ -277,9 +278,16 @@ class _Uia:
     # -- Pattern access ------------------------------------------------------
 
     def get_pattern(self, element: NativeElement, pattern_id: PatternId) -> NativeElement | None:
-        return com_call(lambda: element.GetCurrentPattern(int(pattern_id)))
+        pattern = com_call(lambda: element.GetCurrentPattern(int(pattern_id)))
+        # UIA returns a *null* IUnknown pointer (not None, not an error) when the
+        # pattern is unsupported; comtypes keeps it as a falsy pointer.
+        if not pattern:
+            return None
+        return pattern
 
     def query_pattern_interface(self, pattern: NativeElement, interface_name: str) -> NativeElement:
+        if not pattern:
+            raise ComCallError("Cannot query a pattern interface from a null COM pointer.")
         interface = getattr(self._module, interface_name)
         return com_call(lambda: pattern.QueryInterface(interface))
 

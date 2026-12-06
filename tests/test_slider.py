@@ -80,3 +80,17 @@ def test_unsupported_range_value_raises_pattern_not_supported() -> None:
     element = Element(NoPatternUia(FakeRangeValueNative()), {"fake": True})  # ty: ignore[invalid-argument-type]
     with pytest.raises(PatternNotSupportedError):
         _ = element.patterns.range_value.value
+
+
+def test_falsy_pattern_pointer_is_unsupported() -> None:
+    """A null COM pointer means "unsupported", not a null-pointer crash."""
+    from juia.exceptions import PatternNotSupportedError
+
+    class NullPatternUia(FakeUia):
+        def get_pattern(self, _element: object, pattern_id: PatternId) -> object:
+            assert pattern_id is PatternId.RANGE_VALUE
+            return 0  # comtypes represents an unsupported pattern as a falsy pointer
+
+    element = Element(NullPatternUia(FakeRangeValueNative()), {"fake": True})  # ty: ignore[invalid-argument-type]
+    with pytest.raises(PatternNotSupportedError, match="RANGE_VALUE"):
+        _ = element.patterns.range_value.value

@@ -30,11 +30,18 @@ class TogglePattern:
 
     @property
     def toggle_state(self) -> ToggleState:
-        state = ToggleState(int(com_call(lambda: self._native_pattern.CurrentToggleState)))
+        state = ToggleState(
+            int(
+                com_call(
+                    lambda: self._native_pattern.CurrentToggleState,
+                    context=f"while reading the toggle state of {self._element!r}",
+                )
+            )
+        )
         _log.debug("%s read toggle_state = %s", self._element, state.name)
         return state
 
     def toggle(self) -> None:
         """Cycle the control to its next toggle state."""
         _log.debug("%s toggle()", self._element)
-        com_call(self._native_pattern.Toggle)
+        com_call(self._native_pattern.Toggle, context=f"while toggling {self._element!r}")

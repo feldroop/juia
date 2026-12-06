@@ -21,7 +21,9 @@ from juia.controls.window import Window
 from juia.enums import ControlType, TreeScope
 from juia.exceptions import (
     ApplicationNotAttachedError,
+    ApplicationStartError,
     ApplicationStillRunningError,
+    ProcessAccessDeniedError,
     ProcessNotFoundError,
     WaitTimeoutError,
 )
@@ -110,7 +112,12 @@ class Application:
         with self._lock:
             self._ensure_launched_closed()
             # Popen's overload set cannot be expressed as one kwargs type.
-            popen = subprocess.Popen(command, **cast("dict[str, Any]", popen_kwargs))
+            try:
+                popen = subprocess.Popen(command, **cast("dict[str, Any]", popen_kwargs))
+            except OSError as exc:
+                raise ApplicationStartError(
+                    f"Failed to start {os.fspath(executable)!r}: {exc}"
+                ) from exc
             self._launched = popen
             self._identity = _proc.identity_after_start(popen.pid)
         return self
@@ -186,13 +193,24 @@ class Application:
         _log.debug("Killing process_id=%d", identity.pid)
         if launched is not None:
             if launched.poll() is None:
-                launched.kill()
+                try:
+                    launched.kill()
+                except ProcessLookupError:
+                    return  # exited between poll() and kill()
+                except OSError as exc:
+                    raise ProcessAccessDeniedError(
+                        f"Could not terminate process_id={identity.pid}: {exc}"
+                    ) from exc
                 self._reap(launched)
             return
         if not _proc.is_running(identity):
             return
         if not _proc.kill(identity):
-            _log.warning("Could not terminate process_id=%d", identity.pid)
+            if _proc.is_running(identity):
+                raise ProcessAccessDeniedError(
+                    f"Could not terminate process_id={identity.pid} "
+                    "(access denied or protected process)."
+                )
             return
         _proc.wait(identity, int(_KILL_WAIT * 1000))
 
@@ -210,7 +228,12 @@ class Application:
         identity = self._require_identity()
         _log.debug("Closing process_id=%d", identity.pid)
         for hwnd in _win32.top_level_window_handles(identity.pid):
-            _win32.post_close(hwnd)
+            if not _win32.post_close(hwnd):
+                _log.warning(
+                    "Could not post WM_CLOSE to hwnd=0x%X for process_id=%d",
+                    hwnd,
+                    identity.pid,
+                )
         if self._wait_bounded(timeout):
             return True
         if not kill_if_close_fails:
@@ -289,6 +312,11 @@ class Application:
         app-scoped locators so a reused pid cannot match an unrelated process.
         """
         identity = self._require_identity()
+        launched = self._current_launched()
+        if launched is not None:
+            # The retained Popen is authoritative for a process we launched; a
+            # dead child must not let a recycled pid match an unrelated process.
+            return identity.pid if launched.poll() is None else None
         if not _proc.is_running(identity):
             return None
         return identity.pid

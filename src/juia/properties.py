@@ -25,7 +25,12 @@ from juia.enums import (
     PropertyId,
     VisualEffects,
 )
-from juia.exceptions import PropertyNotSupportedError
+from juia.exceptions import (
+    JuiaError,
+    NotSupportedError,
+    PropertyNotSupportedError,
+    _raise_with_context,
+)
 from juia.geometry import Point, Rectangle
 
 _log = logging.getLogger(__name__)
@@ -91,13 +96,24 @@ class Properties:
         from "supported with a value", so accessors can raise on genuine
         non-support.
         """
-        raw = self._uia.get_property_or_none(self._native_element, property_id)
-        if raw is None:
-            raise PropertyNotSupportedError(
-                f"Property {property_id.name} is not supported by this element."
+        try:
+            raw = self._uia.get_property_or_none(self._native_element, property_id)
+        except NotSupportedError as exc:
+            raise PropertyNotSupportedError(self._unsupported_message(property_id)) from exc
+        except JuiaError as exc:
+            _raise_with_context(
+                exc, f"while reading property {property_id.name} of {self._element!r}"
             )
+        if raw is None:
+            raise PropertyNotSupportedError(self._unsupported_message(property_id))
         _log.debug("%s read %s = %r", self._element, property_id.name, raw)
         return raw
+
+    def _unsupported_message(self, property_id: PropertyId) -> str:
+        return (
+            f"Property {property_id.name} is not supported by {self._element!r}. "
+            "Use element.properties.supported() to list supported properties."
+        )
 
     # -- Base properties (30000-30026) ---------------------------------------
 
@@ -609,7 +625,12 @@ class Properties:
         :class:`PropertyNotSupportedError`; it returns the UIA-documented default
         value for unsupported properties.
         """
-        return self._uia.get_property(self._native_element, property_id)
+        try:
+            return self._uia.get_property(self._native_element, property_id)
+        except JuiaError as exc:
+            _raise_with_context(
+                exc, f"while reading property {property_id.name} of {self._element!r}"
+            )
 
     def supported(self) -> list[PropertyId]:
         """Return the property ids this element reports as supported.
@@ -618,7 +639,10 @@ class Properties:
         property ids registered by third-party providers (not in
         :class:`~juia.enums.PropertyId`) are filtered out.
         """
-        return self._uia.get_supported_properties(self._native_element)
+        try:
+            return self._uia.get_supported_properties(self._native_element)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while listing supported properties of {self._element!r}")
 
 
 def format_property_name(property_id: PropertyId) -> str:

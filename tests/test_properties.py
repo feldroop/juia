@@ -284,8 +284,9 @@ def test_unsupported_newer_property_raises() -> None:
     element: dict[object, object] = {}  # no ARIA_ROLE key -> get_property_or_none returns None
     uia = _PropsUia(element, [])
     el = Element(uia, element)
-    with pytest.raises(PropertyNotSupportedError, match="ARIA_ROLE"):
+    with pytest.raises(PropertyNotSupportedError, match="ARIA_ROLE") as info:
         _ = el.properties.aria_role
+    assert "Element" in str(info.value)
 
 
 def test_unsupported_base_property_raises() -> None:

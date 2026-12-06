@@ -24,10 +24,12 @@ from juia.enums import ControlType, PatternId, PropertyId, TreeScope
 from juia.exceptions import (
     ElementNotAvailableError,
     ElementNotFoundError,
+    JuiaError,
     NoClickablePointError,
     PatternNotSupportedError,
     PropertyNotSupportedError,
     WaitTimeoutError,
+    _raise_with_context,
 )
 from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
@@ -86,7 +88,12 @@ class Element:
 
         _log.debug("Element.from_point(x=%d, y=%d)", x, y)
         uia = get_uia()
-        native_element = uia.element_from_point(x, y)
+        try:
+            native_element = uia.element_from_point(x, y)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while getting the element at screen point ({x}, {y})")
+        if not native_element:
+            raise ElementNotFoundError(f"No UIA element at screen point ({x}, {y}).")
         return cls._wrap(uia, native_element)
 
     @classmethod
@@ -104,7 +111,12 @@ class Element:
 
         _log.debug("Element.from_handle(hwnd=0x%X)", hwnd)
         uia = get_uia()
-        native_element = uia.element_from_handle(hwnd)
+        try:
+            native_element = uia.element_from_handle(hwnd)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while getting the element for HWND 0x{hwnd:X}")
+        if not native_element:
+            raise ElementNotFoundError(f"No UIA element for HWND 0x{hwnd:X}.")
         return cls._wrap(uia, native_element)
 
     @classmethod
@@ -119,7 +131,12 @@ class Element:
 
         _log.debug("Element.focused()")
         uia = get_uia()
-        native_element = uia.focused_element()
+        try:
+            native_element = uia.focused_element()
+        except JuiaError as exc:
+            _raise_with_context(exc, "while getting the focused element")
+        if not native_element:
+            raise ElementNotFoundError("No element currently has keyboard focus.")
         return cls._wrap(uia, native_element)
 
     @staticmethod
@@ -128,6 +145,8 @@ class Element:
         from juia._com.uia import control_type_of
         from juia.controls.registry import control_class_for
 
+        if not native_element:
+            raise ElementNotFoundError("No UIA element to wrap (null COM element).")
         element_cls = control_class_for(control_type_of(uia, native_element))
         return element_cls(uia, native_element)
 
@@ -297,7 +316,7 @@ class Element:
         """
         rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
-            raise ValueError(f"Element has an empty bounding rectangle: {rect!r}.")
+            raise ValueError(f"{self!r} has an empty bounding rectangle: {rect!r}.")
         _log.debug(
             "%s take_screenshot rect=%s layered_windows=%s",
             self,
@@ -331,13 +350,18 @@ class Element:
         if neither is available (e.g. the element is off-screen with an empty
         rectangle).
         """
-        point = self._uia.get_clickable_point(self._native_element)
+        try:
+            point = self._uia.get_clickable_point(self._native_element)
+        except NoClickablePointError:
+            # UIA's explicit "no clickable point" HRESULT: fall through to the
+            # bounding-rectangle centre, like the gotClickable=False case.
+            point = None
         if point is not None:
             return Point(*point)
         rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
             raise NoClickablePointError(
-                "Element has no UIA clickable point and an empty bounding rectangle."
+                f"{self!r} has no UIA clickable point and an empty bounding rectangle {rect!r}."
             )
         return rect.center
 
@@ -354,7 +378,8 @@ class Element:
         rect = self.bounding_rectangle
         if not (0 <= offset.x <= rect.width) or not (0 <= offset.y <= rect.height):
             raise ValueError(
-                f"Offset {offset!r} is outside the element's bounding rectangle {rect!r}."
+                f"Offset {offset!r} is outside the element's bounding rectangle {rect!r} "
+                f"for {self!r}."
             )
         return Point(int(rect.left + offset.x), int(rect.top + offset.y))
 
@@ -479,10 +504,15 @@ class Element:
         """
         if isinstance(target, Element):
             end = target.clickable_point()
+        elif isinstance(target, Point):
+            end = target
         elif isinstance(target, tuple):
             end = Point(*target)
         else:
-            end = target
+            raise TypeError(
+                "drag_to target must be an Element, Point, or (x, y) tuple, "
+                f"not {type(target).__name__}."
+            )
         start = self._click_point(offset)
         _log.debug(
             "%s drag_to target=%s button=%s offset=%s start=%s end=%s",
@@ -523,7 +553,7 @@ class Element:
         """
         rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
-            raise ValueError(f"Element has an empty bounding rectangle: {rect!r}.")
+            raise ValueError(f"{self!r} has an empty bounding rectangle: {rect!r}.")
         draw.draw_outline(rect, color, thickness=thickness)
 
     def draw_click_point(
@@ -567,7 +597,10 @@ class Element:
         and :meth:`enter_text` focus for you.
         """
         _log.debug("%s focus()", self)
-        self._uia.set_focus(self._native_element)
+        try:
+            self._uia.set_focus(self._native_element)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while focusing {self!r}")
 
     def enter(
         self,
@@ -599,7 +632,7 @@ class Element:
             clear_before,
             pause,
         )
-        self._uia.set_focus(self._native_element)
+        self.focus()
         self._maybe_clear(clear_before=clear_before)
 
         effective_pause = keyboard.default_pause if pause is None else pause
@@ -641,8 +674,8 @@ class Element:
         if clear_before:
             if not supports_value:
                 raise PatternNotSupportedError(
-                    "clear_before=True requires the Value pattern, which this "
-                    "element does not support."
+                    f"clear_before=True requires the Value pattern, which {self!r} "
+                    "does not support."
                 )
             patterns.value.set_value("")
             return
@@ -712,6 +745,8 @@ class Element:
             except ElementNotAvailableError:
                 _log.debug("%s wait_until_gone -> gone", self)
                 return
+            except JuiaError as exc:
+                _raise_with_context(exc, f"while waiting for {self!r} to disappear")
             if time.perf_counter() >= deadline:
                 _log.debug(
                     "%s wait_until_gone -> still available",
@@ -765,17 +800,22 @@ class Element:
         walk reaches the desktop root without finding one.
         """
         native_element = self._native_element
-        while True:
-            handle = int(self._uia.get_property(native_element, PropertyId.NATIVE_WINDOW_HANDLE))
-            if handle:
-                return handle
-            parent = self._uia.get_parent(native_element)
-            if parent is None:
-                raise ValueError(
-                    f"Element {self!r} and its ancestors have no native window handle; "
-                    "cannot probe responsiveness."
+        try:
+            while True:
+                handle = int(
+                    self._uia.get_property(native_element, PropertyId.NATIVE_WINDOW_HANDLE)
                 )
-            native_element = parent
+                if handle:
+                    return handle
+                parent = self._uia.get_parent(native_element)
+                if parent is None:
+                    raise ValueError(
+                        f"Element {self!r} and its ancestors have no native window handle; "
+                        "cannot probe responsiveness."
+                    )
+                native_element = parent
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while probing {self!r} for responsiveness")
 
     # -- Tree navigation ------------------------------------------------------
 
@@ -805,7 +845,10 @@ class Element:
             safe -- the walk fails loudly instead of propagating ``None``.
         :raises ElementNotAvailableError: If the element has gone stale.
         """
-        native_element = self._uia.get_parent(self._native_element)
+        try:
+            native_element = self._uia.get_parent(self._native_element)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while getting the parent of {self!r}")
         if native_element is None:
             raise ElementNotFoundError(f"{self!r} has no parent (it is the desktop root).")
         return self._wrap(self._uia, native_element)
@@ -844,7 +887,10 @@ class Element:
         entire subtree). This performs the COM traversal; the returned data
         structure holds no live references.
         """
-        return collect_subtree(self._uia, self._native_element, max_depth=max_depth)
+        try:
+            return collect_subtree(self._uia, self._native_element, max_depth=max_depth)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while collecting the subtree of {self!r}")
 
     def print_subtree(
         self,

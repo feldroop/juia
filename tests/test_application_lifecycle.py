@@ -9,6 +9,7 @@ the launched-process fast path is used while -- and only while -- it is still th
 attached process.
 """
 
+import logging
 import subprocess
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
@@ -20,7 +21,9 @@ from juia import Application
 from juia._process import ProcessIdentity, ProcessInfo
 from juia.exceptions import (
     ApplicationNotAttachedError,
+    ApplicationStartError,
     ApplicationStillRunningError,
+    ProcessAccessDeniedError,
     ProcessNotFoundError,
     WaitTimeoutError,
 )
@@ -279,6 +282,16 @@ def test_kill_raises_when_unattached() -> None:
         Application().kill()
 
 
+@pytest.mark.usefixtures("backend")
+def test_kill_raises_when_termination_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    import juia._process as process_module
+
+    monkeypatch.setattr(process_module, "kill", lambda _identity: False)
+    app = _attached(111)
+    with pytest.raises(ProcessAccessDeniedError, match="process_id=111"):
+        app.kill()
+
+
 # -- close ----------------------------------------------------------------------
 
 
@@ -316,6 +329,24 @@ def test_close_can_leave_the_process_running(backend: FakeProcessBackend) -> Non
 def test_close_raises_when_unattached() -> None:
     with pytest.raises(ApplicationNotAttachedError):
         Application().close()
+
+
+def test_close_logs_when_wm_close_cannot_be_posted(
+    backend: FakeProcessBackend,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import juia._com.win32 as win32_module
+
+    monkeypatch.setattr(win32_module, "post_close", lambda _hwnd: False)
+    backend.wait_results[111] = 0  # exits anyway, so close returns True
+    app = _attached(111)
+
+    with caplog.at_level(logging.WARNING, logger="juia.application"):
+        assert app.close(timeout=0.01) is True
+
+    assert "Could not post WM_CLOSE" in caplog.text
+    assert "process_id=111" in caplog.text
 
 
 # -- attach by executable image --------------------------------------------------
@@ -372,6 +403,16 @@ def test_start_launches_and_attaches(backend: FakeProcessBackend) -> None:
     assert app.is_running() is True
     # The retained child answered; the Win32-by-pid fallback was never consulted.
     assert backend.liveness_calls == []
+
+
+def test_start_wraps_launch_failures(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _missing(*_args: object, **_kwargs: object) -> None:
+        raise FileNotFoundError(2, "The system cannot find the file specified", "missing.exe")
+
+    monkeypatch.setattr(app_module.subprocess, "Popen", _missing)
+
+    with pytest.raises(ApplicationStartError, match=r"missing\.exe"):
+        Application().start("missing.exe")
 
 
 def test_start_forwards_command_and_popen_options(fake_popen_cls: type[FakePopen]) -> None:
@@ -434,6 +475,19 @@ def test_exit_code_is_none_while_the_started_process_runs() -> None:
     app = Application()
     app.start("myapp.exe")
     assert app.exit_code is None
+
+
+def test_live_pid_does_not_reuse_a_recycled_launched_pid(
+    fake_popen_cls: type[FakePopen], backend: FakeProcessBackend
+) -> None:
+    """A dead launched child must not let a recycled pid match unrelated windows."""
+    app = Application()
+    app.start("myapp.exe")
+    created = fake_popen_cls.created[-1]
+    created.returncode = 1
+    backend.running_pids.add(created.pid)  # simulates pid reuse by another process
+
+    assert app._live_pid() is None
 
 
 # -- the logical-application story ------------------------------------------------

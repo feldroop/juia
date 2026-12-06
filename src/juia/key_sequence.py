@@ -67,7 +67,7 @@ class KeySequence:
         """
         if not keys:
             raise ValueError("chord() requires at least one key")
-        return KeySequence(steps=(*self.steps, _ChordStep(keys=tuple(Key(int(k)) for k in keys))))
+        return KeySequence(steps=(*self.steps, _ChordStep(keys=_coerce_keys("chord()", keys))))
 
     def text(self, text: str) -> KeySequence:
         """Append text to type (VkKeyScan-first unicode fallback, auto-split ``\\n``)."""
@@ -81,4 +81,12 @@ class KeySequence:
         """
         if not keys:
             raise ValueError("keys() requires at least one key")
-        return KeySequence(steps=(*self.steps, _KeysStep(keys=tuple(Key(int(k)) for k in keys))))
+        return KeySequence(steps=(*self.steps, _KeysStep(keys=_coerce_keys("keys()", keys))))
+
+
+def _coerce_keys(method: str, keys: tuple[int, ...]) -> tuple[Key, ...]:
+    """Coerce raw virtual-key codes to :class:`Key`, with method context."""
+    try:
+        return tuple(Key(int(key)) for key in keys)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{method}: {exc}") from exc

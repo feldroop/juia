@@ -24,8 +24,15 @@ from typing import TYPE_CHECKING, Literal, cast, overload
 from juia.conditions import Criteria, PropertyReader, StringMatch
 from juia.element import Element
 from juia.enums import ControlType, PropertyId, TreeScope
-from juia.exceptions import ElementAmbiguousError, ElementNotAvailableError, ElementNotFoundError
+from juia.exceptions import (
+    ElementAmbiguousError,
+    ElementNotFoundError,
+    JuiaError,
+    _raise_with_context,
+)
 from juia.timing import (
+    FixedDelay,
+    Poll,
     WaitStrategy,
     default_find_all_wait,
     default_find_wait,
@@ -340,12 +347,25 @@ class Locator[E: Element]:
 
     # -- Resolving to live elements (COM) -----------------------------------
 
-    def exists(self, *, wait: WaitStrategy | None = None) -> bool:
-        try:
-            self.find(wait=wait)
-            return True
-        except ElementNotAvailableError:
-            return False
+    def exists(self, *, wait: WaitStrategy | None = None, unique: bool = False) -> bool:
+        """Whether matching element(s) exist.
+
+        By default this means "at least one match" and is therefore true even
+        when several elements match. Pass ``unique=True`` for strict
+        single-element semantics: zero matches return ``False`` and more than
+        one match raises :class:`ElementAmbiguousError` (like :meth:`find`).
+
+        Staleness and COM failures propagate -- only an actual absence of
+        matches is reported as ``False``.
+        """
+        if unique:
+            try:
+                self.find(wait=wait)
+                return True
+            except ElementNotFoundError:
+                return False
+        strategy = wait if wait is not None else default_find_wait
+        return bool(self._wait_for_matches(strategy))
 
     def find(self, *, wait: WaitStrategy | None = None) -> E:
         """Resolve to exactly one live :class:`Element`.
@@ -355,10 +375,10 @@ class Locator[E: Element]:
         none is found, or :class:`ElementAmbiguousError` if more than one matches.
         """
         strategy = wait if wait is not None else default_find_wait
-        uia = self._acquire_uia()
-        matches = strategy.wait_for(lambda: self._resolve_all(uia), lambda found: len(found) >= 1)
+        matches = self._wait_for_matches(strategy)
         _log.debug("find %s -> %d match(es)", self, len(matches))
-        native_element = self._strict_single(matches)
+        uia = self._acquire_uia()
+        native_element = self._strict_single(matches, wait=strategy)
         return self._element_cls(uia, native_element, criteria=self._effective_criteria())
 
     def find_all(self, *, wait: WaitStrategy | None = None) -> list[E]:
@@ -369,15 +389,17 @@ class Locator[E: Element]:
         wait until at least one element appears.
         """
         strategy = wait if wait is not None else default_find_all_wait
-        uia = self._acquire_uia()
-        native_elements = strategy.wait_for(
-            lambda: self._resolve_all(uia), lambda found: len(found) >= 1
-        )
+        native_elements = self._wait_for_matches(strategy)
         _log.debug("find_all %s -> %d match(es)", self, len(native_elements))
+        uia = self._acquire_uia()
         return [
             self._element_cls(uia, native_element, criteria=self._effective_criteria())
             for native_element in native_elements
         ]
+
+    def _wait_for_matches(self, strategy: WaitStrategy) -> list[NativeElement]:
+        uia = self._acquire_uia()
+        return strategy.wait_for(lambda: self._resolve_all(uia), lambda found: len(found) >= 1)
 
     # -- Internals -----------------------------------------------------------
 
@@ -408,16 +430,38 @@ class Locator[E: Element]:
                 return replace(self._criteria, process_id=pid)
         return self._criteria
 
-    def _strict_single(self, matches: list[NativeElement]) -> NativeElement:
+    def _strict_single(
+        self, matches: list[NativeElement], *, wait: WaitStrategy | None = None
+    ) -> NativeElement:
         """Return the single match, raising on none/ambiguous."""
-        description = str(self._effective_criteria()) or "any element"
+        description = self._describe()
         if not matches:
-            raise ElementNotFoundError(f"No element matched {description}.")
+            raise ElementNotFoundError(
+                f"No element matched {description}{self._wait_suffix(wait)}."
+            )
         if len(matches) > 1:
             raise ElementAmbiguousError(
-                f"{len(matches)} elements matched {description}; expected exactly one."
+                f"{len(matches)} elements matched {description}; expected exactly one. "
+                "Use find_all() or found_index= to disambiguate."
             )
         return matches[0]
+
+    def _describe(self) -> str:
+        """A readable locator description for find-error messages (zero-COM)."""
+        description = repr(self)
+        if isinstance(self._root, _ParentRoot):
+            description += f" under {self._root.parent!r}"
+        elif isinstance(self._root, _PinnedRoot):
+            description += f" under {self._root.element!r}"
+        return description
+
+    @staticmethod
+    def _wait_suffix(wait: WaitStrategy | None) -> str:
+        if isinstance(wait, Poll):
+            return f" within {wait.timeout}s"
+        if isinstance(wait, FixedDelay):
+            return f" after {wait.delay}s"
+        return ""
 
     def _resolve_all(self, uia: Uia | None = None) -> list[NativeElement]:
         # An identity locator *is* its element: _PinnedRoot resolves to an
@@ -427,28 +471,33 @@ class Locator[E: Element]:
         # for its handle's *current* process id.
         if uia is None:
             uia = self._acquire_uia()
-        if isinstance(self._root, _PinnedRoot):
-            return [self._root.element._native_element]
-        if isinstance(self._root, _DesktopRoot):
-            return [uia.root_element()]
-        if isinstance(self._root, _ApplicationRoot):
-            pid = self._root.app._live_pid()
-            if pid is None:
-                return []
-            criteria = replace(self._criteria, process_id=pid)
-            native_elements = uia.find_all(uia.root_element(), self._scope, criteria.to_native(uia))
-        else:
-            try:
-                root_native_element = self._root.parent._resolve_one(uia)
-            except ElementNotFoundError:
-                # A parent that has not appeared yet simply means "no matches yet"; the
-                # caller's wait strategy will retry. (An ambiguous parent is a real
-                # error and is allowed to propagate.)
-                return []
-            native_elements = uia.find_all(
-                root_native_element, self._scope, self._criteria.to_native(uia)
-            )
-        return self._filter_matches(uia, native_elements)
+        try:
+            if isinstance(self._root, _PinnedRoot):
+                return [self._root.element._native_element]
+            if isinstance(self._root, _DesktopRoot):
+                return [uia.root_element()]
+            if isinstance(self._root, _ApplicationRoot):
+                pid = self._root.app._live_pid()
+                if pid is None:
+                    return []
+                criteria = replace(self._criteria, process_id=pid)
+                native_elements = uia.find_all(
+                    uia.root_element(), self._scope, criteria.to_native(uia)
+                )
+            else:
+                try:
+                    root_native_element = self._root.parent._resolve_one(uia)
+                except ElementNotFoundError:
+                    # A parent that has not appeared yet simply means "no matches yet";
+                    # the caller's wait strategy will retry. (An ambiguous or stale
+                    # parent is a real error and is allowed to propagate.)
+                    return []
+                native_elements = uia.find_all(
+                    root_native_element, self._scope, self._criteria.to_native(uia)
+                )
+            return self._filter_matches(uia, native_elements)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while resolving {self._describe()}")
 
     def _filter_matches(
         self, uia: Uia, native_elements: list[NativeElement]
