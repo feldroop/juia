@@ -17,8 +17,10 @@ It combines two roles the previous per-test fakes played:
 
 from typing import TYPE_CHECKING
 
+from juia.enums import PatternId, PropertyId
+
 if TYPE_CHECKING:
-    from juia.enums import PropertyConditionFlags, PropertyId, TreeScope
+    from juia.enums import PropertyConditionFlags, TreeScope
 
 
 class FakeUia:
@@ -99,6 +101,19 @@ class FakeUia:
 
     def get_property(self, element: dict[object, object], property_id: PropertyId) -> object:
         return element.get(property_id)
+
+    def get_property_or_none(
+        self, element: dict[object, object], property_id: PropertyId
+    ) -> object | None:
+        # Fake: return None if the property key is absent (mimics "not supported").
+        return element.get(property_id)
+
+    def get_supported_properties(self, element: dict[object, object]) -> list[PropertyId]:
+        # Return the property ids present on this fake element (for inspection tests).
+        return [pid for pid in PropertyId if pid in element]
+
+    def get_supported_patterns(self, element: dict[object, object]) -> list[PatternId]:
+        return []
 
     def elements_equal(self, left: object, right: object) -> bool:
         return left is right

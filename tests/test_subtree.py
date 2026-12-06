@@ -152,7 +152,7 @@ class FakeNative:
         class_name: str = "",
         children: list[FakeNative] | None = None,
     ) -> None:
-        self.props = {
+        self.props: dict[object, object] = {
             PropertyId.NAME: name,
             PropertyId.CONTROL_TYPE: int(control_type) if control_type is not None else 0,
             PropertyId.AUTOMATION_ID: automation_id,

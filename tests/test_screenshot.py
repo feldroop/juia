@@ -20,6 +20,9 @@ class FakeUia:
     def get_property(self, _native: object, _property_id: object) -> object:
         return self._rect
 
+    def get_property_or_none(self, native: object, property_id: object) -> object:
+        return self.get_property(native, property_id)
+
 
 def _element(rect: tuple[float, float, float, float]) -> Element:
     return Element(FakeUia(rect), {"fake": True})  # ty: ignore[invalid-argument-type]
@@ -32,7 +35,7 @@ def test_screenshot_passes_bounding_rect_as_int_bbox() -> None:
     element = _element(rect=(10.7, 20.3, 100.2, 59.8))
 
     with patch("juia.element.ImageGrab") as mock_grab:
-        element.screenshot()
+        element.take_screenshot()
 
     mock_grab.grab.assert_called_once_with(
         bbox=(10, 20, 110, 80),
@@ -48,7 +51,7 @@ def test_screenshot_returns_image_from_grab() -> None:
 
     with patch("juia.element.ImageGrab") as mock_grab:
         mock_grab.grab.return_value = sentinel
-        result = element.screenshot()
+        result = element.take_screenshot()
 
     assert result is sentinel
 
@@ -58,7 +61,7 @@ def test_screenshot_include_layered_windows_false() -> None:
     element = _element(rect=(0, 0, 50, 50))
 
     with patch("juia.element.ImageGrab") as mock_grab:
-        element.screenshot(include_layered_windows=False)
+        element.take_screenshot(include_layered_windows=False)
 
     mock_grab.grab.assert_called_once_with(
         bbox=(0, 0, 50, 50),
@@ -72,7 +75,7 @@ def test_screenshot_all_screens_always_true() -> None:
     element = _element(rect=(0, 0, 10, 10))
 
     with patch("juia.element.ImageGrab") as mock_grab:
-        element.screenshot()
+        element.take_screenshot()
 
     _, kwargs = mock_grab.grab.call_args
     assert kwargs["all_screens"] is True
@@ -83,7 +86,7 @@ def test_screenshot_raises_on_empty_rectangle() -> None:
     element = _element(rect=(50, 50, 0, 100))  # width = 0
 
     with pytest.raises(ValueError, match="empty bounding rectangle"):
-        element.screenshot()
+        element.take_screenshot()
 
 
 def test_screenshot_raises_on_negative_width() -> None:
@@ -91,7 +94,7 @@ def test_screenshot_raises_on_negative_width() -> None:
     element = _element(rect=(100, 50, -50, 100))  # width = -50
 
     with pytest.raises(ValueError, match="empty bounding rectangle"):
-        element.screenshot()
+        element.take_screenshot()
 
 
 def test_screenshot_raises_on_empty_height() -> None:
@@ -99,7 +102,7 @@ def test_screenshot_raises_on_empty_height() -> None:
     element = _element(rect=(0, 50, 100, 0))  # height = 0
 
     with pytest.raises(ValueError, match="empty bounding rectangle"):
-        element.screenshot()
+        element.take_screenshot()
 
 
 def test_screenshot_handles_negative_coordinates() -> None:
@@ -108,7 +111,7 @@ def test_screenshot_handles_negative_coordinates() -> None:
     element = _element(rect=(-200, -100, 150, 100))
 
     with patch("juia.element.ImageGrab") as mock_grab:
-        element.screenshot()
+        element.take_screenshot()
 
     _, kwargs = mock_grab.grab.call_args
     assert kwargs["bbox"] == (-200, -100, -50, 0)
@@ -121,7 +124,7 @@ def test_screenshot_truncates_floats_to_ints() -> None:
     element = _element(rect=(10.9, 20.1, 88.9, 60.1))
 
     with patch("juia.element.ImageGrab") as mock_grab:
-        element.screenshot()
+        element.take_screenshot()
 
     _, kwargs = mock_grab.grab.call_args
     assert kwargs["bbox"] == (10, 20, 99, 80)

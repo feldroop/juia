@@ -30,6 +30,9 @@ class FakeUia:
         # Element.bounding_rectangle reads PropertyId.BOUNDING_RECTANGLE.
         return self._rect
 
+    def get_property_or_none(self, native: object, property_id: object) -> object:
+        return self.get_property(native, property_id)
+
 
 def _element(
     *, clickable: tuple[int, int] | None, rect: tuple[float, float, float, float]

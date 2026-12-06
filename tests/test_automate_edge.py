@@ -257,7 +257,7 @@ def test_edge_screenshot_captures_window() -> None:
     with edge():
         window = _edge_window_locator().find(wait=WAIT)
 
-        image = window.screenshot()
+        image = window.take_screenshot()
 
         assert isinstance(image, Image.Image)
         # The screenshot is captured at physical resolution; on a 250%-scaling

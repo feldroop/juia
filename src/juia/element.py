@@ -18,7 +18,6 @@ from PIL import ImageGrab
 
 from juia import draw, keyboard, mouse
 from juia._com.dpi import per_monitor_dpi_aware
-from juia._com.uia import NativeElement, Uia, control_type_of
 from juia._com.win32 import SMTO_NORMAL, WM_NULL, send_message_timeout
 from juia.conditions import Criteria
 from juia.enums import ControlType, PatternId, PropertyId, TreeScope
@@ -26,12 +25,14 @@ from juia.exceptions import (
     ElementNotAvailableError,
     NoClickablePointError,
     PatternNotSupportedError,
+    PropertyNotSupportedError,
     WaitTimeoutError,
 )
 from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
 from juia.mouse import MouseButton
 from juia.patterns.registry import Patterns
+from juia.properties import Properties
 from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
 from juia.timing import Poll
 
@@ -41,16 +42,18 @@ if TYPE_CHECKING:
 
     from PIL import Image
 
+    from juia._com.uia import NativeElement, Uia
     from juia.locator import Locator
 
 
 class Element:
     """A live UI Automation element and base class for typed controls."""
 
-    def __init__(self, uia: Uia, native: NativeElement) -> None:
+    def __init__(self, uia: Uia, native_element: NativeElement) -> None:
         self._uia = uia
-        self._native = native
-        self._patterns = Patterns(uia, native)
+        self._native_element = native_element
+        self._patterns = Patterns(uia, native_element)
+        self._properties = Properties(uia, native_element)
 
     # -- Element resolution from external sources ---------------------------
 
@@ -108,69 +111,143 @@ class Element:
     @staticmethod
     def _wrap(uia: Uia, native: NativeElement) -> Element:
         """Wrap a native element in its typed control class, or a generic Element."""
+        from juia._com.uia import control_type_of
         from juia.controls.registry import control_class_for
 
         element_cls = control_class_for(control_type_of(uia, native))
         return element_cls(uia, native)
 
-    # -- Common properties ---------------------------------------------------
+    # -- Properties ----------------------------------------------------------
+
+    @property
+    def properties(self) -> Properties:
+        """Typed read access to this element's UIA properties.
+
+        Returns a cached :class:`~juia.properties.Properties` exposing typed
+        accessors for all standard element properties
+        (``element.properties.name``, ``element.properties.is_enabled``, ...),
+        plus the generic :meth:`~juia.properties.Properties.get` escape hatch
+        for reading any property by id and
+        :meth:`~juia.properties.Properties.supported` for discovery.
+        """
+        return self._properties
+
+    # -- Shortcut properties (re-exposed from self.properties) ----------------
+    #
+    # The set of re-exposed properties is the locator ``child(...)`` kwargs (so
+    # what you can match on, you can also read back) plus ``runtime_id`` and
+    # ``bounding_rectangle`` (fundamental identity/geometry). Every accessor
+    # here is a one-line delegate to ``self.properties.<name>``; the typed surface
+    # (with full docstrings and the raise-on-unsupported contract) lives on
+    # :class:`~juia.properties.Properties`. ``framework_id`` is deliberately not
+    # re-exposed -- it was dropped from the locator kwargs.
 
     @property
     def name(self) -> str:
-        return str(self._uia.get_property(self._native, PropertyId.NAME))
+        """Shortcut for :attr:`self.properties.name`."""
+        return self.properties.name
 
     @property
     def automation_id(self) -> str:
-        return str(self._uia.get_property(self._native, PropertyId.AUTOMATION_ID))
+        """Shortcut for :attr:`self.properties.automation_id`."""
+        return self.properties.automation_id
 
     @property
     def class_name(self) -> str:
-        return str(self._uia.get_property(self._native, PropertyId.CLASS_NAME))
-
-    @property
-    def control_type(self) -> ControlType | None:
-        return control_type_of(self._uia, self._native)
-
-    @property
-    def is_enabled(self) -> bool:
-        return bool(self._uia.get_property(self._native, PropertyId.IS_ENABLED))
+        """Shortcut for :attr:`self.properties.class_name`."""
+        return self.properties.class_name
 
     @property
     def help_text(self) -> str:
-        return str(self._uia.get_property(self._native, PropertyId.HELP_TEXT))
-
-    @property
-    def framework_id(self) -> str:
-        return str(self._uia.get_property(self._native, PropertyId.FRAMEWORK_ID))
-
-    @property
-    def is_offscreen(self) -> bool:
-        return bool(self._uia.get_property(self._native, PropertyId.IS_OFFSCREEN))
-
-    @property
-    def has_keyboard_focus(self) -> bool:
-        return bool(self._uia.get_property(self._native, PropertyId.HAS_KEYBOARD_FOCUS))
-
-    @property
-    def process_id(self) -> int:
-        return int(self._uia.get_property(self._native, PropertyId.PROCESS_ID))
-
-    @property
-    def native_window_handle(self) -> int:
-        return int(self._uia.get_property(self._native, PropertyId.NATIVE_WINDOW_HANDLE))
+        """Shortcut for :attr:`self.properties.help_text`."""
+        return self.properties.help_text
 
     @property
     def aria_role(self) -> str:
-        return str(self._uia.get_property(self._native, PropertyId.ARIA_ROLE))
+        """Shortcut for :attr:`self.properties.aria_role`."""
+        return self.properties.aria_role
+
+    @property
+    def aria_properties(self) -> str:
+        """Shortcut for :attr:`self.properties.aria_properties`."""
+        return self.properties.aria_properties
+
+    @property
+    def control_type(self) -> ControlType | None:
+        """Shortcut for :attr:`self.properties.control_type`."""
+        return self.properties.control_type
+
+    @property
+    def is_enabled(self) -> bool:
+        """Shortcut for :attr:`self.properties.is_enabled`."""
+        return self.properties.is_enabled
+
+    @property
+    def is_offscreen(self) -> bool:
+        """Shortcut for :attr:`self.properties.is_offscreen`."""
+        return self.properties.is_offscreen
+
+    @property
+    def has_keyboard_focus(self) -> bool:
+        """Shortcut for :attr:`self.properties.has_keyboard_focus`."""
+        return self.properties.has_keyboard_focus
+
+    @property
+    def process_id(self) -> int:
+        """Shortcut for :attr:`self.properties.process_id`."""
+        return self.properties.process_id
+
+    @property
+    def native_window_handle(self) -> int:
+        """Shortcut for :attr:`self.properties.native_window_handle`."""
+        return self.properties.native_window_handle
+
+    @property
+    def runtime_id(self) -> tuple[int, ...]:
+        """Shortcut for :attr:`self.properties.runtime_id`."""
+        return self.properties.runtime_id
 
     @property
     def bounding_rectangle(self) -> Rectangle:
-        left, top, width, height = self._uia.get_property(
-            self._native, PropertyId.BOUNDING_RECTANGLE
-        )
-        return Rectangle(left, top, left + width, top + height)
+        """Shortcut for :attr:`self.properties.bounding_rectangle`."""
+        return self.properties.bounding_rectangle
 
-    def screenshot(self, *, include_layered_windows: bool = True) -> Image.Image:
+    def details(self) -> str:
+        """Return a multi-line dump of this element's properties and patterns.
+
+        A debugging aid (complements :meth:`print_subtree`): reads every
+        supported, non-default element property via :func:`collect_properties`
+        and lists the supported patterns. The output is a stable, sorted,
+        human-readable string. Example::
+
+            Element (BUTTON)
+              automation_id: 'okBtn'
+              class_name: 'Button'
+              control_type: BUTTON
+              is_enabled: True
+              name: 'OK'
+              process_id: 1234
+              ...
+              supported_patterns: invoke, value
+        """
+        from juia.properties import collect_properties
+
+        props = self.properties
+        try:
+            ct = props.control_type
+        except PropertyNotSupportedError:
+            ct = None
+        header = f"Element ({ct.name if ct else 'UNKNOWN'})"
+        lines: list[str] = [header]
+        for name, value in collect_properties(self._uia, self._native_element):
+            lines.append(f"  {name}: {value}")
+        patterns = self.patterns.supported()
+        if patterns:
+            pattern_names = ", ".join(p.name.lower() for p in patterns)
+            lines.append(f"  supported_patterns: {pattern_names}")
+        return "\n".join(lines)
+
+    def take_screenshot(self, *, include_layered_windows: bool = True) -> Image.Image:
         """Capture this element's bounding rectangle as a Pillow image.
 
         Captures from the live screen at the element's current position using
@@ -226,7 +303,7 @@ class Element:
         if neither is available (e.g. the element is off-screen with an empty
         rectangle).
         """
-        point = self._uia.get_clickable_point(self._native)
+        point = self._uia.get_clickable_point(self._native_element)
         if point is not None:
             return Point(*point)
         rect = self.bounding_rectangle
@@ -284,7 +361,7 @@ class Element:
 
     # -- Debugging visuals ----------------------------------------------------
 
-    def draw_outline(
+    def draw_bounding_rectangle(
         self,
         color: draw.Color = draw.Color.GREEN,
         *,
@@ -318,7 +395,7 @@ class Element:
             raise ValueError(f"Element has an empty bounding rectangle: {rect!r}.")
         draw.draw_outline(rect, color, thickness=thickness)
 
-    def draw_point(
+    def draw_click_point(
         self,
         color: draw.Color = draw.Color.RED,
         *,
@@ -359,7 +436,7 @@ class Element:
         before synthesized keyboard input lands on this element; :meth:`enter`
         and :meth:`enter_text` focus for you.
         """
-        self._uia.set_focus(self._native)
+        self._uia.set_focus(self._native_element)
 
     def enter(
         self,
@@ -488,7 +565,7 @@ class Element:
         deadline = time.perf_counter() + timeout
         while True:
             try:
-                self._uia.get_property(self._native, PropertyId.RUNTIME_ID)
+                self._uia.get_property(self._native_element, PropertyId.RUNTIME_ID)
             except ElementNotAvailableError:
                 return
             if time.perf_counter() >= deadline:
@@ -533,7 +610,7 @@ class Element:
         non-zero ``NativeWindowHandle`` is found. Raises ``ValueError`` if the
         walk reaches the desktop root without finding one.
         """
-        native = self._native
+        native = self._native_element
         while True:
             handle = int(self._uia.get_property(native, PropertyId.NATIVE_WINDOW_HANDLE))
             if handle:
@@ -580,7 +657,7 @@ class Element:
         entire subtree). This performs the COM traversal; the returned data
         structure holds no live references.
         """
-        return collect_subtree(self._uia, self._native, max_depth=max_depth)
+        return collect_subtree(self._uia, self._native_element, max_depth=max_depth)
 
     def print_subtree(
         self,
@@ -609,13 +686,17 @@ class Element:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Element):
             return NotImplemented
-        return self._uia.elements_equal(self._native, other._native)
+        return self._uia.elements_equal(self._native_element, other._native_element)
 
     def __hash__(self) -> int:
         # RuntimeId uniquely identifies an element while it exists; hashing on it
         # keeps equal elements hash-equal (native COM hashcodes do not).
-        runtime_id = self._uia.get_property(self._native, PropertyId.RUNTIME_ID)
+        runtime_id = self._uia.get_property(self._native_element, PropertyId.RUNTIME_ID)
         return hash(tuple(runtime_id)) if runtime_id is not None else 0
 
     def __repr__(self) -> str:
-        return f"{type(self).__name__}(control_type={self.control_type!r})"
+        try:
+            ct = self.control_type
+        except PropertyNotSupportedError:
+            ct = None
+        return f"{type(self).__name__}(control_type={ct!r})"

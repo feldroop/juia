@@ -21,6 +21,10 @@ class PatternNotSupportedError(JuiaError):
     """The requested control pattern is not supported by the element."""
 
 
+class PropertyNotSupportedError(JuiaError):
+    """The requested element property is not supported by the element."""
+
+
 class ElementNotAvailableError(JuiaError):
     """The element is no longer available (e.g. its window was closed)."""
 

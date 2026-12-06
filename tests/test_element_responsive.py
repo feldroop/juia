@@ -35,6 +35,9 @@ class FakeUia:
             return element.hwnd
         return None
 
+    def get_property_or_none(self, element: _Native, property_id: PropertyId) -> object:
+        return self.get_property(element, property_id)
+
     def get_parent(self, element: _Native) -> _Native | None:
         return element.parent
 

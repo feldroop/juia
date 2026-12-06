@@ -50,8 +50,8 @@ def main() -> None:
         time.sleep(2)
         # Capture the screenshot.
         print("Capturing screenshot...")
-        image = window.screenshot()
-        button.screenshot().save("button.png")
+        image = window.take_screenshot()
+        button.take_screenshot().save("button.png")
 
         # Save it.
         image.save(OUTPUT_PATH)

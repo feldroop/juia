@@ -43,12 +43,15 @@ class Patterns:
     # -- Availability --------------------------------------------------------
 
     def supports(self, pattern_id: PatternId) -> bool:
-        interface = {
-            PatternId.INVOKE: _INVOKE_IFACE,
-            PatternId.VALUE: _VALUE_IFACE,
-            PatternId.TOGGLE: _TOGGLE_IFACE,
-        }[pattern_id]
-        return self._acquire(pattern_id, interface) is not None
+        return pattern_id in self.supported()
+
+    def supported(self) -> list[PatternId]:
+        """Return the pattern ids this element reports as supported.
+
+        Wraps ``IUIAutomation::PollForPotentialSupportedPatterns``. Custom
+        pattern ids (not in :class:`~juia.enums.PatternId`) are filtered out.
+        """
+        return self._uia.get_supported_patterns(self._native)
 
     # -- Typed accessors -----------------------------------------------------
 

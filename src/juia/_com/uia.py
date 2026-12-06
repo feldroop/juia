@@ -9,6 +9,7 @@ comtypes-generated interfaces have no static stubs; all interaction is funnelled
 through the small, typed helper functions here.
 """
 
+from enum import IntEnum
 from typing import Any, Protocol, runtime_checkable
 
 import comtypes
@@ -70,6 +71,14 @@ class Uia(Protocol):
     # -- Element property access --------------------------------------------
 
     def get_property(self, element: NativeElement, property_id: PropertyId) -> NativeValue: ...
+
+    def get_property_or_none(
+        self, element: NativeElement, property_id: PropertyId
+    ) -> NativeValue | None: ...
+
+    def get_supported_properties(self, element: NativeElement) -> list[PropertyId]: ...
+
+    def get_supported_patterns(self, element: NativeElement) -> list[PatternId]: ...
 
     def elements_equal(self, left: NativeElement, right: NativeElement) -> bool: ...
 
@@ -191,6 +200,42 @@ class _Uia:
     def get_property(self, element: NativeElement, property_id: PropertyId) -> NativeValue:
         return com_call(lambda: element.GetCurrentPropertyValue(int(property_id)))
 
+    def get_property_or_none(
+        self, element: NativeElement, property_id: PropertyId
+    ) -> NativeValue | None:
+        """Read a property, returning ``None`` if the element doesn't support it.
+
+        Uses ``GetCurrentPropertyValueEx(ignoreDefaultValue=True)`` and checks
+        the result against the ``ReservedNotSupportedValue`` sentinel via
+        ``CheckNotSupported``. For base properties (30000-30026) that are
+        documented as always supported, prefer :meth:`get_property` instead.
+        """
+        raw = com_call(lambda: element.GetCurrentPropertyValueEx(int(property_id), 1))
+        if com_call(lambda: self._iuia.CheckNotSupported(raw)):
+            return None
+        return raw
+
+    def get_supported_properties(self, element: NativeElement) -> list[PropertyId]:
+        """Return the property ids this element actually supports.
+
+        Wraps ``IUIAutomation::PollForPotentialSupportedProperties``, which
+        returns two parallel SAFEARRAYs (ids + display names). The names are
+        discarded; ids that are not members of :class:`~juia.enums.PropertyId`
+        (custom properties registered by third-party providers) are filtered out
+        so the result is always a list of known enum members.
+        """
+        raw_ids, _names = com_call(lambda: self._iuia.PollForPotentialSupportedProperties(element))
+        return _coerce_ids(raw_ids, PropertyId)
+
+    def get_supported_patterns(self, element: NativeElement) -> list[PatternId]:
+        """Return the pattern ids this element actually supports.
+
+        Wraps ``IUIAutomation::PollForPotentialSupportedPatterns``; custom
+        pattern ids not in :class:`~juia.enums.PatternId` are filtered out.
+        """
+        raw_ids, _names = com_call(lambda: self._iuia.PollForPotentialSupportedPatterns(element))
+        return _coerce_ids(raw_ids, PatternId)
+
     def elements_equal(self, left: NativeElement, right: NativeElement) -> bool:
         return bool(com_call(lambda: self._iuia.CompareElements(left, right)))
 
@@ -226,3 +271,22 @@ def control_type_of(uia: Uia, element: NativeElement) -> ControlType | None:
         return ControlType(int(raw))
     except TypeError, ValueError:
         return None
+
+
+def _coerce_ids[E: IntEnum](raw_ids: object, enum: type[E]) -> list[E]:
+    """Convert raw int ids to ``enum`` members, dropping unknowns.
+
+    ``PollForPotentialSupportedProperties`` / ``PollForPotentialSupportedPatterns``
+    return SAFEARRAYs of ints (plus name strings). Custom ids registered by
+    third-party providers are not members of the standard enums and are filtered
+    out so callers always receive known enum members.
+    """
+    result: list[E] = []
+    if not isinstance(raw_ids, (tuple, list)):
+        return result
+    for raw in raw_ids:
+        try:
+            result.append(enum(int(raw)))  # ty: ignore[invalid-argument-type]
+        except ValueError:
+            continue
+    return result

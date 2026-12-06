@@ -41,6 +41,9 @@ def main() -> None:
         # including the page's DOCUMENT and its controls (e.g. "A button").
         window.print_subtree()
 
+        button = window_locator.child(ControlType.BUTTON, name="A button").find()
+        print(button.details())
+
 
 if __name__ == "__main__":
     main()

@@ -29,6 +29,9 @@ class FakeUia:
             raise ElementNotAvailableError("element is stale")
         return self._state.get(property_id)
 
+    def get_property_or_none(self, element: object, property_id: PropertyId) -> object:
+        return self.get_property(element, property_id)
+
 
 class StaleAfterUia(FakeUia):
     """Fake Uia that turns stale after ``threshold`` get_property calls."""

@@ -51,15 +51,6 @@ def test_bare_str_with_ignore_case_uses_property_condition_ex() -> None:
     assert uia.property_calls == []
 
 
-def test_framework_id_is_str_only() -> None:
-    """framework_id accepts a bare str only; no mode objects."""
-    uia = FakeUia()
-    result = Criteria(framework_id="Win32").to_native(uia)
-    assert result == ("prop", (PropertyId.FRAMEWORK_ID, "Win32"))
-    assert uia.property_calls == [(PropertyId.FRAMEWORK_ID, "Win32")]
-    assert uia.property_ex_calls == []
-
-
 def test_automation_id_is_str_only() -> None:
     """automation_id is str-only."""
     uia = FakeUia()
@@ -237,14 +228,12 @@ def test_string_properties_accept_bare_str() -> None:
         automation_id="A",
         class_name="C",
         help_text="H",
-        framework_id="F",
     )
     criteria.to_native(uia)
     assert (PropertyId.NAME, "N") in uia.property_calls
     assert (PropertyId.AUTOMATION_ID, "A") in uia.property_calls
     assert (PropertyId.CLASS_NAME, "C") in uia.property_calls
     assert (PropertyId.HELP_TEXT, "H") in uia.property_calls
-    assert (PropertyId.FRAMEWORK_ID, "F") in uia.property_calls
 
 
 def test_name_and_help_text_accept_contains() -> None:

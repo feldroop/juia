@@ -121,7 +121,6 @@ class Criteria:
     automation_id: str | None = None
     class_name: str | None = None
     help_text: StringMatch | None = None
-    framework_id: str | None = None
     aria_role: str | None = None
     is_enabled: bool | None = None
     is_offscreen: bool | None = None
@@ -161,7 +160,6 @@ class Criteria:
         for prop, value in (
             (PropertyId.AUTOMATION_ID, self.automation_id),
             (PropertyId.CLASS_NAME, self.class_name),
-            (PropertyId.FRAMEWORK_ID, self.framework_id),
             (PropertyId.ARIA_ROLE, self.aria_role),
         ):
             if value is not None:

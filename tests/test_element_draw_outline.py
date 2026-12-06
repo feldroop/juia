@@ -20,6 +20,9 @@ class FakeUia:
     def get_property(self, _native: object, _property_id: object) -> object:
         return self._rect
 
+    def get_property_or_none(self, native: object, property_id: object) -> object:
+        return self.get_property(native, property_id)
+
 
 def _element(rect: tuple[float, float, float, float]) -> Element:
     return Element(FakeUia(rect), {"fake": True})  # ty: ignore[invalid-argument-type]
@@ -33,7 +36,7 @@ def test_draw_outline_passes_bounding_rect(monkeypatch: pytest.MonkeyPatch) -> N
         lambda rect, color, *, thickness: calls.append((rect, color, thickness)),
     )
     element = _element(rect=(10, 20, 100, 50))
-    element.draw_outline()
+    element.draw_bounding_rectangle()
 
     assert len(calls) == 1
     rect, color, thickness = calls[0]
@@ -50,7 +53,7 @@ def test_draw_outline_forwards_all_args(monkeypatch: pytest.MonkeyPatch) -> None
         lambda rect, color, *, thickness: calls.append((rect, color, thickness)),
     )
     element = _element(rect=(0, 0, 100, 50))
-    element.draw_outline(draw.Color.RED, thickness=3)
+    element.draw_bounding_rectangle(draw.Color.RED, thickness=3)
 
     assert len(calls) == 1
     rect, color, thickness = calls[0]
@@ -67,6 +70,6 @@ def test_draw_outline_raises_on_empty_rect(monkeypatch: pytest.MonkeyPatch) -> N
     # width=0, height=0
     element = _element(rect=(5, 5, 0, 0))
     with pytest.raises(ValueError, match="empty bounding rectangle"):
-        element.draw_outline()
+        element.draw_bounding_rectangle()
 
     assert calls == []

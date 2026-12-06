@@ -29,6 +29,9 @@ class FakeUia:
     def get_property(self, _native: object, _property_id: object) -> object:
         return self._rect
 
+    def get_property_or_none(self, native: object, property_id: object) -> object:
+        return self.get_property(native, property_id)
+
 
 def _element(
     *,
@@ -46,7 +49,7 @@ def test_draw_point_uses_clickable_point(monkeypatch: pytest.MonkeyPatch) -> Non
         lambda point, color, *, radius: calls.append((point, color, radius)),
     )
     element = _element(clickable=(42, 99))
-    element.draw_point()
+    element.draw_click_point()
 
     assert len(calls) == 1
     point, color, radius = calls[0]
@@ -63,7 +66,7 @@ def test_draw_point_forwards_all_args(monkeypatch: pytest.MonkeyPatch) -> None:
         lambda point, color, *, radius: calls.append((point, color, radius)),
     )
     element = _element(clickable=(7, 8))
-    element.draw_point(draw.Color.BLUE, radius=5)
+    element.draw_click_point(draw.Color.BLUE, radius=5)
 
     assert len(calls) == 1
     point, color, radius = calls[0]
@@ -82,7 +85,7 @@ def test_draw_point_offset_relative_to_rect(monkeypatch: pytest.MonkeyPatch) -> 
     # rect: left=100, top=200, width=100, height=50
     # offset (25, 10) -> screen (125, 210)
     element = _element(clickable=(7, 8), rect=(100, 200, 100, 50))
-    element.draw_point(offset=Point(25, 10))
+    element.draw_click_point(offset=Point(25, 10))
 
     assert calls == [Point(125, 210)]
 
@@ -95,7 +98,7 @@ def test_draw_point_offset_accepts_tuple(monkeypatch: pytest.MonkeyPatch) -> Non
         lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005
     )
     element = _element(clickable=(7, 8), rect=(100, 200, 100, 50))
-    element.draw_point(offset=(25, 10))
+    element.draw_click_point(offset=(25, 10))
 
     assert calls == [Point(125, 210)]
 
@@ -114,7 +117,7 @@ def test_draw_point_offset_bypasses_clickable_point(monkeypatch: pytest.MonkeyPa
             raise AssertionError("offset must bypass GetClickablePoint")
 
     element = Element(RaisingFakeUia(clickable=None, rect=(100, 200, 100, 50)), {"fake": True})  # ty: ignore[invalid-argument-type]
-    element.draw_point(offset=Point(50, 25))
+    element.draw_click_point(offset=Point(50, 25))
 
     assert calls == [Point(150, 225)]
 
@@ -122,9 +125,9 @@ def test_draw_point_offset_bypasses_clickable_point(monkeypatch: pytest.MonkeyPa
 def test_draw_point_offset_outside_rect_raises() -> None:
     element = _element(rect=(100, 200, 100, 50))
     with pytest.raises(ValueError, match="outside the element's bounding rectangle"):
-        element.draw_point(offset=Point(101, 10))
+        element.draw_click_point(offset=Point(101, 10))
     with pytest.raises(ValueError, match="outside the element's bounding rectangle"):
-        element.draw_point(offset=Point(10, 51))
+        element.draw_click_point(offset=Point(10, 51))
 
 
 def test_draw_point_offset_none_uses_clickable_point(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -135,6 +138,6 @@ def test_draw_point_offset_none_uses_clickable_point(monkeypatch: pytest.MonkeyP
         lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005
     )
     element = _element(clickable=(42, 99))
-    element.draw_point(offset=None)
+    element.draw_click_point(offset=None)
 
     assert calls == [Point(42, 99)]

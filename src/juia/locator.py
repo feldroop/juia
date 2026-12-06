@@ -135,7 +135,6 @@ class Locator[E: Element]:
         automation_id: str | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
-        framework_id: str | None = ...,
         aria_role: str | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
@@ -155,7 +154,6 @@ class Locator[E: Element]:
         automation_id: str | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
-        framework_id: str | None = ...,
         aria_role: str | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
@@ -175,7 +173,6 @@ class Locator[E: Element]:
         automation_id: str | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
-        framework_id: str | None = ...,
         aria_role: str | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
@@ -195,7 +192,6 @@ class Locator[E: Element]:
         automation_id: str | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
-        framework_id: str | None = ...,
         aria_role: str | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
@@ -215,7 +211,6 @@ class Locator[E: Element]:
         automation_id: str | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
-        framework_id: str | None = ...,
         aria_role: str | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
@@ -234,7 +229,6 @@ class Locator[E: Element]:
         automation_id: str | None = None,
         class_name: str | None = None,
         help_text: StringMatch | None = None,
-        framework_id: str | None = None,
         aria_role: str | None = None,
         is_enabled: bool | None = None,
         is_offscreen: bool | None = None,
@@ -249,9 +243,8 @@ class Locator[E: Element]:
         String properties ``name`` and ``help_text`` accept a bare ``str``
         (exact, native), :class:`Contains` (substring, native on Win10 1809+),
         :class:`IgnoreCase` (case-insensitive exact, native), or :class:`Matches`
-        (regex, post-filter). ``automation_id``, ``class_name``,
-        ``framework_id``, and ``aria_role`` accept a bare ``str`` only (exact,
-        native). Boolean and integer properties accept plain values (native
+        (regex, post-filter). ``automation_id``, ``class_name``, and
+        ``aria_role`` accept a bare ``str`` only (exact, native). Boolean and integer properties accept plain values (native
         exact). ``found_index`` selects the Nth match (0-indexed) after all
         property filtering. All constraints are combined with AND.
 
@@ -265,7 +258,6 @@ class Locator[E: Element]:
             automation_id=automation_id,
             class_name=class_name,
             help_text=help_text,
-            framework_id=framework_id,
             aria_role=aria_role,
             is_enabled=is_enabled,
             is_offscreen=is_offscreen,
@@ -334,7 +326,7 @@ class Locator[E: Element]:
         # (identity, no search). Only a locator built via child() (a _ParentRoot)
         # searches -- beneath its parent's resolved element.
         if isinstance(self._root, _PinnedRoot):
-            return [self._root.element._native]
+            return [self._root.element._native_element]
         try:
             root_native = self._root.parent._resolve_one()
         except ElementNotFoundError:

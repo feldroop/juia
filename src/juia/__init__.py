@@ -6,11 +6,18 @@ from juia.controls import Button, CheckBox, TextBox, Window
 from juia.draw import Color
 from juia.element import Element
 from juia.enums import (
+    AnnotationType,
     ControlType,
+    FillType,
+    HeadingLevel,
+    LandmarkType,
+    LiveSetting,
+    OrientationType,
     PatternId,
     PropertyConditionFlags,
     PropertyId,
     TreeScope,
+    VisualEffects,
 )
 from juia.exceptions import (
     ComCallError,
@@ -21,6 +28,7 @@ from juia.exceptions import (
     JuiaError,
     NoClickablePointError,
     PatternNotSupportedError,
+    PropertyNotSupportedError,
     UiaTimeoutError,
     WaitTimeoutError,
 )
@@ -30,6 +38,12 @@ from juia.keyboard import Key
 from juia.locator import Locator
 from juia.mouse import MouseButton
 from juia.patterns.toggle import ToggleState
+from juia.properties import (
+    Properties,
+    collect_properties,
+    format_property_name,
+    format_property_value,
+)
 from juia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
 from juia.timing import (
     FixedDelay,
@@ -41,6 +55,7 @@ from juia.timing import (
 )
 
 __all__ = [
+    "AnnotationType",
     "Button",
     "CheckBox",
     "Color",
@@ -52,22 +67,29 @@ __all__ = [
     "ElementNotAvailableError",
     "ElementNotEnabledError",
     "ElementNotFoundError",
+    "FillType",
     "FixedDelay",
+    "HeadingLevel",
     "IgnoreCase",
     "JuiaError",
     "Key",
     "KeySequence",
+    "LandmarkType",
+    "LiveSetting",
     "Locator",
     "Matches",
     "MouseButton",
     "NoClickablePointError",
     "NoWait",
+    "OrientationType",
     "PatternId",
     "PatternNotSupportedError",
     "Point",
     "Poll",
+    "Properties",
     "PropertyConditionFlags",
     "PropertyId",
+    "PropertyNotSupportedError",
     "Rectangle",
     "StringMatch",
     "TextBox",
@@ -75,13 +97,17 @@ __all__ = [
     "TreeNode",
     "TreeScope",
     "UiaTimeoutError",
+    "VisualEffects",
     "WaitStrategy",
     "WaitTimeoutError",
     "Window",
+    "collect_properties",
     "collect_subtree",
     "default_find_all_wait",
     "default_find_wait",
     "draw",
+    "format_property_name",
+    "format_property_value",
     "keyboard",
     "mouse",
     "render_subtree",

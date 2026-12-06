@@ -63,7 +63,13 @@ def collect_subtree(
     return _collect(uia, native, depth=0, max_depth=max_depth)
 
 
-def _collect(uia: Uia, native: NativeElement, *, depth: int, max_depth: int | None) -> TreeNode:
+def _collect(
+    uia: Uia,
+    native: NativeElement,
+    *,
+    depth: int,
+    max_depth: int | None,
+) -> TreeNode:
     from juia._com.uia import control_type_of
 
     name = str(uia.get_property(native, PropertyId.NAME))

@@ -37,7 +37,7 @@ def test_from_point_calls_uia_with_coords(monkeypatch: pytest.MonkeyPatch) -> No
     assert uia.from_point_calls == [(42, 99)]
     assert isinstance(element, Element)
     # The native is whatever the fake returned.
-    assert element._native == {"from_point": (42, 99)}
+    assert element._native_element == {"from_point": (42, 99)}
 
 
 def test_from_point_wraps_typed_control_class(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -66,7 +66,7 @@ def test_from_handle_calls_uia_with_hwnd(monkeypatch: pytest.MonkeyPatch) -> Non
     element = Element.from_handle(12345)
 
     assert uia.from_handle_calls == [12345]
-    assert element._native == {"from_handle": 12345}
+    assert element._native_element == {"from_handle": 12345}
 
 
 def test_from_handle_wraps_typed_control_class(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -94,7 +94,7 @@ def test_focused_calls_uia_get_focused(monkeypatch: pytest.MonkeyPatch) -> None:
     element = Element.focused()
 
     assert uia.focused_calls == 1
-    assert element._native == {"focused": True}
+    assert element._native_element == {"focused": True}
 
 
 def test_focused_wraps_typed_control_class(monkeypatch: pytest.MonkeyPatch) -> None:
