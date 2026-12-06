@@ -23,6 +23,7 @@ from juia.conditions import Criteria
 from juia.enums import ControlType, PatternId, PropertyId, TreeScope
 from juia.exceptions import (
     ElementNotAvailableError,
+    ElementNotFoundError,
     NoClickablePointError,
     PatternNotSupportedError,
     PropertyNotSupportedError,
@@ -622,6 +623,39 @@ class Element:
                     "cannot probe responsiveness."
                 )
             native = parent
+
+    # -- Tree navigation ------------------------------------------------------
+
+    def parent(self) -> Element:
+        """Return this element's parent in the UIA ControlView tree.
+
+        Wraps ``IUIAutomationTreeWalker::GetParentElement`` on the ControlView
+        walker (the same view :meth:`wait_until_responsive` and the internal
+        tree walk use -- not FlaUI's RawView-based ``Parent``). This is a live,
+        immediate navigation step: no criteria are matched and no waiting is
+        performed.
+
+        The returned element is the *tree* parent, i.e. whichever ControlView
+        node contains this one -- a group box, a pane, the document, or the
+        top-level window. It is wrapped in its typed control class when the
+        control type is known (like :meth:`from_point` / :meth:`focused`),
+        statically typed as :class:`Element`.
+
+        Criteria-based upward *search* (e.g. "nearest ancestor of type
+        WINDOW") belongs in the locator world: use
+        ``element.as_locator().child(...)`` constructions or resolve and walk.
+        :meth:`parent` is deliberately the only primitive; ancestors and
+        criteria-filtered relatives are trivially built from it later.
+
+        :raises ElementNotFoundError: If the element has no parent (it is the
+            desktop root). Chained ``parent().parent()`` calls are therefore
+            safe -- the walk fails loudly instead of propagating ``None``.
+        :raises ElementNotAvailableError: If the element has gone stale.
+        """
+        native = self._uia.get_parent(self._native_element)
+        if native is None:
+            raise ElementNotFoundError(f"{self!r} has no parent (it is the desktop root).")
+        return self._wrap(self._uia, native)
 
     # -- Searching beneath this element --------------------------------------
 

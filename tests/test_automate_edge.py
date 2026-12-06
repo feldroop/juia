@@ -342,3 +342,43 @@ def test_edge_window_is_responsive() -> None:
 
         # Should not raise: Edge is a normal, responsive window.
         window.wait_until_responsive()
+
+
+def test_edge_parent_navigation_walks_up_the_control_view() -> None:
+    """Element.parent() climbs the real ControlView tree of a live Edge page.
+
+    Resolves the page's BUTTON, then repeatedly climbs via ``parent()`` until
+    the top-level window is reached: the ancestor chain must pass through the
+    page's DOCUMENT element. The window's own parent must be the desktop root,
+    whose ``parent()`` raise terminates any walk (chained climbs are finite and
+    loud, never ``None``-propagating). Equality is by UIA RuntimeId.
+    """
+    from juia import ControlType, Element, ElementNotFoundError
+    from juia._com.uia import _Uia
+
+    with edge(_CLICK_PAGE):
+        window_locator = _edge_window_locator()
+
+        # Wait for the lazily-built page a11y tree, then climb up from the
+        # button: its ancestors must include the DOCUMENT and the window.
+        button = window_locator.child(ControlType.BUTTON, name="Click me").find(wait=WAIT)
+        window = window_locator.find()
+
+        ancestors: list[Element] = []
+        node = button
+        while node != window:
+            node = node.parent()
+            ancestors.append(node)
+
+        assert any(a.control_type is ControlType.DOCUMENT for a in ancestors), (
+            "button's parent chain did not pass through the page DOCUMENT"
+        )
+
+        # The top-level window's parent is the desktop root itself.
+        uia = _Uia()
+        desktop = Element(uia, uia.root_element())
+        assert window.parent() == desktop
+
+        # ... whose own parent() raises (the walk-finite guarantee).
+        with pytest.raises(ElementNotFoundError):
+            desktop.parent()

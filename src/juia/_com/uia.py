@@ -183,14 +183,25 @@ class _Uia:
         """Return the parent of ``element`` in the ControlView, or ``None``.
 
         Wraps ``IUIAutomationTreeWalker::GetParentElement`` on the ControlView
-        walker (the same walker FlaUI uses for its responsiveness check). The
-        root element's parent is itself per the COM API, so callers walking up
-        to find a window handle should stop when the element stops changing.
+        walker (the same walker FlaUI uses for its responsiveness check).
+
+        Two "no parent" shapes must both map to ``None``: for the desktop
+        root, the walker's out parameter is a **null element pointer** (per
+        ControlView nothing exists above the root) -- a null pointer must not
+        be passed to ``CompareElements``, which rejects it with
+        ``E_POINTER`` -- and, on COM versions whose ``GetParentElement``
+        reports the root's parent as the root itself, the identity is
+        detected by comparison.
         """
-        walker = com_call(self._iuia.ControlViewWalker)
+        # ControlViewWalker is a COM property; access it via a lambda so the
+        # getter is still run inside com_call (COM-error translation).
+        walker = com_call(lambda: self._iuia.ControlViewWalker)
         parent = com_call(lambda: walker.GetParentElement(element))
-        # The walker returns the root's parent as the root itself; detect that
-        # by comparison so callers can terminate the walk cleanly.
+        # ctypes COM pointers are falsy when null (comtypes may also yield None).
+        if not parent:
+            return None
+        # Some COM versions report the root's parent as the root itself;
+        # detect that by comparison so callers terminate the walk cleanly.
         if com_call(lambda: self._iuia.CompareElements(parent, element)):
             return None
         return parent
