@@ -8,20 +8,17 @@ Run it with the project's environment::
     uv run python examples/print_edge_tree.py
 """
 
-from edge import edge_window, launch_edge
-from juia import ControlType, Poll
-
-#: Edge can take a few seconds to open its window and publish the page.
-# TODO: please move this wait into a common module, used in all the examples and call it EDGE_STARTUP_WAIT
-WAIT = Poll(timeout=20.0)
+from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
+from common.edge_page_inventory import TREE_PAGE
+from juia import ControlType
 
 
 def main() -> None:
-    with launch_edge():
+    with launch_edge(TREE_PAGE):
         window_locator = edge_window()
 
         # The first descendant lookup also waits for Edge to open and publish the page.
-        document = window_locator.child(ControlType.DOCUMENT).find(wait=WAIT)
+        document = window_locator.child(ControlType.DOCUMENT).find(wait=EDGE_STARTUP_WAIT)
         window = window_locator.find()
         button = document.as_locator().child(ControlType.BUTTON, name="A button").find()
 

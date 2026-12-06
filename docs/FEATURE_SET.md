@@ -106,7 +106,7 @@ Timeouts raise `WaitTimeoutError`.
 ```python
 from juia import Poll
 
-element.wait_until(lambda e: e.is_enabled, timeout=10)
+element.wait_until(lambda: element.is_enabled, timeout=10)
 element.wait_until_gone()
 window.child(ControlType.DOCUMENT).find(wait=Poll(timeout=20))
 ```

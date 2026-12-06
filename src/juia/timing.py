@@ -9,9 +9,7 @@ call (or globally via :data:`default_find_wait` / :data:`default_find_all_wait`)
 
 Element-level waits (:meth:`~juia.element.Element.wait_until`,
 :meth:`~juia.element.Element.wait_until_gone`) poll a live element's state;
-they take a plain :class:`ElementCondition` (any
-``Callable[[Element], bool]``) plus a couple of built-in conditions
-(:class:`IsEnabled`, :class:`HasValue`, :class:`HasName`) for the common cases.
+``wait_until`` takes any zero-argument ``Callable[[], bool]``.
 """
 
 import time

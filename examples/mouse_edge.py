@@ -9,40 +9,16 @@ Run it with the project's environment::
     uv run python examples/mouse_edge.py
 """
 
-from edge import data_page, edge_window, launch_edge
+from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
+from common.edge_page_inventory import MOUSE_PAGE
 from juia import Contains, ControlType, Point, Poll, Slider, WheelDirection
-
-#: Edge can be slow to open its window; only the first lookup needs to wait.
-WAIT = Poll(timeout=20.0)
-
-# TODO: please move all the page code into a dedicated "inventory" module
-_PAGE = data_page(
-    "<button id='btn'>Click me</button>"
-    "<button id='hov'>Hover me</button>"
-    "<h2 id='hover-state'>unhovered</h2>"
-    "<input id='s' type='range' min='0' max='100' value='10' aria-label='demo-slider'>"
-    "<h2 id='scroll-state'>no scroll</h2>"
-    "<div style='height:3000px'></div>"
-    "<script>"
-    "var n=0;"
-    "document.getElementById('btn').addEventListener('click',function(){"
-    "  n++;this.textContent='Clicked '+n;});"
-    "document.getElementById('hov').addEventListener('mouseenter',function(){"
-    "  document.getElementById('hover-state').textContent='hovered!';});"
-    "document.getElementById('hov').addEventListener('mouseleave',function(){"
-    "  document.getElementById('hover-state').textContent='unhovered';});"
-    "window.addEventListener('scroll',function(){"
-    "  if(window.scrollY>100)document.getElementById('scroll-state').textContent="
-    "  'scrolled to '+Math.round(window.scrollY);});"
-    "</script>"
-)
 
 
 def main() -> None:
-    with launch_edge(_PAGE):
+    with launch_edge(MOUSE_PAGE):
         # Bring the window to the foreground: physical clicks do not focus
         # implicitly, and Edge is often launched behind the terminal.
-        window = edge_window().find(wait=WAIT)
+        window = edge_window().find(wait=EDGE_STARTUP_WAIT)
         window.focus()
 
         # Search beneath the page's DOCUMENT so we only see page content, not the

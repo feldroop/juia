@@ -687,24 +687,22 @@ class Element:
 
     def wait_until(
         self,
-        condition: Callable[[Element], bool],
+        condition: Callable[[], bool],
         *,
         timeout: float = 5.0,
         interval: float = 0.1,
     ) -> None:
-        """Poll ``condition(self)`` until it returns ``True`` or ``timeout`` elapses.
+        """Poll ``condition()`` until it returns ``True`` or ``timeout`` elapses.
 
-        ``condition`` is any ``Callable[[Element], bool]`` -- a built-in
-        (:class:`~juia.timing.IsEnabled`, :class:`~juia.timing.HasValue`,
-        :class:`~juia.timing.HasName`) or a plain lambda for one-off predicates.
-        Each poll reads live properties (nothing is cached), so transient states
-        are visible immediately.
+        ``condition`` is any zero-argument callable that reads live state, e.g.
+        ``lambda: edit.value == "done"``. Each poll reads live properties
+        (nothing is cached), so transient states are visible immediately.
 
         :raises WaitTimeoutError: If the condition is not satisfied within
             ``timeout`` seconds.
         """
         result = Poll(timeout=timeout, interval=interval).wait_for(
-            lambda: condition(self),
+            condition,
             lambda satisfied: satisfied,
         )
         _log.debug(

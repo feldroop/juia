@@ -13,24 +13,16 @@ The PNGs are written to ``screenshots/`` in the current directory.
 import time
 from pathlib import Path
 
-from edge import data_page, edge_window, launch_edge
-from juia import ControlType, Poll
-
-#: Edge can be slow to open its window; only the first lookup needs to wait.
-WAIT = Poll(timeout=20.0)
+from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
+from common.edge_page_inventory import SCREENSHOT_PAGE
+from juia import ControlType
 
 OUTPUT_DIR = Path("screenshots")
 
-_PAGE = data_page(
-    "<h1>juia screenshot example</h1>"
-    "<p>This page is captured as a screenshot.</p>"
-    "<button>A button</button>"
-)
-
 
 def main() -> None:
-    with launch_edge(_PAGE):
-        window = edge_window().find(wait=WAIT)
+    with launch_edge(SCREENSHOT_PAGE):
+        window = edge_window().find(wait=EDGE_STARTUP_WAIT)
         window.focus()
         button = window.as_locator().child(ControlType.BUTTON, name="A button").find()
 

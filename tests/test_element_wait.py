@@ -57,19 +57,19 @@ def _element(state: dict[object, object]) -> Element:
 def test_wait_until_satisfied_immediately() -> None:
     state: dict[object, object] = {PropertyId.IS_ENABLED: True}
     element = _element(state)
-    element.wait_until(lambda elem: elem.is_enabled, timeout=1.0, interval=0.01)
+    element.wait_until(lambda: element.is_enabled, timeout=1.0, interval=0.01)
     assert element._uia.get_property_calls >= 1  # ty: ignore[missing-attribute]
 
 
 def test_wait_until_satisfied_after_a_few_polls() -> None:
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
+    element = _element(state)
 
-    def flip(_element: Element) -> bool:
+    def flip() -> bool:
         if element._uia.get_property_calls >= 3:  # ty: ignore[missing-attribute]
             state[PropertyId.IS_ENABLED] = True
         return element.is_enabled
 
-    element = _element(state)
     element.wait_until(flip, timeout=2.0, interval=0.01)
     assert state[PropertyId.IS_ENABLED] is True
 
@@ -78,31 +78,31 @@ def test_wait_until_times_out_and_raises() -> None:
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
     with pytest.raises(WaitTimeoutError, match="not satisfied"):
-        element.wait_until(lambda elem: elem.is_enabled, timeout=0.1, interval=0.01)
+        element.wait_until(lambda: element.is_enabled, timeout=0.1, interval=0.01)
 
 
 def test_wait_until_accepts_plain_lambda() -> None:
     state: dict[object, object] = {PropertyId.NAME: "Ready"}
     element = _element(state)
-    element.wait_until(lambda e: e.name == "Ready", timeout=1.0, interval=0.01)
+    element.wait_until(lambda: element.name == "Ready", timeout=1.0, interval=0.01)
 
 
-def test_wait_until_accepts_has_name_condition() -> None:
+def test_wait_until_accepts_lambda_over_name() -> None:
     state: dict[object, object] = {PropertyId.NAME: "Done"}
     element = _element(state)
-    element.wait_until(lambda elem: elem.name == "Done", timeout=1.0, interval=0.01)
+    element.wait_until(lambda: element.name == "Done", timeout=1.0, interval=0.01)
 
 
 def test_wait_until_lambda_sees_live_property_changes() -> None:
     """A lambda should see updates to the underlying state between polls."""
     state: dict[object, object] = {PropertyId.NAME: "Loading"}
+    element = _element(state)
 
-    def set_name(_element: Element) -> bool:
+    def set_name() -> bool:
         if element._uia.get_property_calls >= 2:  # ty: ignore[missing-attribute]
             state[PropertyId.NAME] = "Done"
         return element.name == "Done"
 
-    element = _element(state)
     element.wait_until(set_name, timeout=2.0, interval=0.01)
     assert state[PropertyId.NAME] == "Done"
 

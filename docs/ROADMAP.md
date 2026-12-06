@@ -4,7 +4,7 @@
 
 - Decide: Explicit locator + find() or library-managed element resolution.
 - Make default wait/timing parameters globally configurable
-- Bake in flakiness prevention, expect_* functions, wait and retry helpers. Reowrk wait_until, etc.
+- Bake in flakiness prevention, expect_* functions, (rework/add more) wait and retry helpers.
 
 ## Road to 1.0
 

@@ -19,8 +19,8 @@ from pathlib import Path
 
 EXAMPLES_DIR = Path(__file__).resolve().parent
 
-#: ``edge.py`` holds shared helpers and this runner is not an example itself.
-_IGNORED_STEMS = {"edge", "run_all"}
+#: This runner is not an example; shared helpers live in ``common/``.
+_IGNORED_STEMS = {"run_all"}
 
 
 def example_scripts() -> list[Path]:
