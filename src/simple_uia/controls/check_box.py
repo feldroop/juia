@@ -1,7 +1,5 @@
 """CheckBox control."""
 
-from __future__ import annotations
-
 from simple_uia.controls.control import Control
 from simple_uia.enums import ToggleState
 

@@ -3,8 +3,6 @@
 Per the design, the entry point for every query is always the desktop root.
 """
 
-from __future__ import annotations
-
 from simple_uia._com.uia import Uia
 from simple_uia.element import Element
 

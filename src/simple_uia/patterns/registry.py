@@ -4,8 +4,6 @@
 and creates pattern capability objects on demand.
 """
 
-from __future__ import annotations
-
 from simple_uia._com.uia import NativeElement, Uia
 from simple_uia.enums import PatternId
 from simple_uia.exceptions import PatternNotSupportedError

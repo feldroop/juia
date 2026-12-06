@@ -7,8 +7,6 @@ customizable per call (or globally via :data:`default_child_wait` /
 :data:`default_children_wait`).
 """
 
-from __future__ import annotations
-
 import time
 from collections.abc import Callable
 from dataclasses import dataclass

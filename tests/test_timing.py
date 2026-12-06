@@ -1,7 +1,5 @@
 """Unit tests for the wait strategies (no COM required)."""
 
-from __future__ import annotations
-
 import time
 
 from simple_uia.timing import FixedDelay, NoWait, Poll

@@ -9,8 +9,6 @@ comtypes-generated interfaces have no static stubs; all interaction is funnelled
 through the small, typed helper functions here.
 """
 
-from __future__ import annotations
-
 from typing import Any
 
 import comtypes

@@ -5,8 +5,6 @@ matching typed control. The static return types are provided separately by the
 ``@overload`` signatures on the finders.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING
 
 from simple_uia.controls.button import Button

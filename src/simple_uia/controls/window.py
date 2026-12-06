@@ -1,7 +1,5 @@
 """Window control."""
 
-from __future__ import annotations
-
 from simple_uia.controls.control import Control
 
 

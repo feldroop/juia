@@ -1,7 +1,5 @@
 """Invoke pattern."""
 
-from __future__ import annotations
-
 from simple_uia._com.errors import com_call
 from simple_uia._com.uia import NativeElement
 

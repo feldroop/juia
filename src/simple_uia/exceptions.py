@@ -4,8 +4,6 @@ Native COM ``HRESULT`` failures are translated into these by the COM layer so
 call sites never deal with raw :class:`comtypes.COMError`.
 """
 
-from __future__ import annotations
-
 
 class SimpleUiaError(Exception):
     """Base class for all simple-uia errors."""

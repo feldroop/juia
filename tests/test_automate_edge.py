@@ -4,8 +4,6 @@ Skipped automatically when not on Windows or when the UIA COM stack is
 unavailable.
 """
 
-from __future__ import annotations
-
 import os
 import re
 import subprocess

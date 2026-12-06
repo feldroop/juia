@@ -1,7 +1,5 @@
 """Unit tests for Criteria/matchers -> native condition building (with a fake Uia)."""
 
-from __future__ import annotations
-
 import re
 from typing import Any
 

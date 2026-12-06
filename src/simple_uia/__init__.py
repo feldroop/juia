@@ -1,7 +1,5 @@
 """simple-uia: a modern, statically-typed Windows UI Automation library."""
 
-from __future__ import annotations
-
 from simple_uia.conditions import (
     Match,
     NameContains,

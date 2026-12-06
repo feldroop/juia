@@ -4,8 +4,6 @@ This is a plain collaborator (a function), not a base class, in keeping with the
 composition-over-inheritance principle.
 """
 
-from __future__ import annotations
-
 import ctypes
 from collections.abc import Callable
 

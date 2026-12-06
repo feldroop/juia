@@ -6,8 +6,6 @@ delegation boilerplate, not a domain inheritance hierarchy: control-specific
 capabilities live on the concrete control classes.
 """
 
-from __future__ import annotations
-
 from typing import TYPE_CHECKING, Literal, overload
 
 from simple_uia.enums import ControlType, TreeScope

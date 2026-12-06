@@ -4,8 +4,6 @@ Every value corresponds directly to a native UIA id, so the public surface never
 exposes bare integers or magic strings.
 """
 
-from __future__ import annotations
-
 from enum import IntEnum, IntFlag
 
 

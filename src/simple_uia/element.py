@@ -9,8 +9,6 @@ example, ``element.child(ControlType.BUTTON, ...)`` is statically typed to retur
 a :class:`Button`. Passing no control type returns a generic :class:`Element`.
 """
 
-from __future__ import annotations
-
 from typing import Literal, overload
 
 from simple_uia._com.uia import NativeElement, Uia, control_type_of
