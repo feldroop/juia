@@ -26,5 +26,5 @@ example fails:
 uv run python examples/run_all.py
 ```
 
-See [`docs/DEVELOPMENT_NOTES.md`](../docs/DEVELOPMENT_NOTES.md) for the Windows
+See [`docs/development.md`](../docs/development.md) for the Windows
 Sandbox limitation and the notes on WebView/Chromium content.

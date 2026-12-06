@@ -1,7 +1,7 @@
 # Feature Set
 
 Implemented functionality. Not every UIA control, pattern, or property is covered
-yet; for upcoming work see [ROADMAP.md](ROADMAP.md).
+yet; for upcoming work see [roadmap.md](roadmap.md).
 
 The examples use one running window; replace `MyApp` with the real window title.
 
