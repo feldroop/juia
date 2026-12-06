@@ -8,7 +8,7 @@ import pytest
 
 from juia import keyboard
 from juia.element import Element
-from juia.enums import Key, PatternId
+from juia.enums import PatternId
 from juia.exceptions import PatternNotSupportedError
 from juia.key_sequence import KeySequence
 
@@ -99,8 +99,8 @@ def test_enter_text_calls_keyboard_type(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_enter_chord_calls_keyboard_hotkey(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, hotkey_calls = _make_enterable(monkeypatch)
-    element.enter(KeySequence().chord(Key.CONTROL, Key.KEY_C))
-    assert hotkey_calls == [[int(Key.CONTROL), int(Key.KEY_C)]]
+    element.enter(KeySequence().chord(keyboard.Key.CONTROL, keyboard.Key.KEY_C))
+    assert hotkey_calls == [[int(keyboard.Key.CONTROL), int(keyboard.Key.KEY_C)]]
 
 
 def test_enter_keys_calls_keyboard_tap(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -112,8 +112,8 @@ def test_enter_keys_calls_keyboard_tap(monkeypatch: pytest.MonkeyPatch) -> None:
         "tap",
         lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005
     )
-    element.enter(KeySequence().keys(Key.ENTER, Key.TAB))
-    assert tap_calls == [int(Key.ENTER), int(Key.TAB)]
+    element.enter(KeySequence().keys(keyboard.Key.ENTER, keyboard.Key.TAB))
+    assert tap_calls == [int(keyboard.Key.ENTER), int(keyboard.Key.TAB)]
 
 
 def test_enter_mixed_sequence(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -125,10 +125,15 @@ def test_enter_mixed_sequence(monkeypatch: pytest.MonkeyPatch) -> None:
         lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005
     )
 
-    element.enter(KeySequence().chord(Key.CONTROL, Key.KEY_A).text("hello").keys(Key.ENTER))
-    assert hotkey_calls == [[int(Key.CONTROL), int(Key.KEY_A)]]
+    element.enter(
+        KeySequence()
+        .chord(keyboard.Key.CONTROL, keyboard.Key.KEY_A)
+        .text("hello")
+        .keys(keyboard.Key.ENTER)
+    )
+    assert hotkey_calls == [[int(keyboard.Key.CONTROL), int(keyboard.Key.KEY_A)]]
     assert type_calls == ["hello"]
-    assert tap_calls == [int(Key.ENTER)]
+    assert tap_calls == [int(keyboard.Key.ENTER)]
 
 
 def test_enter_clear_before_none_clears_if_value_supported(

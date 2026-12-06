@@ -7,11 +7,9 @@ from juia.draw import Color
 from juia.element import Element
 from juia.enums import (
     ControlType,
-    Key,
     PatternId,
     PropertyConditionFlags,
     PropertyId,
-    ToggleState,
     TreeScope,
 )
 from juia.exceptions import (
@@ -28,8 +26,10 @@ from juia.exceptions import (
 )
 from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence
+from juia.keyboard import Key
 from juia.locator import Locator, desktop
 from juia.mouse import MouseButton
+from juia.patterns.toggle import ToggleState
 from juia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
 from juia.timing import (
     FixedDelay,

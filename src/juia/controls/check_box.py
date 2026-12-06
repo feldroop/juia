@@ -1,7 +1,7 @@
 """CheckBox control."""
 
 from juia.element import Element
-from juia.enums import ToggleState
+from juia.patterns.toggle import ToggleState
 
 
 class CheckBox(Element):

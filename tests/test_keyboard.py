@@ -9,7 +9,7 @@ import pytest
 
 from juia import keyboard
 from juia._com import input as win_input
-from juia.enums import Key
+from juia.keyboard import Key
 
 
 class FakeInput:

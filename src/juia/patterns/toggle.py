@@ -1,12 +1,20 @@
 """Toggle pattern."""
 
+from enum import IntEnum
 from typing import TYPE_CHECKING
 
 from juia._com.errors import com_call
-from juia.enums import ToggleState
 
 if TYPE_CHECKING:
     from juia._com.uia import NativeElement
+
+
+class ToggleState(IntEnum):
+    """State of a toggleable control (``ToggleState_*``)."""
+
+    OFF = 0
+    ON = 1
+    INDETERMINATE = 2
 
 
 class TogglePattern:

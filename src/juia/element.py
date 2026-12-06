@@ -20,7 +20,7 @@ from juia import draw, keyboard, mouse
 from juia._com.dpi import per_monitor_dpi_aware
 from juia._com.uia import NativeElement, Uia, control_type_of
 from juia.conditions import Criteria
-from juia.enums import ControlType, Key, PatternId, PropertyId, TreeScope
+from juia.enums import ControlType, PatternId, PropertyId, TreeScope
 from juia.exceptions import (
     ElementNotAvailableError,
     NoClickablePointError,
@@ -328,14 +328,14 @@ class Element:
         effective_pause = keyboard.default_pause if pause is None else pause
         for step in sequence.steps:
             if isinstance(step, _ChordStep):
-                keyboard.hotkey(*(Key(k) for k in step.keys), pause=effective_pause)
+                keyboard.hotkey(*(keyboard.Key(k) for k in step.keys), pause=effective_pause)
             elif isinstance(step, _TextStep):
                 keyboard.type(step.text, pause=effective_pause)
             elif isinstance(step, _KeysStep):
                 for key in step.keys:
                     if effective_pause > 0:
                         time.sleep(effective_pause)
-                    keyboard.tap(Key(key), pause=0.0)
+                    keyboard.tap(keyboard.Key(key), pause=0.0)
 
     def enter_text(
         self,
