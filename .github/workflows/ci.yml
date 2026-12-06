@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-checks:
+    name: Static checks
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Lint (ruff)
+        run: uv run ruff check .
+      - name: Check formatting (ruff)
+        if: always() # execute this even if linting failed
+        run: uv run ruff format --check .
+      - name: Type check (ty)
+        if: always() # execute this even if linting or formatting failed
+        run: uv check
+
+  tests:
+    name: Tests (unit + e2e)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Unit tests
+        run: uv run pytest
+      - name: End-to-end tests
+        run: uv run pytest -m e2e
+
+  examples:
+    name: Examples
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Run examples/print_edge_tree.py
+        run: uv run python examples/print_edge_tree.py
+      - name: Run examples/mouse_edge.py
+        run: uv run python examples/mouse_edge.py
+      - name: Run examples/keyboard_edge.py
+        run: uv run python examples/keyboard_edge.py
+      - name: Run examples/screenshot_edge.py
+        run: uv run python examples/screenshot_edge.py
+      - name: Run examples/edge_application_pom.py
+        run: uv run python examples/edge_application_pom.py
