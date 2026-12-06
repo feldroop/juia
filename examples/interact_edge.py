@@ -20,7 +20,7 @@ Run it with the project's virtual environment::
 import time
 
 from edge import edge_window, launch_edge
-from juia import ControlType, Key, KeySequence, NameMatches
+from juia import ControlType, Key, KeySequence
 
 #: How long to pause between demonstrator steps so the user can observe them.
 DEMO_DELAY = 1.0
@@ -59,30 +59,30 @@ def main() -> None:
         print(f"\nFound Edge window: {window.name!r}")
 
         # Search beneath the document for page-internal controls (avoids matching
-        # the many toolbar buttons in the Edge chrome). After a click the button's
-        # text changes, so match either the initial or clicked name.
-        page_btn = document_locator.child(
-            ControlType.BUTTON, refine=NameMatches(r"Click me|Clicked \d+")
-        )
+        # the many toolbar buttons in the Edge chrome). The button relabels itself
+        # on each click, so we use distinct locators per expected name -- each
+        # find() resolves fresh against the current live tree, so a locator for
+        # "Clicked 1" only resolves once the button has actually changed.
+        click_me_btn = document_locator.child(ControlType.BUTTON, name="Click me")
 
         # -- 1. Physical mouse click on the button ---------------------------
         print("\n1. Physical click on 'Click me' button (watch the cursor!)")
         _pause("locating the button")
-        button = page_btn.find()
+        button = click_me_btn.find()
         _pause("clicking it")
         button.click()
         _pause("button should now read 'Clicked 1'")
 
         # Read back the new name via UIA to confirm the click worked.
-        clicked = page_btn.find()
+        clicked = document_locator.child(ControlType.BUTTON, name="Clicked 1").find()
         print(f"   Button name is now: {clicked.name!r}")
 
         # -- 2. Click again (watch the count increment) ----------------------
         print("\n2. Click again (count should increment)")
         _pause("clicking the button a second time")
-        button.click()
+        clicked.click()
         _pause("button should now read 'Clicked 2'")
-        clicked = page_btn.find()
+        clicked = document_locator.child(ControlType.BUTTON, name="Clicked 2").find()
         print(f"   Button name is now: {clicked.name!r}")
 
         # -- 3. Keyboard typing into the text field --------------------------
