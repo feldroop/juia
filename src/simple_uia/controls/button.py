@@ -1,11 +1,11 @@
 """Button control."""
 
-from simple_uia.controls.control import Control
+from simple_uia.element import Element
 
 
-class Button(Control):
+class Button(Element):
     """A button. Exposes the Invoke pattern."""
 
     def invoke(self) -> None:
         """Invoke (click) the button via the Invoke pattern."""
-        self._element.patterns.invoke.invoke()
+        self.patterns.invoke.invoke()

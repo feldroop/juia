@@ -76,6 +76,7 @@ class TreeScope(IntFlag):
 class PropertyId(IntEnum):
     """UIA property identifiers (``UIA_*PropertyId``)."""
 
+    RUNTIME_ID = 30000
     NAME = 30005
     AUTOMATION_ID = 30011
     CLASS_NAME = 30012

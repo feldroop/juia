@@ -13,7 +13,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from simple_uia import Window
+from simple_uia import Locator, Window
 
 
 def _find_edge() -> str | None:
@@ -80,8 +80,13 @@ def edge() -> Iterator[subprocess.Popen[bytes]]:
 _PAGE_TITLE = "simple-uia-edge-test"
 
 
-def _find_edge_window() -> Window:
-    """Return the Edge top-level window whose title contains the page title."""
+def _edge_window_locator() -> Locator[Window]:
+    """Return a *locator* (spec) for the Edge top-level window.
+
+    Building the locator performs no COM work; the caller resolves it with
+    ``.find()``. The full window title varies across Edge versions/locales, so we
+    match it with a regex matcher.
+    """
     from simple_uia import ControlType, Desktop, NameMatches, TreeScope
 
     desktop = Desktop()
@@ -94,7 +99,8 @@ def _find_edge_window() -> Window:
 
 def test_edge_window_is_found_in_uia_tree() -> None:
     with edge():
-        window = _find_edge_window()
+        # child() builds a spec; find() resolves it (polling by default).
+        window = _edge_window_locator().find()
         assert isinstance(window, Window)
         assert _PAGE_TITLE in window.name
         # Chromium-based Edge frames use this Win32 class name.
@@ -105,15 +111,12 @@ def test_edge_document_and_content_are_reachable() -> None:
     from simple_uia import ControlType, Poll
 
     with edge():
-        window = _find_edge_window()
+        window_locator = _edge_window_locator()
 
         # The rendered page appears as a DOCUMENT element within the frame.
-        document = window.child(ControlType.DOCUMENT)
+        document = window_locator.child(ControlType.DOCUMENT).find()
         assert document.control_type is ControlType.DOCUMENT
 
-        # The <h1> heading text should be present as a TEXT element in the tree.
-        texts = window.children(
-            ControlType.TEXT,
-            wait=Poll(timeout=20.0),
-        )
+        # The <h1> heading text should be present as TEXT elements in the tree.
+        texts = window_locator.child(ControlType.TEXT).find_all(wait=Poll(timeout=20.0))
         assert any("simple-uia edge smoke test" in t.name for t in texts)

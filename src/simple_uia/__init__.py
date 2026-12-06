@@ -6,7 +6,7 @@ from simple_uia.conditions import (
     NameIs,
     NameMatches,
 )
-from simple_uia.controls import Button, CheckBox, Control, TextBox, Window
+from simple_uia.controls import Button, CheckBox, TextBox, Window
 from simple_uia.desktop import Desktop
 from simple_uia.element import Element
 from simple_uia.enums import ControlType, PatternId, PropertyId, ToggleState, TreeScope
@@ -22,20 +22,20 @@ from simple_uia.exceptions import (
     UiaTimeoutError,
 )
 from simple_uia.geometry import Rectangle
+from simple_uia.locator import Locator
 from simple_uia.timing import (
     FixedDelay,
     NoWait,
     Poll,
     WaitStrategy,
-    default_child_wait,
-    default_children_wait,
+    default_find_all_wait,
+    default_find_wait,
 )
 
 __all__ = [
     "Button",
     "CheckBox",
     "ComCallError",
-    "Control",
     "ControlType",
     "Desktop",
     "Element",
@@ -44,6 +44,7 @@ __all__ = [
     "ElementNotEnabledError",
     "ElementNotFoundError",
     "FixedDelay",
+    "Locator",
     "Match",
     "NameContains",
     "NameIs",
@@ -62,6 +63,6 @@ __all__ = [
     "UiaTimeoutError",
     "WaitStrategy",
     "Window",
-    "default_child_wait",
-    "default_children_wait",
+    "default_find_all_wait",
+    "default_find_wait",
 ]

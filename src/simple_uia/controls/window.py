@@ -1,9 +1,9 @@
 """Window control."""
 
-from simple_uia.controls.control import Control
+from simple_uia.element import Element
 
 
-class Window(Control):
+class Window(Element):
     """A top-level or child window.
 
     Its title is exposed via :attr:`title` (the UIA Name property).
@@ -11,4 +11,4 @@ class Window(Control):
 
     @property
     def title(self) -> str:
-        return self._element.name
+        return self.name

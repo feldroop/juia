@@ -68,8 +68,8 @@ class Poll:
             time.sleep(self.interval)
 
 
-#: Default strategy for ``child``: poll until at least one match appears.
-default_child_wait: WaitStrategy = Poll()
+#: Default strategy for ``Locator.find``: poll until at least one match appears.
+default_find_wait: WaitStrategy = Poll()
 
-#: Default strategy for ``children``: return immediately.
-default_children_wait: WaitStrategy = NoWait()
+#: Default strategy for ``Locator.find_all``: return immediately.
+default_find_all_wait: WaitStrategy = NoWait()
