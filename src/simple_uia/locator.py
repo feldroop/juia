@@ -66,8 +66,8 @@ class Locator[E: Element]:
     def child(
         self,
         control_type: Literal[ControlType.BUTTON],
-        by: Match | None = ...,
         *,
+        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
@@ -78,8 +78,8 @@ class Locator[E: Element]:
     def child(
         self,
         control_type: Literal[ControlType.EDIT],
-        by: Match | None = ...,
         *,
+        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
@@ -90,8 +90,8 @@ class Locator[E: Element]:
     def child(
         self,
         control_type: Literal[ControlType.CHECK_BOX],
-        by: Match | None = ...,
         *,
+        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
@@ -102,8 +102,8 @@ class Locator[E: Element]:
     def child(
         self,
         control_type: Literal[ControlType.WINDOW],
-        by: Match | None = ...,
         *,
+        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
@@ -114,8 +114,8 @@ class Locator[E: Element]:
     def child(
         self,
         control_type: ControlType | None = ...,
-        by: Match | None = ...,
         *,
+        by: Match | None = ...,
         name: str | None = ...,
         automation_id: str | None = ...,
         class_name: str | None = ...,
@@ -125,8 +125,8 @@ class Locator[E: Element]:
     def child(
         self,
         control_type: ControlType | None = None,
-        by: Match | None = None,
         *,
+        by: Match | None = None,
         name: str | None = None,
         automation_id: str | None = None,
         class_name: str | None = None,
