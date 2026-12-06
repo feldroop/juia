@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from juia import ControlType, Locator, Matches, TreeScope
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
     from juia import Window
 
@@ -47,7 +47,7 @@ def _find_edge() -> str:
 
 
 @contextmanager
-def launch_edge(page: str = _PAGE) -> Iterator[subprocess.Popen[bytes]]:
+def launch_edge(page: str = _PAGE) -> Generator[subprocess.Popen[bytes]]:
     """Launch a dedicated, isolated Edge instance; terminate it on exit.
 
     Uses a throwaway user-data dir and a ``data:`` URL, so it needs no network

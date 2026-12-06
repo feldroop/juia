@@ -16,11 +16,11 @@ APIs (`CUIAutomation8` / `IUIAutomation6`).
 ## Quick example
 
 ```python
-from juia import Locator, ControlType
+from juia import ControlType, Locator
 
 desktop = Locator.desktop()
 calc = desktop.child(ControlType.WINDOW, name="Calculator")
-calc.child(ControlType.BUTTON, automation_id="num5Button").invoke()
+calc.child(ControlType.BUTTON, automation_id="num5Button").find().invoke()
 ```
 
 ## Logging
@@ -42,9 +42,11 @@ recovered oddities. comtypes is chatty at DEBUG:
 
 ## Status
 
-Phase 1 (core vertical slice): Desktop entry point, `Element`, `child`/`children`
-finders, controls (Button, TextBox, CheckBox, Window), patterns
-(Invoke, Value, Toggle), and basic waiting.
+Phase 1 (the core vertical slice) is complete and the library has grown well
+beyond it: typed controls (Button, TextBox, CheckBox, Window, Slider), patterns
+(Invoke, Value, Toggle, RangeValue), the full typed property surface, composable
+waits, physical mouse/keyboard input, screenshots and debug drawing, subtree
+dumps, `Application` process lifecycle, and process-scoped locators.
 
 ## Examples
 

@@ -345,7 +345,7 @@ def _coerce_ids[E: IntEnum](raw_ids: object, enum: type[E]) -> list[E]:
         return result
     for raw in raw_ids:
         try:
-            result.append(enum(int(raw)))  # ty: ignore[invalid-argument-type]
+            result.append(enum(int(raw)))
         except ValueError:
             continue
     return result

@@ -9,7 +9,7 @@ import sys
 # or ``errors``). Importing any ``juia._com.*`` submodule runs this first.
 if "comtypes" not in sys.modules and not hasattr(sys, "coinit_flags"):
     # comtypes reads this documented-but-untyped attribute at import time.
-    sys.coinit_flags = 0  # ty: ignore[unresolved-attribute]  # 0 is COINIT_MULTITHREADED
+    sys.coinit_flags = 0  # ty: ignore[missing-attribute]  # 0 is COINIT_MULTITHREADED
 
 from juia._com.uia import NativeElement, Uia, control_type_of
 

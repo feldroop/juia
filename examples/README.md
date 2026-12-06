@@ -3,16 +3,6 @@
 Runnable example scripts for the [`juia`](..) GUI automation library. Windows-only
 (they drive real applications via UI Automation).
 
-## Setup
-
-The examples run against an editable install of `juia`. From the `juia/` repo
-root:
-
-```bash
-python -m venv .venv
-.venv/Scripts/python.exe -m pip install -e ".[dev]"
-```
-
 ## Examples
 
 | Script | What it shows |
@@ -23,10 +13,10 @@ python -m venv .venv
 `examples/edge.py` holds the shared Edge launch / window-locator helpers used by
 both scripts.
 
-Run one with the venv interpreter from the repo root:
+Run one through uv from the repo root:
 
 ```bash
-.venv/Scripts/python.exe examples/print_edge_tree.py
+uv run python examples/print_edge_tree.py
 ```
 
 ## Notes on WebView / browser content (Chromium, Edge, WebView2)

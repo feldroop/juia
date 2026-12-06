@@ -25,7 +25,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
 
@@ -42,7 +42,7 @@ if _SetThreadDpiAwarenessContext is not None:
 
 
 @contextmanager
-def per_monitor_dpi_aware() -> Iterator[None]:
+def per_monitor_dpi_aware() -> Generator[None]:
     """Set the current thread to per-monitor (V2) DPI awareness for its duration.
 
     On exit, the previous DPI awareness context is restored.  If

@@ -88,7 +88,7 @@ def _make_enterable(
 def test_enter_focuses_first(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, _ = _make_enterable(monkeypatch)
     element.enter(KeySequence().text("hi"))
-    assert len(element._uia.focus_calls) == 1  # ty: ignore[unresolved-attribute]
+    assert len(element._uia.focus_calls) == 1  # ty: ignore[missing-attribute]
 
 
 def test_enter_text_calls_keyboard_type(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -140,7 +140,7 @@ def test_enter_clear_before_none_clears_if_value_supported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[unresolved-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute]
     element.enter_text("hello", clear_before=None)
     assert set_value_calls == [""]
 
@@ -149,14 +149,14 @@ def test_enter_clear_before_none_skips_clear_if_no_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=False)
-    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[unresolved-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute]
     element.enter_text("hello", clear_before=None)
     assert set_value_calls == []
 
 
 def test_enter_clear_before_false_never_clears(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[unresolved-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute]
     element.enter_text("hello", clear_before=False)
     assert set_value_calls == []
 
@@ -173,7 +173,7 @@ def test_enter_clear_before_true_clears_with_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[unresolved-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute]
     element.enter_text("hello", clear_before=True)
     assert set_value_calls == [""]
 
@@ -181,4 +181,4 @@ def test_enter_clear_before_true_clears_with_value(
 def test_focus_calls_uia_set_focus() -> None:
     element = _element()
     element.focus()
-    assert len(element._uia.focus_calls) == 1  # ty: ignore[unresolved-attribute]
+    assert len(element._uia.focus_calls) == 1  # ty: ignore[missing-attribute]

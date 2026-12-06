@@ -58,14 +58,14 @@ def test_wait_until_satisfied_immediately() -> None:
     state: dict[object, object] = {PropertyId.IS_ENABLED: True}
     element = _element(state)
     element.wait_until(lambda elem: elem.is_enabled, timeout=1.0, interval=0.01)
-    assert element._uia.get_property_calls >= 1  # ty: ignore[unresolved-attribute]
+    assert element._uia.get_property_calls >= 1  # ty: ignore[missing-attribute]
 
 
 def test_wait_until_satisfied_after_a_few_polls() -> None:
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
 
     def flip(_element: Element) -> bool:
-        if element._uia.get_property_calls >= 3:  # ty: ignore[unresolved-attribute]
+        if element._uia.get_property_calls >= 3:  # ty: ignore[missing-attribute]
             state[PropertyId.IS_ENABLED] = True
         return element.is_enabled
 
@@ -98,7 +98,7 @@ def test_wait_until_lambda_sees_live_property_changes() -> None:
     state: dict[object, object] = {PropertyId.NAME: "Loading"}
 
     def set_name(_element: Element) -> bool:
-        if element._uia.get_property_calls >= 2:  # ty: ignore[unresolved-attribute]
+        if element._uia.get_property_calls >= 2:  # ty: ignore[missing-attribute]
             state[PropertyId.NAME] = "Done"
         return element.name == "Done"
 

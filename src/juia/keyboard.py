@@ -35,7 +35,7 @@ from juia._com import input as _input
 _log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator
 
 
 class Key(IntEnum):
@@ -331,7 +331,7 @@ def tap(key: Key, *, pause: float = default_pause) -> None:
 
 
 @contextmanager
-def holding(*keys: Key) -> Iterator[None]:
+def holding(*keys: Key) -> Generator[None]:
     """Press all ``keys`` on enter, release them (reverse order) on exit.
 
     Use for modifier-held spans that span multiple subsequent calls, e.g.::
