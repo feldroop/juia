@@ -56,7 +56,7 @@ def edge(page: str = _DEFAULT_PAGE) -> Iterator[subprocess.Popen[bytes]]:
     """
     msedge = _find_edge()
     if msedge is None:
-        pytest.fail("msedge.exe is not available on this system")
+        pytest.skip("msedge.exe is not available on this system")
 
     # ``ignore_cleanup_errors``: Edge may still hold file handles in the profile
     # dir for a moment after it is terminated, so best-effort cleanup avoids a
@@ -126,7 +126,7 @@ def test_edge_document_and_content_are_reachable() -> None:
         assert document.control_type is ControlType.DOCUMENT
 
         # The <h1> heading text should be present as TEXT elements in the tree.
-        texts = window_locator.child(ControlType.TEXT).find_all(wait=Poll(timeout=20.0))
+        texts = window_locator.child(ControlType.TEXT).find_all(wait=Poll(timeout=5.0))
         assert any("simple-uia edge smoke test" in t.name for t in texts)
 
 
@@ -146,14 +146,12 @@ def test_edge_locator_element_roundtrip_finds_same_element() -> None:
 
         # Path A: locator -> child -> find (search straight from the spec).
         # Poll: the page's DOCUMENT attaches slightly after the window appears.
-        document_direct = window_locator.child(ControlType.DOCUMENT).find(wait=Poll(timeout=20.0))
+        document_direct = window_locator.child(ControlType.DOCUMENT).find()
 
         # Path B: locator -> find -> as_locator -> child -> find (hop through a
         # live element, then search beneath the pinned element).
         window = window_locator.find()
-        document_via_element = (
-            window.as_locator().child(ControlType.DOCUMENT).find(wait=Poll(timeout=20.0))
-        )
+        document_via_element = window.as_locator().child(ControlType.DOCUMENT).find()
 
         assert document_direct == document_via_element
         # And the round-tripped window locator resolves back to the same window.
@@ -177,20 +175,65 @@ def test_edge_physical_click_activates_a_web_button() -> None:
     compute its clickable point, move the OS cursor there and click via SendInput,
     then confirm the page reacted (the button's UIA Name changed).
     """
-    from simple_uia import ControlType, NameIs, Poll
+    from simple_uia import ControlType, Poll
 
     with edge(_CLICK_PAGE):
         window = _edge_window_locator()
 
         # Wait for the button to attach (Chromium builds the page a11y tree lazily),
         # then physically click it -- no pattern invoke, a real cursor click.
-        button = window.child(ControlType.BUTTON, by=NameIs("Click me")).find(
-            wait=Poll(timeout=20.0)
-        )
+        button = window.child(ControlType.BUTTON, name="Click me").find()
         button.click()
 
         # The click must have relabeled the button; poll for the new Name.
-        clicked = window.child(ControlType.BUTTON, by=NameIs("Clicked!")).find(
-            wait=Poll(timeout=10.0)
-        )
+        clicked = window.child(ControlType.BUTTON, name="Clicked!").find()
         assert clicked.name == "Clicked!"
+
+
+#: A page with a text input and a heading that mirrors the input's value via JS.
+#: Typing into the EDIT element is observable by reading its ValuePattern.Value
+#: (or the mirror heading's text). Keeps the same <title> for window matching.
+_TYPE_PAGE = (
+    f"data:text/html,<title>{_PAGE_TITLE}</title>"
+    "<input id='field' type='text' aria-label='test-input-field'>"
+    "<h2 id='mirror'>(empty)</h2>"
+    "<script>"
+    "document.getElementById('field').addEventListener('input', function(){{"
+    "  document.getElementById('mirror').textContent = this.value || '(empty)';"
+    "}});"
+    "</script>"
+)
+
+
+def test_edge_keyboard_types_text_into_input_field() -> None:
+    """Synthesized keyboard input types text into a real Edge input field.
+
+    Exercises the full keyboard path end to end: focus the EDIT element via UIA
+    SetFocus, clear it via ValuePattern, then synthesize keystrokes via SendInput.
+    Verifies the typed text is readable back through UIA (ValuePattern.Value).
+    """
+    from simple_uia import ControlType, Key, KeySequence, Poll
+
+    with edge(_TYPE_PAGE):
+        window = _edge_window_locator()
+
+        # Wait for the page's input field to attach (lazy a11y tree), then type.
+        edit = window.child(ControlType.EDIT, name="test-input-field").find()
+
+        # Type text using the KeySequence builder: clear (via ValuePattern),
+        # type a string, then hit Tab to blur.
+        edit.enter(
+            KeySequence.chord(Key.CONTROL, Key.KEY_A).text("simple-uia typed this!").keys(Key.TAB)
+        )
+
+        # Read back the value through UIA (ValuePattern, not Name — the Name is
+        # the aria-label). The after_input_delay drain gives the target message
+        # loop time to process the queued WM_CHAR events; poll because the
+        # value readback can lag slightly behind SendInput.
+        result = Poll(timeout=5.0).wait_for(
+            lambda: edit.patterns.value.value,
+            lambda value: "simple-uia typed this!" in (value or ""),
+        )
+        assert "simple-uia typed this!" in (result or ""), (
+            f"Expected typed text in ValuePattern.Value, got: {result!r}"
+        )

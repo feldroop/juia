@@ -99,6 +99,10 @@ class Uia:
             return None
         return int(point.x), int(point.y)
 
+    def set_focus(self, element: NativeElement) -> None:
+        """Set keyboard focus to ``element`` (``IUIAutomationElement::SetFocus``)."""
+        com_call(element.SetFocus)
+
     # -- Pattern access ------------------------------------------------------
 
     def get_pattern(self, element: NativeElement, pattern_id: PatternId) -> NativeElement | None:

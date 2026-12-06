@@ -11,12 +11,13 @@ memoized, so values reflect the current UI state.
 """
 
 import sys
+import time
 from typing import TYPE_CHECKING, Self
 
 from simple_uia import mouse
 from simple_uia._com.uia import NativeElement, Uia, control_type_of
-from simple_uia.enums import ControlType, PropertyId
-from simple_uia.exceptions import NoClickablePointError
+from simple_uia.enums import ControlType, PatternId, PropertyId
+from simple_uia.exceptions import NoClickablePointError, PatternNotSupportedError
 from simple_uia.geometry import Point, Rectangle
 from simple_uia.mouse import MouseButton
 from simple_uia.patterns.registry import Patterns
@@ -25,6 +26,7 @@ from simple_uia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, wri
 if TYPE_CHECKING:
     from typing import TextIO
 
+    from simple_uia.key_sequence import KeySequence
     from simple_uia.locator import Locator
 
 
@@ -107,6 +109,95 @@ class Element:
     def right_click(self) -> None:
         """Physically right-click this element (see :meth:`click`)."""
         mouse.right_click(self.clickable_point())
+
+    # -- Focus & keyboard input ----------------------------------------------
+
+    def focus(self) -> None:
+        """Set keyboard focus to this element via UIA ``SetFocus``.
+
+        Bounded and synchronous (no ``AttachThreadInput``/Win32 fallback). Needed
+        before synthesized keyboard input lands on this element; :meth:`enter`
+        and :meth:`enter_text` focus for you.
+        """
+        self._uia.set_focus(self._native)
+
+    def enter(
+        self,
+        sequence: KeySequence,
+        *,
+        clear_before: bool | None = None,
+        pause: float | None = None,
+    ) -> None:
+        """Resolve a :class:`KeySequence` against this element.
+
+        1. Focus via UIA ``SetFocus``.
+        2. Clear per ``clear_before`` (see below) -- only via ``ValuePattern``,
+           never synthesized Ctrl+A, so a hotkey-only sequence is safe.
+        3. Resolve the sequence into ``SendInput`` batches, with ``pause``
+           between each keystroke (default: :data:`keyboard.default_pause`).
+
+        ``clear_before``:
+
+        * ``None`` (default) -- clear via ``ValuePattern.SetValue("")`` *if* the
+          element supports ValuePattern; otherwise no clearing.
+        * ``False`` -- never clear.
+        * ``True`` -- clear via ``ValuePattern.SetValue("")``; raise
+          :class:`PatternNotSupportedError` if ValuePattern is absent.
+        """
+        from simple_uia import keyboard
+        from simple_uia.enums import Key
+        from simple_uia.key_sequence import _ChordStep, _KeysStep, _TextStep
+
+        self.focus()
+        self._maybe_clear(clear_before)
+
+        effective_pause = keyboard.default_pause if pause is None else pause
+        for step in sequence.steps:
+            if isinstance(step, _ChordStep):
+                keyboard.hotkey(*(Key(k) for k in step.keys), pause=effective_pause)
+            elif isinstance(step, _TextStep):
+                keyboard.type(step.text, pause=effective_pause)
+            elif isinstance(step, _KeysStep):
+                for key in step.keys:
+                    if effective_pause > 0:
+                        time.sleep(effective_pause)
+                    keyboard.tap(Key(key), pause=0.0)
+
+    def enter_text(
+        self,
+        text: str,
+        *,
+        clear_before: bool | None = None,
+        pause: float | None = None,
+    ) -> None:
+        """Shortcut for ``enter(KeySequence.text(text), ...)``.
+
+        The common "type this text into this field" case.
+        """
+        from simple_uia.key_sequence import KeySequence
+
+        self.enter(KeySequence.text(text), clear_before=clear_before, pause=pause)
+
+    def _maybe_clear(self, clear_before: bool | None) -> None:  # noqa: FBT001
+        """Clear the element per the tri-state ``clear_before`` semantics.
+
+        Only ever uses ``ValuePattern.SetValue("")`` (the synchronous, safe
+        clear); never falls back to synthesized Ctrl+A + Delete.
+        """
+        if clear_before is False:
+            return
+        supports_value = self.patterns.supports(PatternId.VALUE)
+        if clear_before is True:
+            if not supports_value:
+                raise PatternNotSupportedError(
+                    "clear_before=True requires the Value pattern, which this "
+                    "element does not support."
+                )
+            self.patterns.value.set_value("")
+            return
+        # clear_before is None: clear iff ValuePattern is supported.
+        if supports_value:
+            self.patterns.value.set_value("")
 
     # -- Searching beneath this element --------------------------------------
 

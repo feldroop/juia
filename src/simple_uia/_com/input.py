@@ -18,6 +18,7 @@ _user32 = ctypes.WinDLL("user32", use_last_error=True)
 # See https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput
 
 _INPUT_MOUSE = 0
+_INPUT_KEYBOARD = 1
 
 # MOUSEINPUT.dwFlags
 MOUSEEVENTF_MOVE = 0x0001
@@ -33,6 +34,12 @@ MOUSEEVENTF_WHEEL = 0x0800
 MOUSEEVENTF_HWHEEL = 0x1000
 MOUSEEVENTF_ABSOLUTE = 0x8000
 MOUSEEVENTF_VIRTUALDESK = 0x4000
+
+# KEYBDINPUT.dwFlags
+KEYEVENTF_EXTENDEDKEY = 0x0001
+KEYEVENTF_KEYUP = 0x0002
+KEYEVENTF_UNICODE = 0x0004
+KEYEVENTF_SCANCODE = 0x0008
 
 # GetSystemMetrics indices we use.
 _SM_SWAPBUTTON = 23
@@ -52,9 +59,22 @@ class _MOUSEINPUT(ctypes.Structure):
     )
 
 
+class _KEYBDINPUT(ctypes.Structure):
+    _fields_ = (
+        ("wVk", wintypes.WORD),
+        ("wScan", wintypes.WORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+    )
+
+
 class _INPUT(ctypes.Structure):
     class _VALUE(ctypes.Union):
-        _fields_ = (("mi", _MOUSEINPUT),)
+        _fields_ = (
+            ("mi", _MOUSEINPUT),
+            ("ki", _KEYBDINPUT),
+        )
 
     _anonymous_ = ("value",)
     _fields_ = (
@@ -73,6 +93,8 @@ _user32.GetSystemMetrics.argtypes = (ctypes.c_int,)
 _user32.GetSystemMetrics.restype = ctypes.c_int
 _user32.GetDoubleClickTime.argtypes = ()
 _user32.GetDoubleClickTime.restype = wintypes.UINT
+_user32.VkKeyScanW.argtypes = (wintypes.WCHAR,)
+_user32.VkKeyScanW.restype = wintypes.SHORT
 
 
 def _mouse_input(flags: int, data: int = 0) -> _INPUT:
@@ -80,6 +102,48 @@ def _mouse_input(flags: int, data: int = 0) -> _INPUT:
     event.type = _INPUT_MOUSE
     event.mi = _MOUSEINPUT(dx=0, dy=0, mouseData=data, dwFlags=flags, time=0, dwExtraInfo=None)
     return event
+
+
+def _keyboard_input(vk: int, scan: int = 0, flags: int = 0) -> _INPUT:
+    """Build a keyboard ``INPUT`` struct.
+
+    ``vk`` is the virtual-key code (set to 0 when sending a Unicode packet).
+    ``scan`` is the scan code, or the UTF-16 code point when ``KEYEVENTF_UNICODE``
+    is set. ``flags`` is a combination of ``KEYEVENTF_*`` values.
+    """
+    event = _INPUT()
+    event.type = _INPUT_KEYBOARD
+    event.ki = _KEYBDINPUT(wVk=vk, wScan=scan, dwFlags=flags, time=0, dwExtraInfo=None)
+    return event
+
+
+def send_keyboard_events(events: list[_INPUT]) -> None:
+    """Inject a batch of keyboard events atomically via ``SendInput``.
+
+    Sending them in one call guarantees the OS delivers them contiguously -- e.g.
+    a modifier down / key down / key up / modifier up chord cannot be split by
+    other input.
+
+    Raises :class:`OSError` if the injection is blocked (e.g. by UIPI).
+    """
+    if not events:
+        return
+    array_type = _INPUT * len(events)
+    array = array_type(*events)
+    sent = _user32.SendInput(len(events), array, ctypes.sizeof(_INPUT))
+    if sent != len(events):
+        error = ctypes.get_last_error()
+        raise ctypes.WinError(error)
+
+
+def vk_key_scan(character: str) -> int:
+    """Translate ``character`` to a (virtual-key, shift-state) packed value.
+
+    Returns the low byte (virtual-key code) in the low byte and the modifier
+    bitmask in the high byte, or ``-1`` (``0xFFFF``) if the current keyboard
+    layout cannot produce the character. Mirrors the Win32 ``VkKeyScanW`` return.
+    """
+    return int(_user32.VkKeyScanW(character))
 
 
 def send_mouse_events(events: list[tuple[int, int]]) -> None:

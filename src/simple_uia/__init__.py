@@ -1,6 +1,6 @@
 """simple-uia: a modern, statically-typed Windows UI Automation library."""
 
-from simple_uia import mouse
+from simple_uia import keyboard, mouse
 from simple_uia.conditions import (
     Match,
     NameContains,
@@ -10,7 +10,7 @@ from simple_uia.conditions import (
 from simple_uia.controls import Button, CheckBox, TextBox, Window
 from simple_uia.desktop import Desktop
 from simple_uia.element import Element
-from simple_uia.enums import ControlType, PatternId, PropertyId, ToggleState, TreeScope
+from simple_uia.enums import ControlType, Key, PatternId, PropertyId, ToggleState, TreeScope
 from simple_uia.exceptions import (
     ComCallError,
     ElementAmbiguousError,
@@ -23,6 +23,7 @@ from simple_uia.exceptions import (
     UiaTimeoutError,
 )
 from simple_uia.geometry import Point, Rectangle
+from simple_uia.key_sequence import KeySequence
 from simple_uia.locator import Locator
 from simple_uia.mouse import MouseButton
 from simple_uia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
@@ -47,6 +48,8 @@ __all__ = [
     "ElementNotEnabledError",
     "ElementNotFoundError",
     "FixedDelay",
+    "Key",
+    "KeySequence",
     "Locator",
     "Match",
     "MouseButton",
@@ -72,6 +75,7 @@ __all__ = [
     "collect_subtree",
     "default_find_all_wait",
     "default_find_wait",
+    "keyboard",
     "mouse",
     "render_subtree",
     "write_subtree",
