@@ -2,9 +2,12 @@
 
 `juia` is a GUI automation library for Windows, designed for automated testing
 of native applications.
-It aims to be a modern successor to the [`pywinauto`](https://github.com/pywinauto/pywinauto) library. Other inspirations are [`FlaUI`](https://github.com/FlaUI/FlaUI) and [`playwright`](https://playwright.dev/)
+It aims to be a modern successor to the [`pywinauto`](https://github.com/pywinauto/pywinauto) library. Other inspirations are [`FlaUI`](https://github.com/FlaUI/FlaUI) and [`playwright`](https://playwright.dev/).
 
-Please consult the [feature set docs](docs/FEATURE_SET.md) for the current state of the library, and the [roadmap](docs/ROADMAP.md) for upcoming features.
+Please consult the [feature set](docs/FEATURE_SET.md) docs for the current state of the library, and the [roadmap](docs/ROADMAP.md) for upcoming features.
+
+> [!WARNING]
+> `juia` is currently in an early proof-of-concept stage.
 
 ## Design Goals
 
@@ -13,16 +16,16 @@ Please consult the [feature set docs](docs/FEATURE_SET.md) for the current state
 - **Debuggability**: Provide context about UI state on errors, helpful messages, good logging, and a dedicated debug mode.
 - **Robustness**: Built-in, configurable library behavior to prevent test flakiness.
 - **Performance**: Do not make test execution slower than it has to be.
-- **No abstraction loss**: Deliberately single-platform, single-backend ([Microsoft UI Automation](https://learn.microsoft.com/en-us/windows/win32/winauto/entry-uiauto-win32)).
-- **Excellent Documentation**: Separate between concise, focused human-targeted docs, and AI-targeted detailed instructions/guidelines.
+- **No Abstraction Loss**: Deliberately single-platform, single-backend ([Microsoft UI Automation](https://learn.microsoft.com/en-us/windows/win32/winauto/entry-uiauto-win32)).
+- **Excellent Documentation**: Separate concise, focused human-targeted docs from AI-targeted detailed instructions/guidelines.
 
 ## Code Example
 
 ```python
 from juia import Application, ControlType
 
-# controlling your app lifecycle through juia allows 
-# dynamically scoping locators to the process id of 
+# controlling your app lifecycle through juia allows
+# dynamically scoping locators to the process id of
 # the currently running app instance (optional feature).
 my_app = Application()
 
@@ -43,7 +46,10 @@ More examples can be found in [`examples/`](examples/README.md).
 
 ## Development
 
-We use `uv` for project management, `ty` for type checking and `ruff` for linting/formatting.
+- `uv` for project management
+- `ty` for type checking
+- `ruff` for linting/formatting
+- `pytest` for tests
 
 ## License
 

@@ -9,11 +9,10 @@
 ## Road to 1.0
 
 - Provide more context on errors.
-- Actionability checks before interactions,
+- Actionability checks before interactions.
 - Complete control-type and pattern coverage.
 - Debug mode (slow timings + draw outlines and points)
 - Performance: profile, UIA caching, nested-locator cost, `found_index=0` fast path.
-- Test suite: remove low-value tests and add real-app coverage.
 - Documentation and coding guideline recommendations, for humans and for AI agents. Clean up API docs.
 - Low-level COM, thread-safety and general review against Microsoft docs.
 - Result narrowing: `first`/`last`/`nth` instead of just `found_index`.
@@ -21,7 +20,7 @@
 
 ## Post 1.0, Maybe Never
 
-- A neat companion GUI that with:
+- A neat companion GUI with:
   - A GUI inspector, similar to [Accessibility Insights](https://accessibilityinsights.io/).
   - A recorder that translates UI interactions into code.
 - Extended tree navigation

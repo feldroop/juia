@@ -1,0 +1,196 @@
+# Feature Set
+
+Implemented functionality. Not every UIA control, pattern, or property is covered
+yet; for upcoming work see [ROADMAP.md](ROADMAP.md).
+
+The examples use one running window; replace `MyApp` with the real window title.
+
+```python
+from juia import ControlType, Locator
+
+window = Locator.desktop().child(ControlType.WINDOW, name="MyApp")
+```
+
+## Locators and finding
+
+Locators are lazy specs: building one performs no COM. `find()` resolves to one
+live element, raising if none or several match; `find_all()` returns all matches;
+`exists()` checks presence. Criteria are flat, AND-combined kwargs, and string
+values accept `Contains`, `IgnoreCase`, or `Matches`; `found_index` selects the
+Nth (0-indexed) match. `scope=` controls search depth, while `wait=` takes
+`NoWait`, `FixedDelay`, or `Poll`.
+
+```python
+from juia import Contains, ControlType, Poll
+
+window.child(ControlType.BUTTON, name="Save").find().invoke()
+buttons = window.child(ControlType.BUTTON).find_all()
+window.child(ControlType.TEXT, name=Contains("saved")).exists()
+
+second = window.child(ControlType.BUTTON, found_index=1).find(wait=Poll(timeout=10))
+second.invoke()
+```
+
+## Applications and lifecycle
+
+`Application` scopes locators to one logical app and reads its current process
+at resolution time, so static POM locators survive restarts after `attach()`.
+`window()` targets top-level windows. `attach()` accepts a pid, a `Popen`-like
+object, or an image path/name, and guards against pid reuse.
+
+```python
+from juia import Application, ControlType
+
+app = Application()
+
+
+class LoginPage:
+    window = app.window(name="MyApp")
+    username = window.child(ControlType.EDIT, automation_id="username")
+    sign_in = window.child(ControlType.BUTTON, name="Sign in")
+
+
+app.start(r"C:\Path\To\MyApp.exe")
+LoginPage.username.find().value = "alice"
+LoginPage.sign_in.find().invoke()
+app.close()  # WM_CLOSE all windows, then kill if needed
+```
+
+`close()`, `kill()`, `is_running()`, `wait_for_exit()`, and `exit_code` act on
+the current attachment.
+
+## Typed controls and patterns
+
+`Button`, `TextBox`, `CheckBox`, `Window`, and `Slider` add control-specific
+methods; other control types stay generic `Element`s. Patterns are available
+through `element.patterns` (`invoke`, `value`, `toggle`, `range_value`), with
+`supported()` and `supports(PatternId)`.
+
+```python
+from juia import Button, CheckBox, ControlType, Slider, TextBox
+
+button: Button = window.child(ControlType.BUTTON, name="OK").find()
+button.invoke()
+
+name: TextBox = window.child(ControlType.EDIT, automation_id="name").find()
+name.value = "alice"
+
+remember: CheckBox = window.child(ControlType.CHECK_BOX, name="Remember").find()
+remember.toggle()
+
+volume: Slider = window.child(ControlType.SLIDER, name="Volume").find()
+volume.value = 75
+```
+
+## Properties
+
+`element.properties` provides typed property access. Unsupported properties raise
+`PropertyNotSupportedError`; `get(id)` is the non-raising escape hatch, and
+`supported()` lists available ids.
+
+```python
+from juia import PropertyId
+
+element = window.child(ControlType.BUTTON, name="OK").find()
+print(element.name, element.is_enabled)
+print(element.bounding_rectangle, element.clickable_point())
+print(element.properties.get(PropertyId.FULL_DESCRIPTION))
+```
+
+## Waiting
+
+`wait_until()` polls a live element, `wait_until_gone()` waits for a stale
+handle, and `wait_until_responsive()` probes the nearest ancestor window.
+Timeouts raise `WaitTimeoutError`.
+
+```python
+from juia import Poll
+
+element.wait_until(lambda e: e.is_enabled, timeout=10)
+element.wait_until_gone()
+window.child(ControlType.DOCUMENT).find(wait=Poll(timeout=20))
+```
+
+## Mouse and keyboard
+
+Physical mouse actions use the element's clickable point: click, double-click,
+right-click, hover, drag, and wheel scroll. They do not focus first; call
+`focus()` explicitly when needed. Keyboard input is `SendInput`-based; chords are
+atomic, and `Element.enter()` focuses and optionally clears first. The `mouse`
+and `keyboard` modules also expose raw screen/global input.
+
+```python
+from juia import Key, KeySequence, Point, WheelDirection, keyboard
+
+button = window.child(ControlType.BUTTON, name="OK").find()
+button.click()
+button.hover()
+button.scroll(WheelDirection.DOWN, lines=3)
+button.drag_to(Point(800, 600))
+
+text = window.child(ControlType.EDIT, automation_id="name").find()
+text.enter_text("Hello")
+text.enter(KeySequence().chord(Key.CONTROL, Key.KEY_A).text("replacement"))
+
+keyboard.hotkey(Key.CONTROL, Key.KEY_S)
+```
+
+juia enables Per-Monitor V2 DPI awareness at import, so all geometry is in
+physical pixels.
+
+## Introspection and screenshots
+
+`details()` dumps one element; `print_subtree()` and `collect_subtree()` inspect
+the live tree. `take_screenshot()` captures an element as a Pillow image, while
+`draw_bounding_rectangle()` and `draw_click_point()` highlight it for debugging.
+
+```python
+from juia import Color
+
+button = window.child(ControlType.BUTTON, name="OK").find()
+print(button.details())
+button.draw_bounding_rectangle(Color.RED)
+button.draw_click_point(Color.BLUE)
+
+window.find().print_subtree(max_depth=3)
+window.find().take_screenshot().save("myapp.png")
+```
+
+## Entry points and navigation
+
+`Element.from_point()`, `from_handle()`, and `focused()` enter the tree from
+outside a locator. `parent()` walks up; `as_locator()` searches beneath a live
+element.
+
+```python
+from juia import Element
+
+Element.focused()
+Element.from_point(500, 300)
+window_element = Element.from_handle(hwnd)
+window_element.parent()
+window_element.as_locator().child(ControlType.BUTTON, name="OK").find().invoke()
+```
+
+## Errors and logging
+
+Domain failures derive from `JuiaError`. `ElementNotFoundError` means a search
+matched nothing; `ElementNotAvailableError` means a resolved handle went stale.
+Logging uses stdlib `logging` under `juia.*`, is silent until configured, and
+emits at DEBUG. COM uses one connection per thread, so pass locators rather than
+live elements between threads.
+
+```python
+import logging
+
+from juia import ElementNotFoundError, JuiaError
+
+logging.getLogger("juia").setLevel(logging.DEBUG)
+
+try:
+    window.child(ControlType.BUTTON, name="Missing").find()
+except ElementNotFoundError:
+    ...
+except JuiaError:
+    ...
+```
