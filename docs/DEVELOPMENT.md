@@ -1,9 +1,17 @@
 # Development notes
 
-Behaviour and environment notes that fall outside the normal API: Windows
-Sandbox limitations, and how Chromium-based content appears to UI Automation.
+## Tooling
 
-## Windows Sandbox
+- `uv` for project management
+- `ty` for type checking
+- `ruff` for linting/formatting
+- `pytest` for tests
+- Current Python version: `3.14`
+- The E2E tests require Microsoft Edge.
+
+## Notes on Specific Setups
+
+### Windows Sandbox
 
 Windows Sandbox reports UIA `ProcessId = 0` for every element (the Win32 window
 owner still reports the real pid). Process-scoped queries therefore match
@@ -23,7 +31,7 @@ if window.process_id != pid.value:
     ...  # UIA process ids are hidden; process-scoped locators cannot match.
 ```
 
-## WebView / Chromium content (Edge, WebView2)
+### WebView / Chromium content (Edge, WebView2)
 
 Applications built on Chromium -- Microsoft Edge and any native app hosting a
 **WebView2** control -- expose their *web page* content to UI Automation

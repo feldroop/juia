@@ -44,15 +44,6 @@ LoginPage.sign_in.find().invoke()
 
 More examples can be found in [`examples/`](examples/README.md).
 
-## Development 💻
-
-- `uv` for project management
-- `ty` for type checking
-- `ruff` for linting/formatting
-- `pytest` for tests
-- Current Python version: `3.14`
-- The E2E tests require Microsoft Edge.
-
 ## License ⚖️
 
 MIT
