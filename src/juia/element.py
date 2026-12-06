@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Self
 
 from PIL import ImageGrab
 
-from juia import keyboard, mouse
+from juia import draw, keyboard, mouse
 from juia._com.dpi import per_monitor_dpi_aware
 from juia._com.uia import NativeElement, Uia, control_type_of
 from juia.conditions import Criteria
@@ -219,6 +219,74 @@ class Element:
     def right_click(self, *, offset: Point | tuple[int, int] | None = None) -> None:
         """Physically right-click this element (see :meth:`click`)."""
         mouse.right_click(self._click_point(offset))
+
+    # -- Debugging visuals ----------------------------------------------------
+
+    def draw_outline(
+        self,
+        color: draw.Color = draw.Color.GREEN,
+        *,
+        thickness: int = 5,
+    ) -> None:
+        """Draw a colored outline around this element on the screen.
+
+        A debugging aid: draws a hollow rectangle around the element's bounding
+        rectangle via GDI. The drawing is **ephemeral** -- it persists until the
+        screen region is repainted, which can happen at any time. Call
+        ``time.sleep()`` afterwards if you want to pause, but be aware the
+        outline may vanish earlier.
+
+        :param color: The outline color (defaults to green).
+        :param thickness: The outline width in pixels (default 5).
+
+        :raises ElementNotAvailableError: If the element has gone stale.
+        :raises ValueError: If the bounding rectangle is empty.
+
+        .. note:: DPI handling.  The bounding rectangle is read under
+           **thread-level** per-monitor DPI awareness (Win10 1607+) so that
+           UIA returns physical-pixel coordinates matching the screen DC's
+           physical-pixel coordinate space.  Without this, a DPI-unaware
+           process gets logical coordinates while GDI draws at physical
+           resolution -- the outline would be misaligned on high-DPI displays.
+           Thread-scoped; no effect on the host process's DPI manifest.
+        """
+        with per_monitor_dpi_aware():
+            rect = self.bounding_rectangle
+        if rect.width <= 0 or rect.height <= 0:
+            raise ValueError(f"Element has an empty bounding rectangle: {rect!r}.")
+        draw.draw_outline(rect, color, thickness=thickness)
+
+    def draw_point(
+        self,
+        color: draw.Color = draw.Color.RED,
+        *,
+        radius: int = 10,
+        offset: Point | tuple[int, int] | None = None,
+    ) -> None:
+        """Draw a filled circle at the point a click would land on.
+
+        A debugging aid for visualizing click positions. By default marks the
+        element's :meth:`clickable_point`; pass ``offset`` to mark a point
+        relative to the top-left corner of the bounding rectangle instead (this
+        mirrors :meth:`click`'s ``offset`` parameter, and raises
+        :class:`ValueError` if the offset is outside the rectangle).
+
+        The drawing is **ephemeral** -- it persists until the screen region is
+        repainted.
+
+        :param color: The fill color (defaults to red).
+        :param radius: The circle radius in pixels (default 10).
+        :param offset: A point relative to the bounding-rectangle top-left, or
+            ``None`` (default) to use the clickable point.
+
+        :raises ElementNotAvailableError: If the element has gone stale.
+        :raises NoClickablePointError: If the element has no clickable point and
+            an empty bounding rectangle (only when ``offset is None``).
+        :raises ValueError: If ``offset`` is outside the bounding rectangle.
+        """
+        with per_monitor_dpi_aware():
+            point = self._click_point(offset)
+        draw.draw_point(point, color, radius=radius)
 
     # -- Focus & keyboard input ----------------------------------------------
 

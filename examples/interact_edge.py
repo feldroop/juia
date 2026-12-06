@@ -20,7 +20,7 @@ Run it with the project's virtual environment::
 import time
 
 from edge import edge_window, launch_edge
-from juia import ControlType, Key, KeySequence, Poll
+from juia import Color, ControlType, Key, KeySequence, Poll
 
 #: Edge can be slow to start in some environments; poll generously for any
 #: element we wait on.
@@ -76,6 +76,7 @@ def main() -> None:
         print("\n1. Physical click on 'Click me' button (watch the cursor!)")
         _pause("locating the button")
         button = click_me_btn.find()
+        button.draw_outline(Color.RED, thickness=10)
         _pause("clicking it")
         button.click()
         _pause("button should now read 'Clicked 1'")
@@ -90,13 +91,14 @@ def main() -> None:
         clicked.invoke()
         _pause("button should now read 'Clicked 2'")
         clicked = document_locator.child(ControlType.BUTTON, name="Clicked 2").find()
+        clicked.draw_point(color=Color.BLUE, radius=20)
         print(f"   Button name is now: {clicked.name!r}")
 
         # -- 3. Keyboard typing into the text field --------------------------
         print("\n3. Type text into the input field (watch the keystrokes!)")
         _pause("locating the input field")
         edit = document_locator.child(ControlType.EDIT, name="demo-input").find()
-
+        edit.draw_outline()
         _pause("typing 'Hello from juia!'")
         edit.enter_text("Hello from juia!")
         _pause("text should now be in the field")

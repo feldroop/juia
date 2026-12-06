@@ -1,8 +1,9 @@
 """juia: a modern, statically-typed Windows UI Automation library."""
 
-from juia import keyboard, mouse
+from juia import draw, keyboard, mouse
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
 from juia.controls import Button, CheckBox, TextBox, Window
+from juia.draw import Color
 from juia.element import Element
 from juia.enums import (
     ControlType,
@@ -42,6 +43,7 @@ from juia.timing import (
 __all__ = [
     "Button",
     "CheckBox",
+    "Color",
     "ComCallError",
     "Contains",
     "ControlType",
@@ -80,6 +82,7 @@ __all__ = [
     "default_find_all_wait",
     "default_find_wait",
     "desktop",
+    "draw",
     "keyboard",
     "mouse",
     "render_subtree",
