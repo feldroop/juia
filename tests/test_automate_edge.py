@@ -327,3 +327,18 @@ def test_edge_focused_round_trips_after_focus() -> None:
             lambda el: el == edit,
         )
         assert focused == edit
+
+
+def test_edge_window_is_responsive() -> None:
+    """Element.wait_until_responsive() succeeds against a real Edge window.
+
+    Resolves the Edge window (which has a real HWND), then probes its
+    responsiveness via SendMessageTimeout(WM_NULL). A freshly-launched, idle
+    Edge window should process WM_NULL well within the default 1s timeout.
+    """
+    with edge():
+        window = _edge_window_locator().find(wait=WAIT)
+        assert window.native_window_handle != 0
+
+        # Should not raise: Edge is a normal, responsive window.
+        window.wait_until_responsive()

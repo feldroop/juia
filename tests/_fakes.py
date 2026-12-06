@@ -92,6 +92,9 @@ class FakeUia:
         self.find_all_calls += 1
         return self._results
 
+    def get_parent(self, element: object) -> object | None:
+        return None
+
     # -- Element property access --------------------------------------------
 
     def get_property(self, element: dict[object, object], property_id: PropertyId) -> object:

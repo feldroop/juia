@@ -19,6 +19,7 @@ from PIL import ImageGrab
 from juia import draw, keyboard, mouse
 from juia._com.dpi import per_monitor_dpi_aware
 from juia._com.uia import NativeElement, Uia, control_type_of
+from juia._com.win32 import SMTO_NORMAL, WM_NULL, send_message_timeout
 from juia.conditions import Criteria
 from juia.enums import ControlType, PatternId, PropertyId, TreeScope
 from juia.exceptions import (
@@ -493,6 +494,57 @@ class Element:
             if time.perf_counter() >= deadline:
                 raise WaitTimeoutError(f"Element {self!r} still available after {timeout}s.")
             time.sleep(interval)
+
+    def wait_until_responsive(self, *, timeout: float = 1.0) -> None:
+        """Wait until this element's window is responsive (pumping messages).
+
+        Sends a ``WM_NULL`` message via ``SendMessageTimeout`` with
+        ``SMTO_NORMAL`` -- the canonical Win32 responsiveness probe -- to the
+        nearest ancestor (including self) that has a native window handle. If
+        the message is processed within ``timeout`` seconds, returns normally;
+        otherwise raises :class:`WaitTimeoutError`.
+
+        Most UIA elements (e.g. a button inside a window) have no HWND of their
+        own, so this walks up the ControlView tree (via ``GetParentElement``)
+        until it finds an ancestor with a non-zero ``NativeWindowHandle``. If
+        none is found -- e.g. the element is the desktop root -- raises
+        :class:`ValueError`.
+
+        Mirrors FlaUI's ``Wait.UntilResponsive(element, timeout)`` but raises
+        on timeout (juia convention) rather than returning ``bool``.
+
+        :param timeout: Seconds to wait for the window to respond (default 1.0).
+        :raises WaitTimeoutError: If the window did not process ``WM_NULL``
+            within ``timeout`` seconds (timed out or is hung).
+        :raises ValueError: If neither this element nor any ancestor exposes a
+            native window handle (nothing to probe).
+        """
+        hwnd = self._find_responsive_handle()
+        ret = send_message_timeout(hwnd, WM_NULL, 0, 0, SMTO_NORMAL, int(timeout * 1000))
+        if not ret:
+            raise WaitTimeoutError(
+                f"Element {self!r} (hwnd={hwnd}) not responsive within {timeout}s."
+            )
+
+    def _find_responsive_handle(self) -> int:
+        """Return the nearest ancestor's HWND, or raise ``ValueError``.
+
+        Walks up the ControlView tree (self first) until an element with a
+        non-zero ``NativeWindowHandle`` is found. Raises ``ValueError`` if the
+        walk reaches the desktop root without finding one.
+        """
+        native = self._native
+        while True:
+            handle = int(self._uia.get_property(native, PropertyId.NATIVE_WINDOW_HANDLE))
+            if handle:
+                return handle
+            parent = self._uia.get_parent(native)
+            if parent is None:
+                raise ValueError(
+                    f"Element {self!r} and its ancestors have no native window handle; "
+                    "cannot probe responsiveness."
+                )
+            native = parent
 
     # -- Searching beneath this element --------------------------------------
 

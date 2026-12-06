@@ -65,6 +65,8 @@ class Uia(Protocol):
         self, element: NativeElement, scope: TreeScope, condition: NativeCondition
     ) -> list[NativeElement]: ...
 
+    def get_parent(self, element: NativeElement) -> NativeElement | None: ...
+
     # -- Element property access --------------------------------------------
 
     def get_property(self, element: NativeElement, property_id: PropertyId) -> NativeValue: ...
@@ -165,6 +167,24 @@ class _Uia:
     ) -> list[NativeElement]:
         array = com_call(lambda: element.FindAll(int(scope), condition))
         return [com_call(lambda i=i: array.GetElement(i)) for i in range(array.Length)]
+
+    # -- Tree walking --------------------------------------------------------
+
+    def get_parent(self, element: NativeElement) -> NativeElement | None:
+        """Return the parent of ``element`` in the ControlView, or ``None``.
+
+        Wraps ``IUIAutomationTreeWalker::GetParentElement`` on the ControlView
+        walker (the same walker FlaUI uses for its responsiveness check). The
+        root element's parent is itself per the COM API, so callers walking up
+        to find a window handle should stop when the element stops changing.
+        """
+        walker = com_call(self._iuia.ControlViewWalker)
+        parent = com_call(lambda: walker.GetParentElement(element))
+        # The walker returns the root's parent as the root itself; detect that
+        # by comparison so callers can terminate the walk cleanly.
+        if com_call(lambda: self._iuia.CompareElements(parent, element)):
+            return None
+        return parent
 
     # -- Element property access ---------------------------------------------
 
