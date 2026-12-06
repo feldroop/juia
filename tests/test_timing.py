@@ -1,8 +1,12 @@
-"""Unit tests for the wait strategies (no COM required)."""
+"""Unit tests for the wait strategies and timing primitives (no COM required)."""
 
 import time
 
-from juia.timing import FixedDelay, NoWait, Poll
+from juia.timing import (
+    FixedDelay,
+    NoWait,
+    Poll,
+)
 
 
 def test_no_wait_produces_once() -> None:

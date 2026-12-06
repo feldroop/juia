@@ -6,6 +6,12 @@ rather than baking the behaviour into the elements themselves. Both
 :meth:`Locator.find_all <juia.locator.Locator.find_all>` accept a
 ``wait=`` argument, so the polling/delay behaviour is fully customizable per
 call (or globally via :data:`default_find_wait` / :data:`default_find_all_wait`).
+
+Element-level waits (:meth:`~juia.element.Element.wait_until`,
+:meth:`~juia.element.Element.wait_until_gone`) poll a live element's state;
+they take a plain :class:`ElementCondition` (any
+``Callable[[Element], bool]``) plus a couple of built-in conditions
+(:class:`IsEnabled`, :class:`HasValue`, :class:`HasName`) for the common cases.
 """
 
 import time

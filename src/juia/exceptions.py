@@ -33,6 +33,11 @@ class NoClickablePointError(JuiaError):
     """The element does not expose a clickable point."""
 
 
+class WaitTimeoutError(JuiaError):
+    """A :meth:`~juia.element.Element.wait_until` condition was not satisfied
+    within the timeout."""
+
+
 class UiaTimeoutError(JuiaError):
     """A UIA operation timed out."""
 

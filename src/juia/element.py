@@ -21,14 +21,21 @@ from juia._com.dpi import per_monitor_dpi_aware
 from juia._com.uia import NativeElement, Uia, control_type_of
 from juia.conditions import Criteria
 from juia.enums import ControlType, Key, PatternId, PropertyId, TreeScope
-from juia.exceptions import NoClickablePointError, PatternNotSupportedError
+from juia.exceptions import (
+    ElementNotAvailableError,
+    NoClickablePointError,
+    PatternNotSupportedError,
+    WaitTimeoutError,
+)
 from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
 from juia.mouse import MouseButton
 from juia.patterns.registry import Patterns
 from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
+from juia.timing import Poll
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from typing import TextIO
 
     from PIL import Image
@@ -269,6 +276,66 @@ class Element:
         # clear_before is None: clear iff ValuePattern is supported.
         if supports_value:
             patterns.value.set_value("")
+
+    # -- Waiting on element state --------------------------------------------
+
+    def wait_until(
+        self,
+        condition: Callable[[Element], bool],
+        *,
+        timeout: float = 5.0,
+        interval: float = 0.1,
+    ) -> None:
+        """Poll ``condition(self)`` until it returns ``True`` or ``timeout`` elapses.
+
+        ``condition`` is any ``Callable[[Element], bool]`` -- a built-in
+        (:class:`~juia.timing.IsEnabled`, :class:`~juia.timing.HasValue`,
+        :class:`~juia.timing.HasName`) or a plain lambda for one-off predicates.
+        Each poll reads live properties (nothing is cached), so transient states
+        are visible immediately.
+
+        :raises WaitTimeoutError: If the condition is not satisfied within
+            ``timeout`` seconds.
+        """
+        result = Poll(timeout=timeout, interval=interval).wait_for(
+            lambda: condition(self),
+            lambda satisfied: satisfied,
+        )
+        if not result:
+            raise WaitTimeoutError(
+                f"Condition {condition!r} not satisfied for {self!r} within {timeout}s."
+            )
+
+    def wait_until_gone(
+        self,
+        *,
+        timeout: float = 5.0,
+        interval: float = 0.1,
+    ) -> None:
+        """Poll until this element's handle is no longer available.
+
+        Probes :attr:`~juia.enums.PropertyId.RUNTIME_ID` on the held COM handle
+        each interval; :class:`~juia.exceptions.ElementNotAvailableError` means
+        the element was removed/closed and the wait succeeds.
+
+        .. note:: "Gone" here means the live COM handle is stale. It detects
+           removal of the specific element instance this :class:`Element` wraps;
+           it does *not* check whether *any* element matching a set of criteria
+           still exists (for that, resolve a :class:`~juia.locator.Locator` and
+           check whether ``find_all()`` is empty).
+
+        :raises WaitTimeoutError: If the element is still available after
+            ``timeout`` seconds.
+        """
+        deadline = time.perf_counter() + timeout
+        while True:
+            try:
+                self._uia.get_property(self._native, PropertyId.RUNTIME_ID)
+            except ElementNotAvailableError:
+                return
+            if time.perf_counter() >= deadline:
+                raise WaitTimeoutError(f"Element {self!r} still available after {timeout}s.")
+            time.sleep(interval)
 
     # -- Searching beneath this element --------------------------------------
 

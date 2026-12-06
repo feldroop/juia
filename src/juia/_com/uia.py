@@ -161,5 +161,5 @@ def control_type_of(uia: Uia, element: NativeElement) -> ControlType | None:
     raw = uia.get_property(element, PropertyId.CONTROL_TYPE)
     try:
         return ControlType(int(raw))
-    except ValueError:
+    except TypeError, ValueError:
         return None

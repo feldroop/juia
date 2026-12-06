@@ -19,6 +19,7 @@ from juia.exceptions import (
     NoClickablePointError,
     PatternNotSupportedError,
     UiaTimeoutError,
+    WaitTimeoutError,
 )
 from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence
@@ -67,6 +68,7 @@ __all__ = [
     "TreeScope",
     "UiaTimeoutError",
     "WaitStrategy",
+    "WaitTimeoutError",
     "Window",
     "collect_subtree",
     "default_find_all_wait",
