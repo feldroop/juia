@@ -50,35 +50,35 @@ class TreeNode:
 
 def collect_subtree(
     uia: Uia,
-    native: NativeElement,
+    native_element: NativeElement,
     *,
     max_depth: int | None = DEFAULT_MAX_DEPTH,
 ) -> TreeNode:
-    """Walk the live tree beneath ``native`` and capture it as a :class:`TreeNode`.
+    """Walk the live tree beneath ``native_element`` and capture it as a :class:`TreeNode`.
 
     Descends at most ``max_depth`` levels below the root element; nodes at that
     depth are marked :attr:`TreeNode.truncated` if they still have children.
     ``max_depth=None`` (the default) captures the entire subtree.
     """
-    return _collect(uia, native, depth=0, max_depth=max_depth)
+    return _collect(uia, native_element, depth=0, max_depth=max_depth)
 
 
 def _collect(
     uia: Uia,
-    native: NativeElement,
+    native_element: NativeElement,
     *,
     depth: int,
     max_depth: int | None,
 ) -> TreeNode:
     from juia._com.uia import control_type_of
 
-    name = str(uia.get_property(native, PropertyId.NAME))
-    control_type = control_type_of(uia, native)
-    automation_id = str(uia.get_property(native, PropertyId.AUTOMATION_ID))
-    class_name = str(uia.get_property(native, PropertyId.CLASS_NAME))
+    name = str(uia.get_property(native_element, PropertyId.NAME))
+    control_type = control_type_of(uia, native_element)
+    automation_id = str(uia.get_property(native_element, PropertyId.AUTOMATION_ID))
+    class_name = str(uia.get_property(native_element, PropertyId.CLASS_NAME))
 
     if max_depth is not None and depth >= max_depth:
-        has_children = bool(uia.find_all(native, TreeScope.CHILDREN, uia.true_condition()))
+        has_children = bool(uia.find_all(native_element, TreeScope.CHILDREN, uia.true_condition()))
         return TreeNode(
             name=name,
             control_type=control_type,
@@ -87,9 +87,10 @@ def _collect(
             truncated=has_children,
         )
 
-    child_natives = uia.find_all(native, TreeScope.CHILDREN, uia.true_condition())
+    child_native_elements = uia.find_all(native_element, TreeScope.CHILDREN, uia.true_condition())
     children = tuple(
-        _collect(uia, child, depth=depth + 1, max_depth=max_depth) for child in child_natives
+        _collect(uia, child_native_element, depth=depth + 1, max_depth=max_depth)
+        for child_native_element in child_native_elements
     )
     return TreeNode(
         name=name,

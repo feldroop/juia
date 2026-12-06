@@ -23,14 +23,14 @@ class FakeUia:
         self._clickable = clickable
         self._rect = rect
 
-    def get_clickable_point(self, _native: object) -> tuple[int, int] | None:
+    def get_clickable_point(self, _element: object) -> tuple[int, int] | None:
         return self._clickable
 
-    def get_property(self, _native: object, _property_id: object) -> object:
+    def get_property(self, _element: object, _property_id: object) -> object:
         return self._rect
 
-    def get_property_or_none(self, native: object, property_id: object) -> object:
-        return self.get_property(native, property_id)
+    def get_property_or_none(self, element: object, property_id: object) -> object:
+        return self.get_property(element, property_id)
 
 
 def _element(
@@ -113,7 +113,7 @@ def test_draw_point_offset_bypasses_clickable_point(monkeypatch: pytest.MonkeyPa
     )
 
     class RaisingFakeUia(FakeUia):
-        def get_clickable_point(self, _native: object) -> tuple[int, int] | None:
+        def get_clickable_point(self, _element: object) -> tuple[int, int] | None:
             raise AssertionError("offset must bypass GetClickablePoint")
 
     element = Element(RaisingFakeUia(clickable=None, rect=(100, 200, 100, 50)), {"fake": True})  # ty: ignore[invalid-argument-type]

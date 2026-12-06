@@ -1,5 +1,6 @@
 """Toggle pattern."""
 
+import logging
 from enum import IntEnum
 from typing import TYPE_CHECKING
 
@@ -7,6 +8,9 @@ from juia._com.errors import com_call
 
 if TYPE_CHECKING:
     from juia._com.uia import NativeElement
+    from juia.element import Element
+
+_log = logging.getLogger(__name__)
 
 
 class ToggleState(IntEnum):
@@ -20,13 +24,17 @@ class ToggleState(IntEnum):
 class TogglePattern:
     """Wraps ``IUIAutomationTogglePattern``."""
 
-    def __init__(self, native_pattern: NativeElement) -> None:
-        self._native = native_pattern
+    def __init__(self, native_pattern: NativeElement, element: Element) -> None:
+        self._native_pattern = native_pattern
+        self._element = element
 
     @property
     def toggle_state(self) -> ToggleState:
-        return ToggleState(int(com_call(lambda: self._native.CurrentToggleState)))
+        state = ToggleState(int(com_call(lambda: self._native_pattern.CurrentToggleState)))
+        _log.debug("%s read toggle_state = %s", self._element, state.name)
+        return state
 
     def toggle(self) -> None:
         """Cycle the control to its next toggle state."""
-        com_call(self._native.Toggle)
+        _log.debug("%s toggle()", self._element)
+        com_call(self._native_pattern.Toggle)

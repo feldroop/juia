@@ -15,7 +15,7 @@ def test_chord_appends_one_step() -> None:
     seq = KeySequence().chord(Key.CONTROL, Key.KEY_C)
     assert len(seq.steps) == 1
     assert isinstance(seq.steps[0], _ChordStep)
-    assert seq.steps[0].keys == (int(Key.CONTROL), int(Key.KEY_C))
+    assert seq.steps[0].keys == (Key.CONTROL, Key.KEY_C)
 
 
 def test_text_appends_one_step() -> None:
@@ -29,7 +29,7 @@ def test_keys_appends_one_step() -> None:
     seq = KeySequence().keys(Key.ENTER, Key.TAB)
     assert len(seq.steps) == 1
     assert isinstance(seq.steps[0], _KeysStep)
-    assert seq.steps[0].keys == (int(Key.ENTER), int(Key.TAB))
+    assert seq.steps[0].keys == (Key.ENTER, Key.TAB)
 
 
 def test_chaining_appends_steps() -> None:
@@ -69,8 +69,20 @@ def test_text_appends_to_existing() -> None:
     assert isinstance(seq.steps[1], _TextStep)
 
 
-def test_keys_are_converted_to_int() -> None:
+def test_keys_are_stored_as_enum_members() -> None:
     seq = KeySequence().chord(Key.CONTROL, Key.KEY_C)
     step = seq.steps[0]
     assert isinstance(step, _ChordStep)
-    assert all(isinstance(k, int) for k in step.keys)
+    assert all(isinstance(k, Key) for k in step.keys)
+
+
+def test_raw_vk_codes_are_coerced_to_key_members() -> None:
+    seq = KeySequence().chord(0x11, 0x43)
+    step = seq.steps[0]
+    assert isinstance(step, _ChordStep)
+    assert step.keys == (Key.CONTROL, Key.KEY_C)
+
+
+def test_unknown_vk_code_is_rejected() -> None:
+    with pytest.raises(ValueError, match="is not a valid Key"):
+        KeySequence().keys(0x99)

@@ -17,11 +17,14 @@ Run it with the project's virtual environment::
     python examples/interact_edge.py
 """
 
+import logging
 import time
 
 from edge import edge_window, launch_edge
 from juia import Color, ControlType, Key, KeySequence, Poll
 
+logging.basicConfig(level=logging.DEBUG)
+logging.getLogger("comtypes").setLevel(logging.WARNING)
 #: Edge can be slow to start in some environments; poll generously for any
 #: element we wait on.
 WAIT = Poll(timeout=10.0)

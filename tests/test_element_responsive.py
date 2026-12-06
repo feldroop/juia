@@ -12,10 +12,10 @@ from juia.enums import PropertyId
 from juia.exceptions import WaitTimeoutError
 
 
-class _Native:
+class _NativeElement:
     """A fake native element with an HWND and an optional parent."""
 
-    def __init__(self, hwnd: int = 0, parent: _Native | None = None) -> None:
+    def __init__(self, hwnd: int = 0, parent: _NativeElement | None = None) -> None:
         self.hwnd = hwnd
         self.parent = parent
 
@@ -30,15 +30,15 @@ class FakeUia:
     def __init__(self) -> None:
         self.smt_calls: list[tuple[int, int, int, int, int, int]] = []
 
-    def get_property(self, element: _Native, property_id: PropertyId) -> object:
+    def get_property(self, element: _NativeElement, property_id: PropertyId) -> object:
         if property_id == PropertyId.NATIVE_WINDOW_HANDLE:
             return element.hwnd
         return None
 
-    def get_property_or_none(self, element: _Native, property_id: PropertyId) -> object:
+    def get_property_or_none(self, element: _NativeElement, property_id: PropertyId) -> object:
         return self.get_property(element, property_id)
 
-    def get_parent(self, element: _Native) -> _Native | None:
+    def get_parent(self, element: _NativeElement) -> _NativeElement | None:
         return element.parent
 
 
@@ -70,7 +70,7 @@ def _patch_smt(
 
 def test_uses_own_hwnd_directly(monkeypatch: pytest.MonkeyPatch) -> None:
     uia = FakeUia()
-    element = Element(uia, _Native(hwnd=12345))  # ty: ignore[invalid-argument-type]
+    element = Element(uia, _NativeElement(hwnd=12345))  # ty: ignore[invalid-argument-type]
     _patch_smt(monkeypatch, uia, return_value=1)
 
     element.wait_until_responsive(timeout=2.0)
@@ -87,7 +87,7 @@ def test_uses_own_hwnd_directly(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_default_timeout_is_one_second(monkeypatch: pytest.MonkeyPatch) -> None:
     uia = FakeUia()
-    element = Element(uia, _Native(hwnd=1))  # ty: ignore[invalid-argument-type]
+    element = Element(uia, _NativeElement(hwnd=1))  # ty: ignore[invalid-argument-type]
     _patch_smt(monkeypatch, uia, return_value=1)
 
     element.wait_until_responsive()
@@ -101,9 +101,9 @@ def test_default_timeout_is_one_second(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_walks_up_to_ancestor_with_hwnd(monkeypatch: pytest.MonkeyPatch) -> None:
     # button (no hwnd) -> pane (no hwnd) -> window (hwnd=999)
-    window = _Native(hwnd=999)
-    pane = _Native(parent=window)
-    button = _Native(parent=pane)
+    window = _NativeElement(hwnd=999)
+    pane = _NativeElement(parent=window)
+    button = _NativeElement(parent=pane)
     uia = FakeUia()
     element = Element(uia, button)  # ty: ignore[invalid-argument-type]
     _patch_smt(monkeypatch, uia, return_value=1)
@@ -120,8 +120,8 @@ def test_raises_value_error_when_no_ancestor_has_hwnd(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # A chain with no HWNDs: desktop-like root whose parent is None.
-    root = _Native()
-    child = _Native(parent=root)
+    root = _NativeElement()
+    child = _NativeElement(parent=root)
     uia = FakeUia()
     element = Element(uia, child)  # ty: ignore[invalid-argument-type]
     _patch_smt(monkeypatch, uia, return_value=1)
@@ -140,7 +140,7 @@ def test_raises_wait_timeout_error_on_zero_return(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     uia = FakeUia()
-    element = Element(uia, _Native(hwnd=42))  # ty: ignore[invalid-argument-type]
+    element = Element(uia, _NativeElement(hwnd=42))  # ty: ignore[invalid-argument-type]
     _patch_smt(monkeypatch, uia, return_value=0)
 
     with pytest.raises(WaitTimeoutError, match="not responsive"):
@@ -151,7 +151,7 @@ def test_raises_wait_timeout_error_on_zero_return(
 
 def test_returns_normally_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
     uia = FakeUia()
-    element = Element(uia, _Native(hwnd=7))  # ty: ignore[invalid-argument-type]
+    element = Element(uia, _NativeElement(hwnd=7))  # ty: ignore[invalid-argument-type]
     _patch_smt(monkeypatch, uia, return_value=1)
 
     # Should not raise.

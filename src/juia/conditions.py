@@ -19,7 +19,8 @@ expressed natively (regex).
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+from enum import Enum
 from typing import TYPE_CHECKING, Protocol
 
 from juia.enums import ControlType, PropertyConditionFlags, PropertyId
@@ -128,6 +129,31 @@ class Criteria:
     process_id: int | None = None
     native_window_handle: int | None = None
     found_index: int | None = None
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({self})"
+
+    def __str__(self) -> str:
+        """The set constraints without the wrapper, e.g. ``control_type=BUTTON, name='OK'``.
+
+        The shared readable form: what :class:`~juia.element.Element` and
+        :class:`~juia.locator.Locator` reprs and the find-error messages show.
+        """
+        return ", ".join(
+            f"{f.name}={self._repr_value(getattr(self, f.name))}"
+            for f in fields(self)
+            if getattr(self, f.name) is not None
+        )
+
+    @staticmethod
+    def _repr_value(value: object) -> str:
+        """Enum members by name (``BUTTON``), everything else by repr."""
+        return value.name if isinstance(value, Enum) else repr(value)
+
+    @property
+    def is_empty(self) -> bool:
+        """Whether no constraint is set (matches every element)."""
+        return all(getattr(self, f.name) is None for f in fields(self))
 
     def to_native(self, uia: ConditionBuilder) -> NativeCondition:
         """Build the combined native condition from all kwargs."""

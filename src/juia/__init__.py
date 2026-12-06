@@ -1,5 +1,7 @@
 """juia: a modern, statically-typed Windows UI Automation library."""
 
+import logging
+
 from juia import draw, keyboard, mouse
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
 from juia.controls import Button, CheckBox, TextBox, Window
@@ -53,6 +55,10 @@ from juia.timing import (
     default_find_all_wait,
     default_find_wait,
 )
+
+# Satisfy the stdlib's "no valid handler" guidance for
+# applications that do not configure logging.
+logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
     "AnnotationType",

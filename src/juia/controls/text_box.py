@@ -13,6 +13,7 @@ class TextBox(Element):
 
     @value.setter
     def value(self, text: str) -> None:
+        """Set the value synchronously via ``ValuePattern.SetValue``."""
         self.patterns.value.set_value(text)
 
     @property

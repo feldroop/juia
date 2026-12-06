@@ -13,7 +13,8 @@ from juia.patterns.toggle import TogglePattern
 from juia.patterns.value import ValuePattern
 
 if TYPE_CHECKING:
-    from juia._com.uia import NativeElement, Uia
+    from juia._com.uia import NativeElement
+    from juia.element import Element
 
 # Interface names to QueryInterface for each pattern.
 _INVOKE_IFACE = "IUIAutomationInvokePattern"
@@ -24,12 +25,13 @@ _TOGGLE_IFACE = "IUIAutomationTogglePattern"
 class Patterns:
     """Accessor exposing an element's patterns as typed capability objects."""
 
-    def __init__(self, uia: Uia, native_element: NativeElement) -> None:
-        self._uia = uia
-        self._native = native_element
+    def __init__(self, element: Element) -> None:
+        self._element = element
+        self._uia = element._uia
+        self._native_element = element._native_element
 
     def _acquire(self, pattern_id: PatternId, interface_name: str) -> NativeElement | None:
-        native_pattern = self._uia.get_pattern(self._native, pattern_id)
+        native_pattern = self._uia.get_pattern(self._native_element, pattern_id)
         if native_pattern is None:
             return None
         return self._uia.query_pattern_interface(native_pattern, interface_name)
@@ -51,18 +53,18 @@ class Patterns:
         Wraps ``IUIAutomation::PollForPotentialSupportedPatterns``. Custom
         pattern ids (not in :class:`~juia.enums.PatternId`) are filtered out.
         """
-        return self._uia.get_supported_patterns(self._native)
+        return self._uia.get_supported_patterns(self._native_element)
 
     # -- Typed accessors -----------------------------------------------------
 
     @property
     def invoke(self) -> InvokePattern:
-        return InvokePattern(self._require(PatternId.INVOKE, _INVOKE_IFACE))
+        return InvokePattern(self._require(PatternId.INVOKE, _INVOKE_IFACE), self._element)
 
     @property
     def value(self) -> ValuePattern:
-        return ValuePattern(self._require(PatternId.VALUE, _VALUE_IFACE))
+        return ValuePattern(self._require(PatternId.VALUE, _VALUE_IFACE), self._element)
 
     @property
     def toggle(self) -> TogglePattern:
-        return TogglePattern(self._require(PatternId.TOGGLE, _TOGGLE_IFACE))
+        return TogglePattern(self._require(PatternId.TOGGLE, _TOGGLE_IFACE), self._element)

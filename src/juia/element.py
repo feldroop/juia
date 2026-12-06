@@ -10,6 +10,7 @@ add control-specific capabilities. Property reads always hit COM live; nothing i
 memoized, so values reflect the current UI state.
 """
 
+import logging
 import sys
 import time
 from typing import TYPE_CHECKING, Self
@@ -37,6 +38,9 @@ from juia.properties import Properties
 from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
 from juia.timing import Poll
 
+_log = logging.getLogger(__name__)
+
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from typing import TextIO
@@ -50,11 +54,18 @@ if TYPE_CHECKING:
 class Element:
     """A live UI Automation element and base class for typed controls."""
 
-    def __init__(self, uia: Uia, native_element: NativeElement) -> None:
+    def __init__(
+        self,
+        uia: Uia,
+        native_element: NativeElement,
+        *,
+        criteria: Criteria | None = None,
+    ) -> None:
         self._uia = uia
         self._native_element = native_element
-        self._patterns = Patterns(uia, native_element)
-        self._properties = Properties(uia, native_element)
+        self._criteria = criteria
+        self._patterns = Patterns(self)
+        self._properties = Properties(self)
 
     # -- Element resolution from external sources ---------------------------
 
@@ -74,9 +85,10 @@ class Element:
         """
         from juia._com.uia import _Uia
 
+        _log.debug("Element.from_point(x=%d, y=%d)", x, y)
         uia = _Uia()
-        native = uia.element_from_point(x, y)
-        return cls._wrap(uia, native)
+        native_element = uia.element_from_point(x, y)
+        return cls._wrap(uia, native_element)
 
     @classmethod
     def from_handle(cls, hwnd: int) -> Element:
@@ -91,9 +103,10 @@ class Element:
         """
         from juia._com.uia import _Uia
 
+        _log.debug("Element.from_handle(hwnd=0x%X)", hwnd)
         uia = _Uia()
-        native = uia.element_from_handle(hwnd)
-        return cls._wrap(uia, native)
+        native_element = uia.element_from_handle(hwnd)
+        return cls._wrap(uia, native_element)
 
     @classmethod
     def focused(cls) -> Element:
@@ -105,18 +118,31 @@ class Element:
         """
         from juia._com.uia import _Uia
 
+        _log.debug("Element.focused()")
         uia = _Uia()
-        native = uia.focused_element()
-        return cls._wrap(uia, native)
+        native_element = uia.focused_element()
+        return cls._wrap(uia, native_element)
 
     @staticmethod
-    def _wrap(uia: Uia, native: NativeElement) -> Element:
+    def _wrap(uia: Uia, native_element: NativeElement) -> Element:
         """Wrap a native element in its typed control class, or a generic Element."""
         from juia._com.uia import control_type_of
         from juia.controls.registry import control_class_for
 
-        element_cls = control_class_for(control_type_of(uia, native))
-        return element_cls(uia, native)
+        element_cls = control_class_for(control_type_of(uia, native_element))
+        return element_cls(uia, native_element)
+
+    def __repr__(self) -> str:
+        """A readable, zero-COM identity, e.g. ``Button(control_type=BUTTON, name='OK')``.
+
+        Composed purely from the criteria that resolved this element (in-hand
+        data), so it also works once the element has gone stale. This is the
+        string log records use.
+        """
+        cls = type(self).__name__
+        if self._criteria and not self._criteria.is_empty:
+            return f"{cls}({self._criteria})"
+        return cls
 
     # -- Properties ----------------------------------------------------------
 
@@ -277,6 +303,12 @@ class Element:
             rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
             raise ValueError(f"Element has an empty bounding rectangle: {rect!r}.")
+        _log.debug(
+            "%s take_screenshot rect=%s layered_windows=%s",
+            self,
+            rect,
+            include_layered_windows,
+        )
         return ImageGrab.grab(
             bbox=rect.to_int_box(),
             include_layered_windows=include_layered_windows,
@@ -343,9 +375,17 @@ class Element:
 
         This does **not** focus the element first -- call :meth:`focus` explicitly
         if the target needs focus. For a lightweight, cursor-free action, prefer
-        the control's pattern method (e.g. :meth:`Button.invoke`).
+        the pattern method (e.g. :meth:`Button.invoke`).
         """
-        mouse.click(button, self._click_point(offset))
+        point = self._click_point(offset)
+        _log.debug(
+            "%s click button=%s offset=%s point=%s",
+            self,
+            button.name,
+            offset,
+            point,
+        )
+        mouse.click(button, point)
 
     def double_click(
         self,
@@ -354,11 +394,26 @@ class Element:
         offset: Point | tuple[int, int] | None = None,
     ) -> None:
         """Physically double-click this element (see :meth:`click`)."""
-        mouse.double_click(button, self._click_point(offset))
+        point = self._click_point(offset)
+        _log.debug(
+            "%s double_click button=%s offset=%s point=%s",
+            self,
+            button.name,
+            offset,
+            point,
+        )
+        mouse.double_click(button, point)
 
     def right_click(self, *, offset: Point | tuple[int, int] | None = None) -> None:
         """Physically right-click this element (see :meth:`click`)."""
-        mouse.right_click(self._click_point(offset))
+        point = self._click_point(offset)
+        _log.debug(
+            "%s right_click offset=%s point=%s",
+            self,
+            offset,
+            point,
+        )
+        mouse.right_click(point)
 
     # -- Debugging visuals ----------------------------------------------------
 
@@ -437,6 +492,7 @@ class Element:
         before synthesized keyboard input lands on this element; :meth:`enter`
         and :meth:`enter_text` focus for you.
         """
+        _log.debug("%s focus()", self)
         self._uia.set_focus(self._native_element)
 
     def enter(
@@ -462,20 +518,27 @@ class Element:
         * ``True`` -- clear via ``ValuePattern.SetValue("")``; raise
           :class:`PatternNotSupportedError` if ValuePattern is absent.
         """
-        self.focus()
+        _log.debug(
+            "%s enter sequence=%r clear_before=%s pause=%s",
+            self,
+            sequence,
+            clear_before,
+            pause,
+        )
+        self._uia.set_focus(self._native_element)
         self._maybe_clear(clear_before=clear_before)
 
         effective_pause = keyboard.default_pause if pause is None else pause
         for step in sequence.steps:
             if isinstance(step, _ChordStep):
-                keyboard.hotkey(*(keyboard.Key(k) for k in step.keys), pause=effective_pause)
+                keyboard.hotkey(*step.keys, pause=effective_pause)
             elif isinstance(step, _TextStep):
                 keyboard.type(step.text, pause=effective_pause)
             elif isinstance(step, _KeysStep):
                 for key in step.keys:
                     if effective_pause > 0:
                         time.sleep(effective_pause)
-                    keyboard.tap(keyboard.Key(key), pause=0.0)
+                    keyboard.tap(key, pause=0.0)
 
     def enter_text(
         self,
@@ -537,6 +600,11 @@ class Element:
             lambda: condition(self),
             lambda satisfied: satisfied,
         )
+        _log.debug(
+            "%s wait_until -> %s",
+            self,
+            "satisfied" if result else "unsatisfied",
+        )
         if not result:
             raise WaitTimeoutError(
                 f"Condition {condition!r} not satisfied for {self!r} within {timeout}s."
@@ -568,8 +636,13 @@ class Element:
             try:
                 self._uia.get_property(self._native_element, PropertyId.RUNTIME_ID)
             except ElementNotAvailableError:
+                _log.debug("%s wait_until_gone -> gone", self)
                 return
             if time.perf_counter() >= deadline:
+                _log.debug(
+                    "%s wait_until_gone -> still available",
+                    self,
+                )
                 raise WaitTimeoutError(f"Element {self!r} still available after {timeout}s.")
             time.sleep(interval)
 
@@ -599,6 +672,12 @@ class Element:
         """
         hwnd = self._find_responsive_handle()
         ret = send_message_timeout(hwnd, WM_NULL, 0, 0, SMTO_NORMAL, int(timeout * 1000))
+        _log.debug(
+            "%s wait_until_responsive hwnd=0x%X -> %s",
+            self,
+            hwnd,
+            "responsive" if ret else "NOT responsive",
+        )
         if not ret:
             raise WaitTimeoutError(
                 f"Element {self!r} (hwnd={hwnd}) not responsive within {timeout}s."
@@ -611,18 +690,18 @@ class Element:
         non-zero ``NativeWindowHandle`` is found. Raises ``ValueError`` if the
         walk reaches the desktop root without finding one.
         """
-        native = self._native_element
+        native_element = self._native_element
         while True:
-            handle = int(self._uia.get_property(native, PropertyId.NATIVE_WINDOW_HANDLE))
+            handle = int(self._uia.get_property(native_element, PropertyId.NATIVE_WINDOW_HANDLE))
             if handle:
                 return handle
-            parent = self._uia.get_parent(native)
+            parent = self._uia.get_parent(native_element)
             if parent is None:
                 raise ValueError(
                     f"Element {self!r} and its ancestors have no native window handle; "
                     "cannot probe responsiveness."
                 )
-            native = parent
+            native_element = parent
 
     # -- Tree navigation ------------------------------------------------------
 
@@ -652,10 +731,10 @@ class Element:
             safe -- the walk fails loudly instead of propagating ``None``.
         :raises ElementNotAvailableError: If the element has gone stale.
         """
-        native = self._uia.get_parent(self._native_element)
-        if native is None:
+        native_element = self._uia.get_parent(self._native_element)
+        if native_element is None:
             raise ElementNotFoundError(f"{self!r} has no parent (it is the desktop root).")
-        return self._wrap(self._uia, native)
+        return self._wrap(self._uia, native_element)
 
     # -- Searching beneath this element --------------------------------------
 
@@ -712,6 +791,11 @@ class Element:
         ``ascii_only=True`` for plain-ASCII connectors with any non-ASCII
         identifier characters escaped.
         """
+        _log.debug(
+            "%s print_subtree max_depth=%s",
+            self,
+            max_depth,
+        )
         node = self.collect_subtree(max_depth=max_depth)
         write_subtree(node, stream if stream is not None else sys.stdout, ascii_only=ascii_only)
 
@@ -727,10 +811,3 @@ class Element:
         # keeps equal elements hash-equal (native COM hashcodes do not).
         runtime_id = self._uia.get_property(self._native_element, PropertyId.RUNTIME_ID)
         return hash(tuple(runtime_id)) if runtime_id is not None else 0
-
-    def __repr__(self) -> str:
-        try:
-            ct = self.control_type
-        except PropertyNotSupportedError:
-            ct = None
-        return f"{type(self).__name__}(control_type={ct!r})"

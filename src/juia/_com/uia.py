@@ -9,6 +9,7 @@ comtypes-generated interfaces have no static stubs; all interaction is funnelled
 through the small, typed helper functions here.
 """
 
+import logging
 from enum import IntEnum
 from typing import Any, Protocol, runtime_checkable
 
@@ -17,6 +18,8 @@ import comtypes.client
 
 from juia._com.errors import com_call
 from juia.enums import ControlType, PatternId, PropertyConditionFlags, PropertyId, TreeScope
+
+_log = logging.getLogger(__name__)
 
 # CLSID of the modern CUIAutomation8 coclass.
 _CUIAUTOMATION8_CLSID = comtypes.GUID("{E22AD333-B25F-460C-83D0-0581107395C9}")
@@ -105,6 +108,7 @@ class _Uia:
     """
 
     def __init__(self) -> None:
+        _log.debug("Initializing UIA client (CUIAutomation8, IUIAutomation)")
         self._module = comtypes.client.GetModule("UIAutomationCore.dll")
         self._iuia: NativeAutomation = com_call(
             lambda: comtypes.CoCreateInstance(

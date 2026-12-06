@@ -1,27 +1,37 @@
 """Value pattern."""
 
+import logging
 from typing import TYPE_CHECKING
 
 from juia._com.errors import com_call
 
 if TYPE_CHECKING:
     from juia._com.uia import NativeElement
+    from juia.element import Element
+
+_log = logging.getLogger(__name__)
 
 
 class ValuePattern:
     """Wraps ``IUIAutomationValuePattern``."""
 
-    def __init__(self, native_pattern: NativeElement) -> None:
-        self._native = native_pattern
+    def __init__(self, native_pattern: NativeElement, element: Element) -> None:
+        self._native_pattern = native_pattern
+        self._element = element
 
     @property
     def value(self) -> str:
         """The current value as a string."""
-        return str(com_call(lambda: self._native.CurrentValue))
+        result = str(com_call(lambda: self._native_pattern.CurrentValue))
+        _log.debug("%s read value = %r", self._element, result)
+        return result
 
     @property
     def is_read_only(self) -> bool:
-        return bool(com_call(lambda: self._native.CurrentIsReadOnly))
+        result = bool(com_call(lambda: self._native_pattern.CurrentIsReadOnly))
+        _log.debug("%s read is_read_only = %s", self._element, result)
+        return result
 
     def set_value(self, value: str) -> None:
-        com_call(lambda: self._native.SetValue(value))
+        _log.debug("%s set_value text=%r", self._element, value)
+        com_call(lambda: self._native_pattern.SetValue(value))

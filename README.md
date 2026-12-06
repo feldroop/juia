@@ -16,12 +16,29 @@ APIs (`CUIAutomation8` / `IUIAutomation6`).
 ## Quick example
 
 ```python
-from juia import Desktop, ControlType
+from juia import Locator, ControlType
 
-desktop = Desktop()
+desktop = Locator.desktop()
 calc = desktop.child(ControlType.WINDOW, name="Calculator")
 calc.child(ControlType.BUTTON, automation_id="num5Button").invoke()
 ```
+
+## Logging
+
+juia logs through the standard `logging` module under `juia.*` logger names
+(`juia.locator`, `juia.element`, ...) and configures nothing itself — attach
+your own handlers to see records:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.DEBUG)
+```
+
+Everything is DEBUG — actions (clicks, typing, invokes) and forensics (find
+summaries, property reads, COM failures) alike; WARNING is reserved for
+recovered oddities. comtypes is chatty at DEBUG:
+`logging.getLogger("comtypes").setLevel(logging.WARNING)`.
 
 ## Status
 

@@ -17,6 +17,7 @@ there is no stale state between uses.
 returns a :class:`~juia.controls.button.Button`.
 """
 
+import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, cast, overload
 
@@ -29,6 +30,8 @@ from juia.timing import (
     default_find_all_wait,
     default_find_wait,
 )
+
+_log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from juia._com.uia import NativeElement, Uia
@@ -70,11 +73,11 @@ class _ParentRoot:
 Root = _PinnedRoot | _ParentRoot
 
 
-def _make_reader(uia: Uia, native: NativeElement) -> PropertyReader:
-    """Build a :class:`~juia.conditions.PropertyReader` over ``native`` via ``uia``."""
+def _make_reader(uia: Uia, native_element: NativeElement) -> PropertyReader:
+    """Build a :class:`~juia.conditions.PropertyReader` over ``native_element``."""
 
     def read(property_id: PropertyId, /) -> object:
-        return uia.get_property(native, property_id)
+        return uia.get_property(native_element, property_id)
 
     return read
 
@@ -296,7 +299,9 @@ class Locator[E: Element]:
         """
         strategy = wait if wait is not None else default_find_wait
         matches = strategy.wait_for(self._resolve_all, lambda found: len(found) >= 1)
-        return self._element_cls(self._uia, self._strict_single(matches))
+        _log.debug("find %s -> %d match(es)", self, len(matches))
+        native_element = self._strict_single(matches)
+        return self._element_cls(self._uia, native_element, criteria=self._criteria)
 
     def find_all(self, *, wait: WaitStrategy | None = None) -> list[E]:
         """Resolve to all matching live :class:`Element` objects (may be empty).
@@ -306,18 +311,23 @@ class Locator[E: Element]:
         wait until at least one element appears.
         """
         strategy = wait if wait is not None else default_find_all_wait
-        natives = strategy.wait_for(self._resolve_all, lambda found: len(found) >= 1)
-        return [self._element_cls(self._uia, native) for native in natives]
+        native_elements = strategy.wait_for(self._resolve_all, lambda found: len(found) >= 1)
+        _log.debug("find_all %s -> %d match(es)", self, len(native_elements))
+        return [
+            self._element_cls(self._uia, native_element, criteria=self._criteria)
+            for native_element in native_elements
+        ]
 
     # -- Internals -----------------------------------------------------------
 
     def _strict_single(self, matches: list[NativeElement]) -> NativeElement:
         """Return the single match, raising on none/ambiguous."""
+        description = str(self._criteria) or "any element"
         if not matches:
-            raise ElementNotFoundError(f"No element matched {self._criteria!r}.")
+            raise ElementNotFoundError(f"No element matched {description}.")
         if len(matches) > 1:
             raise ElementAmbiguousError(
-                f"{len(matches)} elements matched {self._criteria!r}; expected exactly one."
+                f"{len(matches)} elements matched {description}; expected exactly one."
             )
         return matches[0]
 
@@ -328,31 +338,38 @@ class Locator[E: Element]:
         if isinstance(self._root, _PinnedRoot):
             return [self._root.element._native_element]
         try:
-            root_native = self._root.parent._resolve_one()
+            root_native_element = self._root.parent._resolve_one()
         except ElementNotFoundError:
             # A parent that has not appeared yet simply means "no matches yet"; the
             # caller's wait strategy will retry. (An ambiguous parent is a real
             # error and is allowed to propagate.)
             return []
         condition = self._criteria.to_native(self._uia)
-        natives = self._uia.find_all(root_native, self._scope, condition)
+        native_elements = self._uia.find_all(root_native_element, self._scope, condition)
         if self._criteria.needs_post_filter:
-            natives = [
-                native
-                for native in natives
-                if self._criteria.matches(_make_reader(self._uia, native))
+            native_elements = [
+                native_element
+                for native_element in native_elements
+                if self._criteria.matches(_make_reader(self._uia, native_element))
             ]
         if self._criteria.found_index is not None:
             idx = self._criteria.found_index
-            natives = natives[idx : idx + 1] if idx < len(natives) else []
-        return natives
+            native_elements = native_elements[idx : idx + 1] if idx < len(native_elements) else []
+        return native_elements
 
     def _resolve_one(self) -> NativeElement:
         """Resolve this locator to a single native element (no wait)."""
         return self._strict_single(self._resolve_all())
 
     def __repr__(self) -> str:
-        return (
-            f"Locator({self._element_cls.__name__}, root={self._root!r}, "
-            f"criteria={self._criteria!r}, scope={self._scope!r})"
-        )
+        """A readable, zero-COM description -- the string find records log.
+
+        Criteria and (non-default) scope only; the parent chain is omitted --
+        its own find records appear in the log when it resolves.
+        """
+        parts = [str(self._criteria)]
+        if self._scope is not TreeScope.DESCENDANTS:
+            parts.append(f"scope={self._scope.name}")
+        inner = ", ".join(part for part in parts if part)
+        cls = f"Locator[{self._element_cls.__name__}]"
+        return f"{cls}({inner})" if inner else cls

@@ -14,11 +14,15 @@ Run it with the project's virtual environment::
 The screenshot is saved as ``edge_screenshot.png`` in the current directory.
 """
 
+import logging
 import time
 from pathlib import Path
 
 from edge import edge_window, launch_edge
 from juia import ControlType, Poll
+
+logging.basicConfig(level=logging.DEBUG)
+logging.getLogger("comtypes").setLevel(logging.WARNING)
 
 #: Edge can be slow to start in some environments; poll generously.
 WAIT = Poll(timeout=10.0)

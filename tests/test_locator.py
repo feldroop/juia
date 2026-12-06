@@ -144,8 +144,8 @@ def test_found_index_applies_after_post_filter() -> None:
 
 def test_as_locator_resolves_back_to_same_element_without_search() -> None:
     uia = FakeUia(results=[])
-    native = {PropertyId.NAME: "anchor"}
-    element = Element(uia, native)
+    native_element = {PropertyId.NAME: "anchor"}
+    element = Element(uia, native_element)
 
     resolved = element.as_locator().find(wait=NoWait())
 
@@ -157,8 +157,8 @@ def test_as_locator_resolves_back_to_same_element_without_search() -> None:
 
 def test_as_locator_preserves_typed_control_class() -> None:
     uia = FakeUia(results=[])
-    native = {PropertyId.NAME: "OK"}
-    button = Button(uia, native)
+    native_element = {PropertyId.NAME: "OK"}
+    button = Button(uia, native_element)
 
     resolved = button.as_locator().find(wait=NoWait())
 

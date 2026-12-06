@@ -12,7 +12,7 @@ Usage::
 
     element.enter(
         KeySequence()
-        .chord(Key.CONTROL, Key.A)
+        .chord(Key.CONTROL, Key.KEY_A)
         .text("hello")
         .keys(Key.ENTER)
     )
@@ -24,10 +24,12 @@ Start from ``KeySequence()`` (empty) and append steps with
 
 from dataclasses import dataclass
 
+from juia.keyboard import Key
+
 
 @dataclass(frozen=True, slots=True)
 class _ChordStep:
-    keys: tuple[int, ...]  # virtual-key codes; all held, last is tapped
+    keys: tuple[Key, ...]  # all held, last is tapped
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +39,7 @@ class _TextStep:
 
 @dataclass(frozen=True, slots=True)
 class _KeysStep:
-    keys: tuple[int, ...]  # sequential taps (press+release each, no holding)
+    keys: tuple[Key, ...]  # sequential taps (press+release each, no holding)
 
 
 # A single step in a sequence. Discriminated union of the three step types.
@@ -59,19 +61,24 @@ class KeySequence:
     def chord(self, *keys: int) -> KeySequence:
         """Append a chord: hold all keys, tap the last, release in reverse.
 
-        ``chord(Key.CONTROL, Key.C)`` is Ctrl+C. Sent as one atomic
-        ``SendInput`` batch at resolution time.
+        ``chord(Key.CONTROL, Key.KEY_C)`` is Ctrl+C. Sent as one atomic
+        ``SendInput`` batch at resolution time. ``keys`` are
+        :class:`~juia.keyboard.Key` members or raw VK codes that exist in it.
         """
         if not keys:
             raise ValueError("chord() requires at least one key")
-        return KeySequence(steps=(*self.steps, _ChordStep(keys=tuple(int(k) for k in keys))))
+        return KeySequence(steps=(*self.steps, _ChordStep(keys=tuple(Key(int(k)) for k in keys))))
 
     def text(self, text: str) -> KeySequence:
         """Append text to type (VkKeyScan-first unicode fallback, auto-split ``\\n``)."""
         return KeySequence(steps=(*self.steps, _TextStep(text=text)))
 
     def keys(self, *keys: int) -> KeySequence:
-        """Append sequential key taps (press+release each, no holding)."""
+        """Append sequential key taps (press+release each, no holding).
+
+        ``keys`` are :class:`~juia.keyboard.Key` members or raw VK codes
+        that exist in it.
+        """
         if not keys:
             raise ValueError("keys() requires at least one key")
-        return KeySequence(steps=(*self.steps, _KeysStep(keys=tuple(int(k) for k in keys))))
+        return KeySequence(steps=(*self.steps, _KeysStep(keys=tuple(Key(int(k)) for k in keys))))

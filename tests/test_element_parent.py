@@ -15,7 +15,7 @@ from juia.exceptions import ElementNotAvailableError, ElementNotFoundError
 
 
 class _ChainUia:
-    """Fake Uia: parent links are given as (child-native, parent-native) pairs.
+    """Fake Uia: parent links are given as (child, parent) pairs of native elements.
 
     Fake natives are plain dicts, which are unhashable — so links are matched
     by identity, not by a dict lookup.

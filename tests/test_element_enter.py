@@ -20,8 +20,8 @@ class FakeUia:
         self._supports_value = supports_value
         self.focus_calls: list[object] = []
 
-    def set_focus(self, native: object) -> None:
-        self.focus_calls.append(native)
+    def set_focus(self, element: object) -> None:
+        self.focus_calls.append(element)
 
 
 class FakePatterns:

@@ -17,11 +17,11 @@ class FakeUia:
     def __init__(self, rect: tuple[float, float, float, float]) -> None:
         self._rect = rect
 
-    def get_property(self, _native: object, _property_id: object) -> object:
+    def get_property(self, _element: object, _property_id: object) -> object:
         return self._rect
 
-    def get_property_or_none(self, native: object, property_id: object) -> object:
-        return self.get_property(native, property_id)
+    def get_property_or_none(self, element: object, property_id: object) -> object:
+        return self.get_property(element, property_id)
 
 
 def _element(rect: tuple[float, float, float, float]) -> Element:

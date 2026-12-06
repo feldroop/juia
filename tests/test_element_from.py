@@ -36,7 +36,7 @@ def test_from_point_calls_uia_with_coords(monkeypatch: pytest.MonkeyPatch) -> No
 
     assert uia.from_point_calls == [(42, 99)]
     assert isinstance(element, Element)
-    # The native is whatever the fake returned.
+    # The native element is whatever the fake returned.
     assert element._native_element == {"from_point": (42, 99)}
 
 

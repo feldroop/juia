@@ -24,12 +24,15 @@ the full rationale):
   per-call ``after_input_delay`` drain (default 0.05s, mirrors the mouse side).
 """
 
+import logging
 import time
 from contextlib import contextmanager
 from enum import IntEnum
 from typing import TYPE_CHECKING
 
 from juia._com import input as _input
+
+_log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -42,6 +45,9 @@ class Key(IntEnum):
     Values are the raw VK codes; aliases (``ENTER = RETURN``, ``CTRL = CONTROL``)
     are provided for ergonomics.
     """
+
+    def __repr__(self) -> str:
+        return f"Key.{self.name}"
 
     # Mouse buttons (rarely sent as keyboard input, but defined for completeness).
     LBUTTON = 0x01
@@ -313,6 +319,7 @@ def tap(key: Key, *, pause: float = default_pause) -> None:
     accepted for API symmetry; it is applied *before* the drain.
     """
     vk = int(key)
+    _log.debug("keyboard tap key=%s pause=%s", key.name, pause)
     _input.send_keyboard_events(
         [
             _input._keyboard_input(vk),
@@ -330,7 +337,7 @@ def holding(*keys: Key) -> Iterator[None]:
     Use for modifier-held spans that span multiple subsequent calls, e.g.::
 
         with keyboard.holding(Key.CONTROL):
-            keyboard.tap(Key.C)
+            keyboard.tap(Key.KEY_C)
     """
     for key in keys:
         press(key)
@@ -345,7 +352,7 @@ def holding(*keys: Key) -> Iterator[None]:
 
 
 def hotkey(*keys: Key, pause: float = default_pause) -> None:
-    """Send a chord (e.g. ``hotkey(Key.CONTROL, Key.C)``) as one atomic batch.
+    """Send a chord (e.g. ``hotkey(Key.CONTROL, Key.KEY_C)``) as one atomic batch.
 
     All keys are pressed in order, the last key is tapped, then all keys are
     released in reverse order -- all within a single ``SendInput`` call so the
@@ -354,6 +361,8 @@ def hotkey(*keys: Key, pause: float = default_pause) -> None:
     if not keys:
         return
     vks = [int(k) for k in keys]
+    chord = "+".join(Key(vk).name for vk in vks)
+    _log.debug("keyboard hotkey %s (one atomic batch, pause=%s)", chord, pause)
     events = [_input._keyboard_input(vk) for vk in vks]
     last = vks[-1]
     events.append(_input._keyboard_input(last, flags=_input.KEYEVENTF_KEYUP))
@@ -412,6 +421,7 @@ def type(text: str, *, pause: float = default_pause) -> None:
     to ``\\n`` first. ``pause`` is applied between each keystroke.
     """
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    _log.debug("keyboard type %d char(s) pause=%s text=%r", len(normalized), pause, normalized)
     first = True
     for character in normalized:
         if not first and pause > 0:

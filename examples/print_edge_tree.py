@@ -15,8 +15,13 @@ Run it with the project's virtual environment::
     python examples/print_edge_tree.py
 """
 
+import logging
+
 from edge import edge_window, launch_edge
 from juia import ControlType, Poll
+
+logging.basicConfig(level=logging.DEBUG)
+logging.getLogger("comtypes").setLevel(logging.WARNING)
 
 #: Edge exposes the page content (the DOCUMENT and its controls) to UI Automation
 #: lazily, shortly *after* the window appears -- and only once it thinks an

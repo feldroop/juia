@@ -141,8 +141,8 @@ def test_write_subtree_fallback_without_buffer_does_not_raise() -> None:
 # -- Collection (fake Uia) --------------------------------------------------
 
 
-class FakeNative:
-    """A fake native element: identifiers plus a list of child FakeNatives."""
+class FakeNativeElement:
+    """A fake native element: identifiers plus a list of child FakeNativeElements."""
 
     def __init__(
         self,
@@ -150,7 +150,7 @@ class FakeNative:
         control_type: ControlType | None = None,
         automation_id: str = "",
         class_name: str = "",
-        children: list[FakeNative] | None = None,
+        children: list[FakeNativeElement] | None = None,
     ) -> None:
         self.props: dict[object, object] = {
             PropertyId.NAME: name,
@@ -162,28 +162,28 @@ class FakeNative:
 
 
 class FakeUia:
-    """A fake Uia that walks FakeNative trees via find_all(CHILDREN)."""
+    """A fake Uia that walks FakeNativeElement trees via find_all(CHILDREN)."""
 
     def true_condition(self) -> object:
         return ("true",)
 
     def find_all(
-        self, native: FakeNative, scope: TreeScope, _condition: object
-    ) -> list[FakeNative]:
+        self, element: FakeNativeElement, scope: TreeScope, _condition: object
+    ) -> list[FakeNativeElement]:
         assert scope is TreeScope.CHILDREN
-        return native.children
+        return element.children
 
-    def get_property(self, native: FakeNative, property_id: PropertyId) -> object:
-        return native.props.get(property_id, 0)
+    def get_property(self, element: FakeNativeElement, property_id: PropertyId) -> object:
+        return element.props.get(property_id, 0)
 
 
 def test_collect_captures_identifiers_and_nesting() -> None:
-    root = FakeNative(
+    root = FakeNativeElement(
         name="Win",
         control_type=ControlType.WINDOW,
         children=[
-            FakeNative(name="A", control_type=ControlType.BUTTON, automation_id="a"),
-            FakeNative(name="B", control_type=ControlType.EDIT, class_name="Edit"),
+            FakeNativeElement(name="A", control_type=ControlType.BUTTON, automation_id="a"),
+            FakeNativeElement(name="B", control_type=ControlType.EDIT, class_name="Edit"),
         ],
     )
     node = collect_subtree(FakeUia(), root)  # ty: ignore[invalid-argument-type]
@@ -195,10 +195,10 @@ def test_collect_captures_identifiers_and_nesting() -> None:
 
 
 def test_collect_respects_max_depth_and_marks_truncated() -> None:
-    root = FakeNative(
+    root = FakeNativeElement(
         name="root",
         control_type=ControlType.PANE,
-        children=[FakeNative(name="child", control_type=ControlType.BUTTON)],
+        children=[FakeNativeElement(name="child", control_type=ControlType.BUTTON)],
     )
     node = collect_subtree(FakeUia(), root, max_depth=0)  # ty: ignore[invalid-argument-type]
     # Depth 0 means the root itself is captured but not descended into.
@@ -207,21 +207,21 @@ def test_collect_respects_max_depth_and_marks_truncated() -> None:
 
 
 def test_collect_leaf_is_not_truncated_at_limit() -> None:
-    root = FakeNative(name="leaf", control_type=ControlType.BUTTON, children=[])
+    root = FakeNativeElement(name="leaf", control_type=ControlType.BUTTON, children=[])
     node = collect_subtree(FakeUia(), root, max_depth=0)  # ty: ignore[invalid-argument-type]
     assert node.truncated is False
 
 
 def test_collect_unlimited_depth_captures_whole_tree() -> None:
     # A three-level tree; max_depth=None (the default) descends all the way.
-    root = FakeNative(
+    root = FakeNativeElement(
         name="root",
         control_type=ControlType.PANE,
         children=[
-            FakeNative(
+            FakeNativeElement(
                 name="mid",
                 control_type=ControlType.GROUP,
-                children=[FakeNative(name="leaf", control_type=ControlType.BUTTON)],
+                children=[FakeNativeElement(name="leaf", control_type=ControlType.BUTTON)],
             )
         ],
     )

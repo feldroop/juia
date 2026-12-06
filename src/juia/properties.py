@@ -11,6 +11,7 @@ This module provides:
   :meth:`~juia.element.Element.details`.
 """
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 from juia.enums import (
@@ -27,11 +28,14 @@ from juia.enums import (
 from juia.exceptions import PropertyNotSupportedError
 from juia.geometry import Point, Rectangle
 
+_log = logging.getLogger(__name__)
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from enum import IntEnum
 
     from juia._com.uia import NativeElement, NativeValue, Uia
+    from juia.element import Element
 
 
 class Properties:
@@ -69,9 +73,10 @@ class Properties:
     what the element reports as supported.
     """
 
-    def __init__(self, uia: Uia, native: NativeElement) -> None:
-        self._uia = uia
-        self._native = native
+    def __init__(self, element: Element) -> None:
+        self._element = element
+        self._uia = element._uia
+        self._native_element = element._native_element
 
     # -- Internal helper ------------------------------------------------------
 
@@ -86,11 +91,12 @@ class Properties:
         from "supported with a value", so accessors can raise on genuine
         non-support.
         """
-        raw = self._uia.get_property_or_none(self._native, property_id)
+        raw = self._uia.get_property_or_none(self._native_element, property_id)
         if raw is None:
             raise PropertyNotSupportedError(
                 f"Property {property_id.name} is not supported by this element."
             )
+        _log.debug("%s read %s = %r", self._element, property_id.name, raw)
         return raw
 
     # -- Base properties (30000-30026) ---------------------------------------
@@ -603,7 +609,7 @@ class Properties:
         :class:`PropertyNotSupportedError`; it returns the UIA-documented default
         value for unsupported properties.
         """
-        return self._uia.get_property(self._native, property_id)
+        return self._uia.get_property(self._native_element, property_id)
 
     def supported(self) -> list[PropertyId]:
         """Return the property ids this element reports as supported.
@@ -612,7 +618,7 @@ class Properties:
         property ids registered by third-party providers (not in
         :class:`~juia.enums.PropertyId`) are filtered out.
         """
-        return self._uia.get_supported_properties(self._native)
+        return self._uia.get_supported_properties(self._native_element)
 
 
 def format_property_name(property_id: PropertyId) -> str:
@@ -789,7 +795,7 @@ _INT_ENUM_PROPERTIES: dict[PropertyId, type[IntEnum]] = {
 
 def collect_properties(
     uia: Uia,
-    native: NativeElement,
+    native_element: NativeElement,
     *,
     ascii_only: bool = False,
 ) -> tuple[tuple[str, str], ...]:
@@ -806,13 +812,13 @@ def collect_properties(
     Pattern-availability booleans are included as ``"<pattern> pattern"`` names
     but only when ``True`` (a ``False`` availability is the default and omitted).
     """
-    supported = uia.get_supported_properties(native)
+    supported = uia.get_supported_properties(native_element)
     pairs: list[tuple[str, str]] = []
     for property_id in supported:
         if int(property_id) >= 30100:
-            value = uia.get_property_or_none(native, property_id)
+            value = uia.get_property_or_none(native_element, property_id)
         else:
-            value = uia.get_property(native, property_id)
+            value = uia.get_property(native_element, property_id)
         formatted = format_property_value(property_id, value, ascii_only=ascii_only)
         if formatted is not None:
             pairs.append((format_property_name(property_id), formatted))

@@ -5,6 +5,7 @@ composition-over-inheritance principle.
 """
 
 import ctypes
+import logging
 from typing import TYPE_CHECKING
 
 from comtypes import COMError
@@ -13,9 +14,12 @@ from juia.exceptions import (
     ComCallError,
     ElementNotAvailableError,
     ElementNotEnabledError,
+    JuiaError,
     NoClickablePointError,
     UiaTimeoutError,
 )
+
+_log = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -44,12 +48,18 @@ def com_call[T](func: Callable[[], T]) -> T:
         hresult = _as_signed_hresult(exc.hresult)
         match hresult:
             case c if c == _UIA_E_ELEMENTNOTENABLED:
-                raise ElementNotEnabledError(str(exc)) from exc
+                translated: JuiaError = ElementNotEnabledError(str(exc))
             case c if c == _UIA_E_ELEMENTNOTAVAILABLE:
-                raise ElementNotAvailableError(str(exc)) from exc
+                translated = ElementNotAvailableError(str(exc))
             case c if c == _UIA_E_NOCLICKABLEPOINT:
-                raise NoClickablePointError(str(exc)) from exc
+                translated = NoClickablePointError(str(exc))
             case c if c == _UIA_E_TIMEOUT:
-                raise UiaTimeoutError(str(exc)) from exc
+                translated = UiaTimeoutError(str(exc))
             case _:
-                raise ComCallError(str(exc)) from exc
+                translated = ComCallError(str(exc))
+        _log.debug(
+            "Native call failed hresult=0x%08X -> %s",
+            hresult & 0xFFFFFFFF,
+            type(translated).__name__,
+        )
+        raise translated from exc
