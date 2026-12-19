@@ -7,12 +7,22 @@ and ``details()`` tests use a fake ``Uia`` so no COM is involved.
 import pytest
 
 from juia import ControlType, Element, PatternId, PropertyId
-from juia.exceptions import PropertyNotSupportedError
-from juia.properties import (
+from juia._properties import (
     collect_properties,
     format_property_name,
     format_property_value,
 )
+from juia.enums import (
+    AnnotationType,
+    FillType,
+    HeadingLevel,
+    LandmarkType,
+    LiveSetting,
+    OrientationType,
+    VisualEffects,
+)
+from juia.exceptions import PropertyNotSupportedError
+from juia.geometry import Point, Rectangle
 from tests._fakes import FakeUia
 
 # -- format_property_name ----------------------------------------------------
@@ -191,14 +201,14 @@ def test_get_property_delegates_to_uia() -> None:
     element: dict[object, object] = {PropertyId.NAME: "hello"}
     uia = _PropsUia(element, [PropertyId.NAME])
     el = Element(uia, element)
-    assert el.properties.get(PropertyId.NAME) == "hello"
+    assert el.get(PropertyId.NAME) == "hello"
 
 
 def test_supported_properties_delegates_to_uia() -> None:
     element: dict[object, object] = {}
     uia = _PropsUia(element, [PropertyId.NAME, PropertyId.AUTOMATION_ID])
     el = Element(uia, element)
-    result = el.properties.supported()
+    result = el.supported()
     assert PropertyId.NAME in result
     assert PropertyId.AUTOMATION_ID in result
 
@@ -285,7 +295,7 @@ def test_unsupported_newer_property_raises() -> None:
     uia = _PropsUia(element, [])
     el = Element(uia, element)
     with pytest.raises(PropertyNotSupportedError, match="ARIA_ROLE") as info:
-        _ = el.properties.aria_role
+        _ = el.aria_role
     assert "Element" in str(info.value)
 
 
@@ -295,7 +305,7 @@ def test_unsupported_base_property_raises() -> None:
     uia = _PropsUia(element, [])
     el = Element(uia, element)
     with pytest.raises(PropertyNotSupportedError, match="NAME"):
-        _ = el.properties.name
+        _ = el.name
 
 
 def test_supported_newer_property_returns_value() -> None:
@@ -303,7 +313,7 @@ def test_supported_newer_property_returns_value() -> None:
     element: dict[object, object] = {PropertyId.ARIA_ROLE: "button"}
     uia = _PropsUia(element, [])
     el = Element(uia, element)
-    assert el.properties.aria_role == "button"
+    assert el.aria_role == "button"
 
 
 def test_supported_base_property_returns_value() -> None:
@@ -311,66 +321,178 @@ def test_supported_base_property_returns_value() -> None:
     element: dict[object, object] = {PropertyId.NAME: "OK"}
     uia = _PropsUia(element, [])
     el = Element(uia, element)
-    assert el.properties.name == "OK"
+    assert el.name == "OK"
 
 
-# -- Element shortcut properties delegate to self.properties ------------------
+# -- Element property surface -------------------------------------------------
 
 
-def test_element_shortcut_properties_delegate_to_properties() -> None:
-    """The re-exposed properties on Element return the same as self.properties.*."""
+def test_element_has_no_public_properties_object() -> None:
+    """Properties are read directly from Element; no ``element.properties`` escape."""
+    element: dict[object, object] = {}
+    el = Element(_PropsUia(element, []), element)
+    assert not hasattr(el, "properties")
+
+
+def test_element_properties_return_typed_values() -> None:
+    """All typed property accessors live directly on Element."""
     supported: list[PropertyId] = [
+        PropertyId.RUNTIME_ID,
+        PropertyId.BOUNDING_RECTANGLE,
+        PropertyId.PROCESS_ID,
+        PropertyId.CONTROL_TYPE,
+        PropertyId.LOCALIZED_CONTROL_TYPE,
         PropertyId.NAME,
+        PropertyId.ACCELERATOR_KEY,
+        PropertyId.ACCESS_KEY,
+        PropertyId.HAS_KEYBOARD_FOCUS,
+        PropertyId.IS_KEYBOARD_FOCUSABLE,
+        PropertyId.IS_ENABLED,
         PropertyId.AUTOMATION_ID,
         PropertyId.CLASS_NAME,
         PropertyId.HELP_TEXT,
+        PropertyId.CULTURE,
+        PropertyId.IS_CONTROL_ELEMENT,
+        PropertyId.IS_CONTENT_ELEMENT,
+        PropertyId.IS_PASSWORD,
+        PropertyId.NATIVE_WINDOW_HANDLE,
+        PropertyId.ITEM_TYPE,
+        PropertyId.IS_OFFSCREEN,
+        PropertyId.ORIENTATION,
+        PropertyId.FRAMEWORK_ID,
+        PropertyId.IS_REQUIRED_FOR_FORM,
+        PropertyId.ITEM_STATUS,
         PropertyId.ARIA_ROLE,
         PropertyId.ARIA_PROPERTIES,
-        PropertyId.CONTROL_TYPE,
-        PropertyId.IS_ENABLED,
-        PropertyId.IS_OFFSCREEN,
-        PropertyId.HAS_KEYBOARD_FOCUS,
-        PropertyId.PROCESS_ID,
-        PropertyId.NATIVE_WINDOW_HANDLE,
-        PropertyId.RUNTIME_ID,
-        PropertyId.BOUNDING_RECTANGLE,
+        PropertyId.IS_DATA_VALID_FOR_FORM,
+        PropertyId.PROVIDER_DESCRIPTION,
+        PropertyId.OPTIMIZE_FOR_VISUAL_CONTENT,
+        PropertyId.IS_PERIPHERAL,
+        PropertyId.POSITION_IN_SET,
+        PropertyId.SIZE_OF_SET,
+        PropertyId.LEVEL,
+        PropertyId.ANNOTATION_TYPES,
+        PropertyId.LANDMARK_TYPE,
+        PropertyId.LOCALIZED_LANDMARK_TYPE,
+        PropertyId.FULL_DESCRIPTION,
+        PropertyId.FILL_COLOR,
+        PropertyId.OUTLINE_COLOR,
+        PropertyId.FILL_TYPE,
+        PropertyId.VISUAL_EFFECTS,
+        PropertyId.OUTLINE_THICKNESS,
+        PropertyId.CENTER_POINT,
+        PropertyId.ROTATION,
+        PropertyId.SIZE,
+        PropertyId.LIVE_SETTING,
+        PropertyId.HEADING_LEVEL,
+        PropertyId.IS_DIALOG,
     ]
     element: dict[object, object] = {
+        PropertyId.RUNTIME_ID: (42, 65548),
+        PropertyId.BOUNDING_RECTANGLE: (0.0, 0.0, 100.0, 50.0),
+        PropertyId.PROCESS_ID: 1234,
+        PropertyId.CONTROL_TYPE: int(ControlType.BUTTON),
+        PropertyId.LOCALIZED_CONTROL_TYPE: "button",
         PropertyId.NAME: "OK",
+        PropertyId.ACCELERATOR_KEY: "Ctrl+O",
+        PropertyId.ACCESS_KEY: "O",
+        PropertyId.HAS_KEYBOARD_FOCUS: False,
+        PropertyId.IS_KEYBOARD_FOCUSABLE: True,
+        PropertyId.IS_ENABLED: True,
         PropertyId.AUTOMATION_ID: "okBtn",
         PropertyId.CLASS_NAME: "Button",
         PropertyId.HELP_TEXT: "click me",
+        PropertyId.CULTURE: 1033,
+        PropertyId.IS_CONTROL_ELEMENT: True,
+        PropertyId.IS_CONTENT_ELEMENT: True,
+        PropertyId.IS_PASSWORD: False,
+        PropertyId.NATIVE_WINDOW_HANDLE: 65548,
+        PropertyId.ITEM_TYPE: "Button",
+        PropertyId.IS_OFFSCREEN: False,
+        PropertyId.ORIENTATION: int(OrientationType.HORIZONTAL),
+        PropertyId.FRAMEWORK_ID: "Win32",
+        PropertyId.IS_REQUIRED_FOR_FORM: False,
+        PropertyId.ITEM_STATUS: "Ready",
         PropertyId.ARIA_ROLE: "button",
         PropertyId.ARIA_PROPERTIES: "checked=true;disabled=false",
-        PropertyId.CONTROL_TYPE: int(ControlType.BUTTON),
-        PropertyId.IS_ENABLED: True,
-        PropertyId.IS_OFFSCREEN: False,
-        PropertyId.HAS_KEYBOARD_FOCUS: False,
-        PropertyId.PROCESS_ID: 1234,
-        PropertyId.NATIVE_WINDOW_HANDLE: 65548,
-        PropertyId.RUNTIME_ID: (42, 65548),
-        PropertyId.BOUNDING_RECTANGLE: (0.0, 0.0, 100.0, 50.0),
+        PropertyId.IS_DATA_VALID_FOR_FORM: True,
+        PropertyId.PROVIDER_DESCRIPTION: "provider",
+        PropertyId.OPTIMIZE_FOR_VISUAL_CONTENT: False,
+        PropertyId.IS_PERIPHERAL: False,
+        PropertyId.POSITION_IN_SET: 1,
+        PropertyId.SIZE_OF_SET: 3,
+        PropertyId.LEVEL: 2,
+        PropertyId.ANNOTATION_TYPES: (int(AnnotationType.COMMENT),),
+        PropertyId.LANDMARK_TYPE: int(LandmarkType.MAIN),
+        PropertyId.LOCALIZED_LANDMARK_TYPE: "main",
+        PropertyId.FULL_DESCRIPTION: "full description",
+        PropertyId.FILL_COLOR: 255,
+        PropertyId.OUTLINE_COLOR: (255,),
+        PropertyId.FILL_TYPE: int(FillType.COLOR),
+        PropertyId.VISUAL_EFFECTS: int(VisualEffects.SHADOW),
+        PropertyId.OUTLINE_THICKNESS: (1.5,),
+        PropertyId.CENTER_POINT: (10, 20),
+        PropertyId.ROTATION: 45.5,
+        PropertyId.SIZE: (100.0, 50.0),
+        PropertyId.LIVE_SETTING: int(LiveSetting.POLITE),
+        PropertyId.HEADING_LEVEL: int(HeadingLevel.LEVEL2),
+        PropertyId.IS_DIALOG: True,
     }
     uia = _PropsUia(element, supported)
     el = Element(uia, element)
-    assert el.name == el.properties.name == "OK"
-    assert el.automation_id == el.properties.automation_id == "okBtn"
-    assert el.class_name == el.properties.class_name == "Button"
-    assert el.help_text == el.properties.help_text == "click me"
-    assert el.aria_role == el.properties.aria_role == "button"
-    assert el.aria_properties == el.properties.aria_properties == "checked=true;disabled=false"
-    assert el.control_type == el.properties.control_type == ControlType.BUTTON
-    assert el.is_enabled == el.properties.is_enabled is True
-    assert el.is_offscreen == el.properties.is_offscreen is False
-    assert el.has_keyboard_focus == el.properties.has_keyboard_focus is False
-    assert el.process_id == el.properties.process_id == 1234
-    assert el.native_window_handle == el.properties.native_window_handle == 65548
-    assert el.runtime_id == el.properties.runtime_id == (42, 65548)
-    assert el.bounding_rectangle == el.properties.bounding_rectangle
+    assert el.runtime_id == (42, 65548)
+    assert el.bounding_rectangle == Rectangle(0.0, 0.0, 100.0, 50.0)
+    assert el.process_id == 1234
+    assert el.control_type is ControlType.BUTTON
+    assert el.localized_control_type == "button"
+    assert el.name == "OK"
+    assert el.accelerator_key == "Ctrl+O"
+    assert el.access_key == "O"
+    assert el.has_keyboard_focus is False
+    assert el.is_keyboard_focusable is True
+    assert el.is_enabled is True
+    assert el.automation_id == "okBtn"
+    assert el.class_name == "Button"
+    assert el.help_text == "click me"
+    assert el.culture == 1033
+    assert el.is_control_element is True
+    assert el.is_content_element is True
+    assert el.is_password is False
+    assert el.native_window_handle == 65548
+    assert el.item_type == "Button"
+    assert el.is_offscreen is False
+    assert el.orientation is OrientationType.HORIZONTAL
+    assert el.framework_id == "Win32"
+    assert el.is_required_for_form is False
+    assert el.item_status == "Ready"
+    assert el.aria_role == "button"
+    assert el.aria_properties == "checked=true;disabled=false"
+    assert el.is_data_valid_for_form is True
+    assert el.provider_description == "provider"
+    assert el.optimize_for_visual_content is False
+    assert el.is_peripheral is False
+    assert el.position_in_set == 1
+    assert el.size_of_set == 3
+    assert el.level == 2
+    assert el.annotation_types == (AnnotationType.COMMENT,)
+    assert el.landmark_type is LandmarkType.MAIN
+    assert el.localized_landmark_type == "main"
+    assert el.full_description == "full description"
+    assert el.fill_color == 255
+    assert el.outline_color == (255,)
+    assert el.fill_type is FillType.COLOR
+    assert el.visual_effects is VisualEffects.SHADOW
+    assert el.outline_thickness == (1.5,)
+    assert el.center_point == Point(10, 20)
+    assert el.rotation == 45.5
+    assert el.size == (100.0, 50.0)
+    assert el.live_setting is LiveSetting.POLITE
+    assert el.heading_level is HeadingLevel.LEVEL2
+    assert el.is_dialog is True
 
 
-def test_element_shortcut_raises_when_unsupported() -> None:
-    """The shortcut properties surface raises when the property is unsupported."""
+def test_element_property_raises_when_unsupported() -> None:
+    """The property accessors on Element raise when the property is unsupported."""
     element: dict[object, object] = {}
     uia = _PropsUia(element, [])
     el = Element(uia, element)

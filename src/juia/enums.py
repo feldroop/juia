@@ -184,7 +184,7 @@ class PropertyId(IntEnum):
 class OrientationType(IntEnum):
     """Control orientation (``OrientationType``).
 
-    Used by :attr:`~juia.properties.Properties.orientation` for controls like
+    Used by :attr:`~juia.element.Element.orientation` for controls like
     scroll bars and sliders.
     """
 
@@ -196,7 +196,7 @@ class OrientationType(IntEnum):
 class LiveSetting(IntEnum):
     """Politeness level for live-region change notifications (``LiveSetting``).
 
-    Used by :attr:`~juia.properties.Properties.live_setting` to indicate how
+    Used by :attr:`~juia.element.Element.live_setting` to indicate how
     aggressively an assistive technology client should notify the user of
     changes to a live region.
     """
@@ -209,8 +209,8 @@ class LiveSetting(IntEnum):
 class LandmarkType(IntEnum):
     """Landmark type identifiers (``UIA_LandmarkTypeIds_*``).
 
-    Used by :attr:`~juia.properties.Properties.landmark_type`. When the value
-    is :attr:`CUSTOM`, use :attr:`~juia.properties.Properties.localized_landmark_type`
+    Used by :attr:`~juia.element.Element.landmark_type`. When the value
+    is :attr:`CUSTOM`, use :attr:`~juia.element.Element.localized_landmark_type`
     for a human-readable name.
     """
 
@@ -224,7 +224,7 @@ class LandmarkType(IntEnum):
 class HeadingLevel(IntEnum):
     """Heading level of an element (``HeadingLevel``).
 
-    Used by :attr:`~juia.properties.Properties.heading_level`. ``NONE`` means the
+    Used by :attr:`~juia.element.Element.heading_level`. ``NONE`` means the
     element is not a heading; ``LEVEL1`` through ``LEVEL9`` correspond to
     ``<h1>`` through ``<h9>`` in HTML.
     """
@@ -244,7 +244,7 @@ class HeadingLevel(IntEnum):
 class AnnotationType(IntEnum):
     """Annotation type identifiers (``UIA_AnnotationTypeIds_*``).
 
-    Used by :attr:`~juia.properties.Properties.annotation_types` to describe the
+    Used by :attr:`~juia.element.Element.annotation_types` to describe the
     kind of annotations attached to a document element (spelling error, comment,
     footnote, etc.).
     """
@@ -278,7 +278,7 @@ class AnnotationType(IntEnum):
 class FillType(IntEnum):
     """How a shape's interior is filled (``FillType``).
 
-    Used by :attr:`~juia.properties.Properties.fill_type`.
+    Used by :attr:`~juia.element.Element.fill_type`.
     """
 
     NONE = 0
@@ -291,7 +291,7 @@ class FillType(IntEnum):
 class VisualEffects(IntFlag):
     """Visual effects applied to an element (``VisualEffects``).
 
-    A bit field used by :attr:`~juia.properties.Properties.visual_effects`.
+    A bit field used by :attr:`~juia.element.Element.visual_effects`.
     Members can be combined with ``|``.
     """
 

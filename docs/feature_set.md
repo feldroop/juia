@@ -84,8 +84,8 @@ volume.value = 75
 
 ## Properties
 
-`element.properties` provides typed property access. Unsupported properties raise
-`PropertyNotSupportedError`; `get(id)` is the non-raising escape hatch, and
+Typed property access is directly on `Element`. Unsupported properties raise
+`PropertyNotSupportedError`; `get(PropertyId)` is the non-raising escape hatch, and
 `supported()` lists available ids.
 
 ```python
@@ -94,7 +94,7 @@ from juia import PropertyId
 element = window.child(ControlType.BUTTON, name="OK").find()
 print(element.name, element.is_enabled)
 print(element.bounding_rectangle, element.clickable_point())
-print(element.properties.get(PropertyId.FULL_DESCRIPTION))
+print(element.get(PropertyId.FULL_DESCRIPTION))
 ```
 
 ## Waiting

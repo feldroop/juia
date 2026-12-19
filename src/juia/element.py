@@ -19,13 +19,27 @@ from PIL import ImageGrab
 
 from juia import draw, keyboard, mouse
 from juia._com.win32 import SMTO_NORMAL, WM_NULL, send_message_timeout
+from juia._properties import collect_properties
 from juia.conditions import Criteria
-from juia.enums import ControlType, PatternId, PropertyId, TreeScope
+from juia.enums import (
+    AnnotationType,
+    ControlType,
+    FillType,
+    HeadingLevel,
+    LandmarkType,
+    LiveSetting,
+    OrientationType,
+    PatternId,
+    PropertyId,
+    TreeScope,
+    VisualEffects,
+)
 from juia.exceptions import (
     ElementNotAvailableError,
     ElementNotFoundError,
     JuiaError,
     NoClickablePointError,
+    NotSupportedError,
     PatternNotSupportedError,
     PropertyNotSupportedError,
     WaitTimeoutError,
@@ -35,7 +49,6 @@ from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
 from juia.mouse import MouseButton, WheelDirection
 from juia.patterns.registry import Patterns
-from juia.properties import Properties
 from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
 from juia.timing import Poll
 
@@ -48,7 +61,7 @@ if TYPE_CHECKING:
 
     from PIL import Image
 
-    from juia._com.uia import NativeElement, Uia
+    from juia._com.uia import NativeElement, NativeValue, Uia
     from juia.locator import Locator
 
 
@@ -66,7 +79,6 @@ class Element:
         self._native_element = native_element
         self._criteria = criteria
         self._patterns = Patterns(self)
-        self._properties = Properties(self)
 
     # -- Element resolution from external sources ---------------------------
 
@@ -162,101 +174,6 @@ class Element:
             return f"{cls}({self._criteria})"
         return cls
 
-    # -- Properties ----------------------------------------------------------
-
-    @property
-    def properties(self) -> Properties:
-        """Typed read access to this element's UIA properties.
-
-        Returns a cached :class:`~juia.properties.Properties` exposing typed
-        accessors for all standard element properties
-        (``element.properties.name``, ``element.properties.is_enabled``, ...),
-        plus the generic :meth:`~juia.properties.Properties.get` escape hatch
-        for reading any property by id and
-        :meth:`~juia.properties.Properties.supported` for discovery.
-        """
-        return self._properties
-
-    # -- Shortcut properties (re-exposed from self.properties) ----------------
-    #
-    # The set of re-exposed properties is the locator ``child(...)`` kwargs (so
-    # what you can match on, you can also read back) plus ``runtime_id`` and
-    # ``bounding_rectangle`` (fundamental identity/geometry). Every accessor
-    # here is a one-line delegate to ``self.properties.<name>``; the typed surface
-    # (with full docstrings and the raise-on-unsupported contract) lives on
-    # :class:`~juia.properties.Properties`. ``framework_id`` is deliberately not
-    # re-exposed -- it was dropped from the locator kwargs.
-
-    @property
-    def name(self) -> str:
-        """Shortcut for :attr:`self.properties.name`."""
-        return self.properties.name
-
-    @property
-    def automation_id(self) -> str:
-        """Shortcut for :attr:`self.properties.automation_id`."""
-        return self.properties.automation_id
-
-    @property
-    def class_name(self) -> str:
-        """Shortcut for :attr:`self.properties.class_name`."""
-        return self.properties.class_name
-
-    @property
-    def help_text(self) -> str:
-        """Shortcut for :attr:`self.properties.help_text`."""
-        return self.properties.help_text
-
-    @property
-    def aria_role(self) -> str:
-        """Shortcut for :attr:`self.properties.aria_role`."""
-        return self.properties.aria_role
-
-    @property
-    def aria_properties(self) -> str:
-        """Shortcut for :attr:`self.properties.aria_properties`."""
-        return self.properties.aria_properties
-
-    @property
-    def control_type(self) -> ControlType | None:
-        """Shortcut for :attr:`self.properties.control_type`."""
-        return self.properties.control_type
-
-    @property
-    def is_enabled(self) -> bool:
-        """Shortcut for :attr:`self.properties.is_enabled`."""
-        return self.properties.is_enabled
-
-    @property
-    def is_offscreen(self) -> bool:
-        """Shortcut for :attr:`self.properties.is_offscreen`."""
-        return self.properties.is_offscreen
-
-    @property
-    def has_keyboard_focus(self) -> bool:
-        """Shortcut for :attr:`self.properties.has_keyboard_focus`."""
-        return self.properties.has_keyboard_focus
-
-    @property
-    def process_id(self) -> int:
-        """Shortcut for :attr:`self.properties.process_id`."""
-        return self.properties.process_id
-
-    @property
-    def native_window_handle(self) -> int:
-        """Shortcut for :attr:`self.properties.native_window_handle`."""
-        return self.properties.native_window_handle
-
-    @property
-    def runtime_id(self) -> tuple[int, ...]:
-        """Shortcut for :attr:`self.properties.runtime_id`."""
-        return self.properties.runtime_id
-
-    @property
-    def bounding_rectangle(self) -> Rectangle:
-        """Shortcut for :attr:`self.properties.bounding_rectangle`."""
-        return self.properties.bounding_rectangle
-
     def details(self) -> str:
         """Return a multi-line dump of this element's properties and patterns.
 
@@ -275,11 +192,8 @@ class Element:
               ...
               supported_patterns: invoke, value
         """
-        from juia.properties import collect_properties
-
-        props = self.properties
         try:
-            ct = props.control_type
+            ct = self.control_type
         except PropertyNotSupportedError:
             ct = None
         header = f"Element ({ct.name if ct else 'UNKNOWN'})"
@@ -929,3 +843,562 @@ class Element:
         # keeps equal elements hash-equal (native COM hashcodes do not).
         runtime_id = self._uia.get_property(self._native_element, PropertyId.RUNTIME_ID)
         return hash(tuple(runtime_id)) if runtime_id is not None else 0
+
+    # -- Properties ----------------------------------------------------------
+
+    # -- Internal helper ------------------------------------------------------
+
+    def _require(self, property_id: PropertyId) -> NativeValue:
+        """Read a property, raising if the element does not support it.
+
+        Uses ``GetCurrentPropertyValueEx(ignoreDefaultValue=True)`` and checks
+        the result against the ``ReservedNotSupportedValue`` sentinel via
+        ``IUIAutomation::CheckNotSupported``. Unlike
+        :meth:`~juia._com.uia.Uia.get_property` (which returns a documented
+        default for unsupported properties), this distinguishes "not supported"
+        from "supported with a value", so accessors can raise on genuine
+        non-support.
+        """
+        try:
+            raw = self._uia.get_property_or_none(self._native_element, property_id)
+        except NotSupportedError as exc:
+            raise PropertyNotSupportedError(self._unsupported_message(property_id)) from exc
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while reading property {property_id.name} of {self!r}")
+        if raw is None:
+            raise PropertyNotSupportedError(self._unsupported_message(property_id))
+        _log.debug("%s read %s = %r", self, property_id.name, raw)
+        return raw
+
+    def _unsupported_message(self, property_id: PropertyId) -> str:
+        return (
+            f"Property {property_id.name} is not supported by {self!r}. "
+            "Use element.supported() to list supported properties."
+        )
+
+    # -- Base properties (30000-30026) ---------------------------------------
+
+    @property
+    def runtime_id(self) -> tuple[int, ...]:
+        """Opaque array of integers uniquely identifying this element.
+
+        Stable only within a session and only on the same desktop. Treat as
+        opaque and use only for equality comparison between two elements.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return tuple(int(v) for v in self._require(PropertyId.RUNTIME_ID))
+
+    @property
+    def bounding_rectangle(self) -> Rectangle:
+        """Screen coordinates of the rectangle enclosing the element.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        left, top, width, height = self._require(PropertyId.BOUNDING_RECTANGLE)
+        return Rectangle(left, top, left + width, top + height)
+
+    @property
+    def process_id(self) -> int:
+        """OS process identifier (PID) of the application that owns this element.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return int(self._require(PropertyId.PROCESS_ID))
+
+    # TODO: this should just error when the control type is unknown
+    @property
+    def control_type(self) -> ControlType | None:
+        """The element's control type (e.g. ``BUTTON``, ``EDIT``).
+
+        Returns ``None`` if the id is not a known :class:`~juia.enums.ControlType`
+        member (custom control types). Note: this ``None`` is *not* a
+        not-supported signal -- an unsupported property raises
+        :class:`PropertyNotSupportedError`.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        raw = self._require(PropertyId.CONTROL_TYPE)
+        try:
+            return ControlType(int(raw))
+        except ValueError:
+            return None
+
+    @property
+    def localized_control_type(self) -> str:
+        """Localized, human-readable description of the control type (e.g. "button").
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.LOCALIZED_CONTROL_TYPE))
+
+    @property
+    def name(self) -> str:
+        """The element's name (matches on-screen label text, mnemonic stripped).
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.NAME))
+
+    @property
+    def accelerator_key(self) -> str:
+        """Shortcut key combination as a string (e.g. "Ctrl+O").
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.ACCELERATOR_KEY))
+
+    @property
+    def access_key(self) -> str:
+        """The access key / mnemonic character (e.g. "F" for Alt+F).
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.ACCESS_KEY))
+
+    @property
+    def has_keyboard_focus(self) -> bool:
+        """Whether this element currently has keyboard focus.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.HAS_KEYBOARD_FOCUS))
+
+    @property
+    def is_keyboard_focusable(self) -> bool:
+        """Whether the element can accept keyboard focus.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_KEYBOARD_FOCUSABLE))
+
+    @property
+    def is_enabled(self) -> bool:
+        """Whether the element is enabled and interactable.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_ENABLED))
+
+    @property
+    def automation_id(self) -> str:
+        """Developer-assigned identifier string, stable across app instances.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.AUTOMATION_ID))
+
+    @property
+    def class_name(self) -> str:
+        """Class name assigned by the control developer (e.g. "Edit" or "Button").
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.CLASS_NAME))
+
+    @property
+    def help_text(self) -> str:
+        """Help text associated with the element (e.g. placeholder text).
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.HELP_TEXT))
+
+    # TODO: how much effort would it be to make this return type nicer than an int?
+    @property
+    def culture(self) -> int:
+        """Locale identifier (LCID) for the element's language/culture.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return int(self._require(PropertyId.CULTURE))
+
+    @property
+    def is_control_element(self) -> bool:
+        """Whether the element appears in the control view of the UIA tree.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_CONTROL_ELEMENT))
+
+    @property
+    def is_content_element(self) -> bool:
+        """Whether the element appears in the content view of the UIA tree.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_CONTENT_ELEMENT))
+
+    @property
+    def is_password(self) -> bool:
+        """Whether the element contains protected/password content.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_PASSWORD))
+
+    @property
+    def native_window_handle(self) -> int:
+        """The element's HWND (window handle), or 0 if the element has no HWND.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return int(self._require(PropertyId.NATIVE_WINDOW_HANDLE))
+
+    # TODO: is this a generic str or could this be an enum?
+    @property
+    def item_type(self) -> str:
+        """Type description for list items (e.g. "Document File", "Folder").
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.ITEM_TYPE))
+
+    @property
+    def is_offscreen(self) -> bool:
+        """Whether the element is scrolled or collapsed out of view.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_OFFSCREEN))
+
+    @property
+    def orientation(self) -> OrientationType:
+        """Orientation of the control (horizontal/vertical/none).
+
+        Meaningful for scroll bars, sliders, and similar controls. Returns
+        :attr:`~juia.enums.OrientationType.NONE` if the control has no
+        orientation.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return OrientationType(int(self._require(PropertyId.ORIENTATION)))
+
+    @property
+    def framework_id(self) -> str:
+        """Name of the underlying UI framework (e.g. "Win32", "WPF", "Chrome").
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.FRAMEWORK_ID))
+
+    @property
+    def is_required_for_form(self) -> bool:
+        """Whether the element must be filled out on a form.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_REQUIRED_FOR_FORM))
+
+    @property
+    def item_status(self) -> str:
+        """Status text for an item (e.g. "Busy", "Connected").
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.ITEM_STATUS))
+
+    # -- Newer properties (30100+) -------------------------------------------
+    # These may not be supported by all elements; unsupported raises.
+
+    # TODO: could this be an enum return type?
+    @property
+    def aria_role(self) -> str:
+        """ARIA role string for the element (e.g. "button", "checkbox").
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.ARIA_ROLE))
+
+    # TODO: could we make this return type nicer? at least with a dict?
+    @property
+    def aria_properties(self) -> str:
+        """Formatted string of ARIA name=value pairs (e.g. "checked=true;disabled=false").
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.ARIA_PROPERTIES))
+
+    @property
+    def is_data_valid_for_form(self) -> bool:
+        """Whether the entered/selected value is valid for the form rule.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_DATA_VALID_FOR_FORM))
+
+    @property
+    def provider_description(self) -> str:
+        """Formatted string with provider source info including proxy info.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.PROVIDER_DESCRIPTION))
+
+    @property
+    def optimize_for_visual_content(self) -> bool:
+        """Whether the provider exposes only visible elements (performance hint).
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.OPTIMIZE_FOR_VISUAL_CONTENT))
+
+    @property
+    def is_peripheral(self) -> bool:
+        """Whether the element is peripheral UI (popups, flyouts, context menus).
+
+        Peripheral UI does not take focus when it appears.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_PERIPHERAL))
+
+    @property
+    def position_in_set(self) -> int:
+        """1-based ordinal location within a set of sibling elements.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return int(self._require(PropertyId.POSITION_IN_SET))
+
+    @property
+    def size_of_set(self) -> int:
+        """Count of sibling elements in the set this element belongs to.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return int(self._require(PropertyId.SIZE_OF_SET))
+
+    @property
+    def level(self) -> int:
+        """1-based hierarchy depth (lists, headings, structured data).
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return int(self._require(PropertyId.LEVEL))
+
+    @property
+    def annotation_types(self) -> tuple[AnnotationType, ...]:
+        """Annotation types attached to a document element (comment, spelling error, ...).
+
+        Returns a tuple of :class:`~juia.enums.AnnotationType` members.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        raw = self._require(PropertyId.ANNOTATION_TYPES)
+        return tuple(AnnotationType(int(v)) for v in raw)
+
+    @property
+    def landmark_type(self) -> LandmarkType:
+        """Landmark type (main, navigation, search, ...).
+
+        When the value is :attr:`~juia.enums.LandmarkType.CUSTOM`, use
+        :attr:`localized_landmark_type` for a human-readable name.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return LandmarkType(int(self._require(PropertyId.LANDMARK_TYPE)))
+
+    @property
+    def localized_landmark_type(self) -> str:
+        """Localized, human-readable landmark type name.
+
+        Takes precedence over :attr:`landmark_type` when present.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.LOCALIZED_LANDMARK_TYPE))
+
+    @property
+    def full_description(self) -> str:
+        """Localized, extended description text for the element.
+
+        More detailed than :attr:`help_text`.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return str(self._require(PropertyId.FULL_DESCRIPTION))
+
+    # TODO: could this return type be nicer with a color type?
+    @property
+    def fill_color(self) -> int:
+        """Interior fill color as a Win32 COLORREF (``0x00BBGGRR``).
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return int(self._require(PropertyId.FILL_COLOR))
+
+    # TODO: could this return type be nicer with a color type?
+    @property
+    def outline_color(self) -> tuple[int, ...]:
+        """Outline color(s) as COLORREF values (``0x00BBGGRR``).
+
+        Returns a tuple because the outline can have multiple color values
+        (one per edge).
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        raw = self._require(PropertyId.OUTLINE_COLOR)
+        return tuple(int(v) for v in raw)
+
+    @property
+    def fill_type(self) -> FillType:
+        """How the element's interior is filled (color, gradient, picture, ...).
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return FillType(int(self._require(PropertyId.FILL_TYPE)))
+
+    @property
+    def visual_effects(self) -> VisualEffects:
+        """Visual effects applied to the element (shadow, glow, bevel, ...).
+
+        A bit field of :class:`~juia.enums.VisualEffects` members combinable
+        with ``|``.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return VisualEffects(int(self._require(PropertyId.VISUAL_EFFECTS)))
+
+    @property
+    def outline_thickness(self) -> tuple[float, ...]:
+        """Outline width(s) in the provider's logical units.
+
+        Returns a tuple because the outline can have different thicknesses per
+        edge.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        raw = self._require(PropertyId.OUTLINE_THICKNESS)
+        return tuple(float(v) for v in raw)
+
+    @property
+    def center_point(self) -> Point:
+        """Center X,Y in the provider's logical page space.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return Point(*self._require(PropertyId.CENTER_POINT))
+
+    @property
+    def rotation(self) -> float:
+        """Rotation angle of the element, in degrees.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return float(self._require(PropertyId.ROTATION))
+
+    @property
+    def size(self) -> tuple[float, float]:
+        """Width and height of the element, in logical units.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        raw = self._require(PropertyId.SIZE)
+        return float(raw[0]), float(raw[1])
+
+    @property
+    def live_setting(self) -> LiveSetting:
+        """How aggressively to notify the user of changes to a live region.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return LiveSetting(int(self._require(PropertyId.LIVE_SETTING)))
+
+    @property
+    def heading_level(self) -> HeadingLevel:
+        """Heading level (1-9, or none) of the element.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return HeadingLevel(int(self._require(PropertyId.HEADING_LEVEL)))
+
+    @property
+    def is_dialog(self) -> bool:
+        """Whether the element is a dialog window.
+
+        :raises PropertyNotSupportedError: If the element does not support this
+            property.
+        """
+        return bool(self._require(PropertyId.IS_DIALOG))
+
+    # -- Generic property access & discovery ---------------------------------
+
+    # TODO: rename to get_property
+    def get(self, property_id: PropertyId) -> object:
+        """Read any element property by id (a generic escape hatch).
+
+        Wraps ``IUIAutomationElement::GetCurrentPropertyValue``. The typed
+        ``@property`` accessors above are the curated, typed surface; this method
+        is for reading any property -- including ones without a dedicated
+        accessor (e.g. element-reference properties like ``LABELED_BY``) -- which
+        is useful for debugging and inspection. The raw VARIANT value is returned
+        with no type conversion. Unlike the typed accessors, this does not raise
+        :class:`PropertyNotSupportedError`; it returns the UIA-documented default
+        value for unsupported properties.
+        """
+        try:
+            return self._uia.get_property(self._native_element, property_id)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while reading property {property_id.name} of {self!r}")
+
+    # TODO: rename to supported_properties
+    def supported(self) -> list[PropertyId]:
+        """Return the property ids this element reports as supported.
+
+        Wraps ``IUIAutomation::PollForPotentialSupportedProperties``. Custom
+        property ids registered by third-party providers (not in
+        :class:`~juia.enums.PropertyId`) are filtered out.
+        """
+        try:
+            return self._uia.get_supported_properties(self._native_element)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while listing supported properties of {self!r}")

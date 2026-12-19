@@ -4,6 +4,11 @@ import logging
 
 from juia import draw, keyboard, mouse
 from juia._com.dpi import enable_process_dpi_awareness
+from juia._properties import (
+    collect_properties,
+    format_property_name,
+    format_property_value,
+)
 from juia.application import Application
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
 from juia.controls import Button, CheckBox, Slider, TextBox, Window
@@ -48,12 +53,6 @@ from juia.keyboard import Key
 from juia.locator import Locator
 from juia.mouse import MouseButton, WheelDirection
 from juia.patterns.toggle import ToggleState
-from juia.properties import (
-    Properties,
-    collect_properties,
-    format_property_name,
-    format_property_value,
-)
 from juia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
 from juia.timing import (
     FixedDelay,
@@ -113,7 +112,6 @@ __all__ = [
     "Poll",
     "ProcessAccessDeniedError",
     "ProcessNotFoundError",
-    "Properties",
     "PropertyConditionFlags",
     "PropertyId",
     "PropertyNotSupportedError",
