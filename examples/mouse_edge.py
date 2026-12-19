@@ -11,7 +11,7 @@ Run it with the project's environment::
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
 from common.edge_page_inventory import MOUSE_PAGE
-from juia import Contains, ControlType, Point, Poll, Slider, WheelDirection
+from juia import Contains, ControlType, Point, Slider, WaitConfig, WheelDirection
 
 
 def main() -> None:
@@ -45,11 +45,11 @@ def main() -> None:
         initial_value = slider.value
         rect = slider.bounding_rectangle
         slider.drag_to(Point(int(rect.right) - 10, rect.center.y))
-        final_value = Poll(timeout=5.0).wait_for(
-            lambda: slider.value,
-            lambda value: value > initial_value + 20.0,
+        slider.wait_until(
+            lambda: slider.value > initial_value + 20.0,
+            wait=WaitConfig(timeout=5.0),
         )
-        assert final_value > initial_value + 20.0
+        assert slider.value > initial_value + 20.0
 
         # A physical wheel scroll over the document moves the page.
         document.scroll(WheelDirection.DOWN, 5)

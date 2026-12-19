@@ -1,20 +1,17 @@
-"""Waiting and wait strategies.
+"""Waiting and polling configuration.
 
-Finders decide *how* to wait for results by composing a :class:`WaitStrategy`
-rather than baking the behaviour into the elements themselves. Both
-:meth:`Locator.find <juia.locator.Locator.find>` and
-:meth:`Locator.find_all <juia.locator.Locator.find_all>` accept a
-``wait=`` argument, so the polling/delay behaviour is fully customizable per
-call (or globally via :data:`default_find_wait` / :data:`default_find_all_wait`).
+Finders and element-state waits poll until a result satisfies them or the
+configured timeout elapses. Their timing is controlled by a :class:`WaitConfig`
+passed per call (``wait=...``) or by the process-wide
+:data:`default_wait_config`.
 
-Element-level waits (:meth:`~juia.element.Element.wait_until`,
-:meth:`~juia.element.Element.wait_until_gone`) poll a live element's state;
-``wait_until`` takes any zero-argument ``Callable[[], bool]``.
+Input pacing (mouse/keyboard delays) is separate and lives in those modules.
 """
 
+import math
 import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -23,60 +20,61 @@ _DEFAULT_TIMEOUT: Final = 5.0
 _DEFAULT_INTERVAL: Final = 0.1
 
 
-@runtime_checkable
-class WaitStrategy(Protocol):
-    """Strategy controlling how a finder waits for its result.
-
-    Implementations repeatedly call ``produce`` and use ``is_satisfied`` to decide
-    when an acceptable result has been obtained. They always return the most
-    recent result, even if it never became satisfactory (finders then decide
-    whether an unsatisfactory result is an error).
-    """
-
-    def wait_for[T](self, produce: Callable[[], T], is_satisfied: Callable[[T], bool]) -> T: ...
-
-
-class NoWait:
-    """Produce the result exactly once, without waiting."""
-
-    def wait_for[T](self, produce: Callable[[], T], is_satisfied: Callable[[T], bool]) -> T:  # noqa: ARG002
-        return produce()
-
-
 @dataclass(frozen=True, slots=True)
-class FixedDelay:
-    """Sleep for a fixed delay, then produce the result once."""
+class WaitConfig:
+    """Time budget and polling interval for a wait, in seconds.
 
-    delay: float
-
-    def wait_for[T](self, produce: Callable[[], T], is_satisfied: Callable[[T], bool]) -> T:  # noqa: ARG002
-        time.sleep(self.delay)
-        return produce()
-
-
-@dataclass(frozen=True, slots=True)
-class Poll:
-    """Poll until the result is satisfactory or ``timeout`` seconds elapse.
-
-    Returns the last produced result regardless of satisfaction.
+    ``timeout`` is the maximum total time to wait. A timeout of ``0`` means
+    "try once, without retrying". ``interval`` is the delay between attempt
+    starts; the first attempt always happens immediately.
     """
 
     timeout: float = _DEFAULT_TIMEOUT
     interval: float = _DEFAULT_INTERVAL
 
-    def wait_for[T](self, produce: Callable[[], T], is_satisfied: Callable[[T], bool]) -> T:
-        deadline = time.perf_counter() + self.timeout
-        while True:
-            result = produce()
-            if is_satisfied(result):
-                return result
-            if time.perf_counter() >= deadline:
-                return result
-            time.sleep(self.interval)
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.timeout) or self.timeout < 0:
+            raise ValueError("timeout must be a finite non-negative number")
+        if not math.isfinite(self.interval) or self.interval <= 0:
+            raise ValueError("interval must be a finite positive number")
 
 
-#: Default strategy for ``Locator.find``: poll until at least one match appears.
-default_find_wait: WaitStrategy = Poll()
+#: Default configuration for polling waits. Read at call time; assign a new
+#: :class:`WaitConfig` to change the default process-wide.
+default_wait_config: WaitConfig = WaitConfig()
 
-#: Default strategy for ``Locator.find_all``: return immediately.
-default_find_all_wait: WaitStrategy = NoWait()
+
+def _resolve_wait_config(*, wait: WaitConfig | None) -> WaitConfig:
+    return default_wait_config if wait is None else wait
+
+
+def _poll[T](
+    produce: Callable[[], T],
+    is_satisfied: Callable[[T], bool],
+    *,
+    wait: WaitConfig,
+) -> tuple[T, bool]:
+    """Call ``produce`` until satisfied or the deadline passes.
+
+    The first attempt happens immediately. After a failed attempt, sleep only
+    until the next attempt is due, clamped so it never sleeps past the deadline.
+    Returns the last produced value and whether it was satisfied.
+    """
+    deadline = time.monotonic() + wait.timeout
+    while True:
+        attempt_start = time.monotonic()
+        result = produce()
+        if is_satisfied(result):
+            return result, True
+
+        now = time.monotonic()
+        remaining = deadline - now
+        if remaining <= 0:
+            return result, False
+
+        next_attempt_delay = max(wait.interval - (now - attempt_start), 0.0)
+        sleep_for = min(next_attempt_delay, remaining)
+        if sleep_for > 0:
+            time.sleep(sleep_for)
+        if time.monotonic() >= deadline:
+            return result, False

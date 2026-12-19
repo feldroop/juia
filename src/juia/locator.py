@@ -3,8 +3,8 @@
 A :class:`Locator` is a *specification*: it describes how to find an element
 (its parent spec, the match criteria, the search scope) but performs no COM work
 until you resolve it. Resolution happens explicitly via :meth:`Locator.find`
-(strict single) or :meth:`Locator.find_all` (list), which is where the ``wait``
-strategy is applied and where a live :class:`~juia.element.Element` is
+(strict single) or :meth:`Locator.find_all` (list), which is where the wait
+configuration is applied and where a live :class:`~juia.element.Element` is
 produced.
 
 This separation is what makes locators reusable across time — e.g. stored on a
@@ -30,13 +30,7 @@ from juia.exceptions import (
     JuiaError,
     _raise_with_context,
 )
-from juia.timing import (
-    FixedDelay,
-    Poll,
-    WaitStrategy,
-    default_find_all_wait,
-    default_find_wait,
-)
+from juia.timing import WaitConfig, _poll, _resolve_wait_config
 
 _log = logging.getLogger(__name__)
 
@@ -347,7 +341,7 @@ class Locator[E: Element]:
 
     # -- Resolving to live elements (COM) -----------------------------------
 
-    def exists(self, *, wait: WaitStrategy | None = None, unique: bool = False) -> bool:
+    def exists(self, *, wait: WaitConfig | None = None, unique: bool = False) -> bool:
         """Whether matching element(s) exist.
 
         By default this means "at least one match" and is therefore true even
@@ -355,8 +349,9 @@ class Locator[E: Element]:
         single-element semantics: zero matches return ``False`` and more than
         one match raises :class:`ElementAmbiguousError` (like :meth:`find`).
 
-        Staleness and COM failures propagate -- only an actual absence of
-        matches is reported as ``False``.
+        Polls using ``wait``, or :data:`~juia.timing.default_wait_config` when
+        omitted. Staleness and COM failures propagate -- only an actual absence
+        of matches is reported as ``False``.
         """
         if unique:
             try:
@@ -364,32 +359,43 @@ class Locator[E: Element]:
                 return True
             except ElementNotFoundError:
                 return False
-        strategy = wait if wait is not None else default_find_wait
-        return bool(self._wait_for_matches(strategy))
+        config = _resolve_wait_config(wait=wait)
+        return bool(self._wait_for_matches(wait=config))
 
-    def find(self, *, wait: WaitStrategy | None = None) -> E:
+    def find(self, *, wait: WaitConfig | None = None) -> E:
         """Resolve to exactly one live :class:`Element`.
 
-        Applies ``wait`` (defaulting to :data:`~juia.timing.default_find_wait`,
-        which polls until a match appears). Raises :class:`ElementNotFoundError` if
-        none is found, or :class:`ElementAmbiguousError` if more than one matches.
+        Polls using ``wait``, or :data:`~juia.timing.default_wait_config` when
+        omitted, until at least one match appears. Raises
+        :class:`ElementNotFoundError` if none is found, or
+        :class:`ElementAmbiguousError` if more than one matches.
         """
-        strategy = wait if wait is not None else default_find_wait
-        matches = self._wait_for_matches(strategy)
+        config = _resolve_wait_config(wait=wait)
+        matches = self._wait_for_matches(wait=config)
         _log.debug("find %s -> %d match(es)", self, len(matches))
         uia = self._acquire_uia()
-        native_element = self._strict_single(matches, wait=strategy)
+        native_element = self._strict_single(matches, wait=config)
         return self._element_cls(uia, native_element, criteria=self._effective_criteria())
 
-    def find_all(self, *, wait: WaitStrategy | None = None) -> list[E]:
-        """Resolve to all matching live :class:`Element` objects (may be empty).
+    def find_all(
+        self,
+        *,
+        wait: WaitConfig | None = None,
+        min_count: int = 1,
+    ) -> list[E]:
+        """Resolve to matching live :class:`Element` objects (may be empty).
 
-        Applies ``wait`` (defaulting to :data:`~juia.timing.default_find_all_wait`,
-        which returns immediately). Pass e.g. :class:`~juia.timing.Poll` to
-        wait until at least one element appears.
+        Polls using ``wait``, or :data:`~juia.timing.default_wait_config` when
+        omitted, until at least ``min_count`` matches exist. Returns that
+        snapshot; if the timeout elapses first, returns whatever matches are
+        present. The threshold applies after filtering and ``found_index``.
+
+        ``min_count=0`` returns the current matches after the initial lookup.
         """
-        strategy = wait if wait is not None else default_find_all_wait
-        native_elements = self._wait_for_matches(strategy)
+        if isinstance(min_count, bool) or not isinstance(min_count, int) or min_count < 0:
+            raise ValueError("min_count must be a non-negative integer")
+        config = _resolve_wait_config(wait=wait)
+        native_elements = self._wait_for_matches(wait=config, min_count=min_count)
         _log.debug("find_all %s -> %d match(es)", self, len(native_elements))
         uia = self._acquire_uia()
         return [
@@ -397,9 +403,19 @@ class Locator[E: Element]:
             for native_element in native_elements
         ]
 
-    def _wait_for_matches(self, strategy: WaitStrategy) -> list[NativeElement]:
+    def _wait_for_matches(
+        self,
+        *,
+        wait: WaitConfig,
+        min_count: int = 1,
+    ) -> list[NativeElement]:
         uia = self._acquire_uia()
-        return strategy.wait_for(lambda: self._resolve_all(uia), lambda found: len(found) >= 1)
+        matches, _ = _poll(
+            lambda: self._resolve_all(uia),
+            lambda found: len(found) >= min_count,
+            wait=wait,
+        )
+        return matches
 
     # -- Internals -----------------------------------------------------------
 
@@ -431,14 +447,13 @@ class Locator[E: Element]:
         return self._criteria
 
     def _strict_single(
-        self, matches: list[NativeElement], *, wait: WaitStrategy | None = None
+        self, matches: list[NativeElement], *, wait: WaitConfig | None = None
     ) -> NativeElement:
         """Return the single match, raising on none/ambiguous."""
         description = self._describe()
         if not matches:
-            raise ElementNotFoundError(
-                f"No element matched {description}{self._wait_suffix(wait)}."
-            )
+            suffix = f" within {wait.timeout}s" if wait is not None and wait.timeout > 0 else ""
+            raise ElementNotFoundError(f"No element matched {description}{suffix}.")
         if len(matches) > 1:
             raise ElementAmbiguousError(
                 f"{len(matches)} elements matched {description}; expected exactly one. "
@@ -454,14 +469,6 @@ class Locator[E: Element]:
         elif isinstance(self._root, _PinnedRoot):
             description += f" under {self._root.element!r}"
         return description
-
-    @staticmethod
-    def _wait_suffix(wait: WaitStrategy | None) -> str:
-        if isinstance(wait, Poll):
-            return f" within {wait.timeout}s"
-        if isinstance(wait, FixedDelay):
-            return f" after {wait.delay}s"
-        return ""
 
     def _resolve_all(self, uia: Uia | None = None) -> list[NativeElement]:
         # An identity locator *is* its element: _PinnedRoot resolves to an

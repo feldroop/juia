@@ -18,7 +18,7 @@ from juia.exceptions import (
     ElementNotFoundError,
     ProcessNotFoundError,
 )
-from juia.timing import NoWait
+from juia.timing import WaitConfig
 from tests._fakes import FakeUia, patch_uia
 
 _RUNNING = {111, 222, 333}
@@ -87,7 +87,7 @@ def test_find_reads_live_pid_at_resolution(monkeypatch: pytest.MonkeyPatch) -> N
     locator = app.window(name="MyApp")
     app.attach(111)
 
-    window = locator.find(wait=NoWait())
+    window = locator.find(wait=WaitConfig(0.0))
 
     assert isinstance(window, Window)
     assert _recorded_pids(uia) == [111]
@@ -107,9 +107,9 @@ def test_reattach_retargets_the_same_locator(monkeypatch: pytest.MonkeyPatch) ->
     locator = app.window(name="MyApp")
 
     app.attach(111)
-    locator.find(wait=NoWait())
+    locator.find(wait=WaitConfig(0.0))
     app.attach(222)
-    locator.find(wait=NoWait())
+    locator.find(wait=WaitConfig(0.0))
 
     assert _recorded_pids(uia) == [111, 222]
 
@@ -119,7 +119,7 @@ def test_unattached_resolution_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     patch_uia(monkeypatch, uia)
 
     with pytest.raises(ApplicationNotAttachedError):
-        Application().window(name="MyApp").find(wait=NoWait())
+        Application().window(name="MyApp").find(wait=WaitConfig(0.0))
 
 
 class _FakeProcess:
@@ -145,8 +145,8 @@ def test_two_applications_use_their_own_pid(monkeypatch: pytest.MonkeyPatch) -> 
 
     first.attach(111)
     second.attach(222)
-    first_locator.find(wait=NoWait())
-    second_locator.find(wait=NoWait())
+    first_locator.find(wait=WaitConfig(0.0))
+    second_locator.find(wait=WaitConfig(0.0))
 
     assert _recorded_pids(uia) == [111, 222]
 
@@ -159,7 +159,7 @@ def test_child_search_is_not_process_scoped(monkeypatch: pytest.MonkeyPatch) -> 
     app = Application()
     app.attach(111)
 
-    app.window(name="Main").child(ControlType.EDIT, name="Search").find(wait=NoWait())
+    app.window(name="Main").child(ControlType.EDIT, name="Search").find(wait=WaitConfig(0.0))
 
     window_call, child_call = uia.find_all_args
     assert PropertyId.PROCESS_ID in _condition_properties(window_call[2])
@@ -185,7 +185,7 @@ def test_not_found_error_includes_live_pid(monkeypatch: pytest.MonkeyPatch) -> N
     app.attach(111)
 
     with pytest.raises(ElementNotFoundError, match="process_id=111"):
-        app.window(name="MyApp").find(wait=NoWait())
+        app.window(name="MyApp").find(wait=WaitConfig(0.0))
 
 
 def test_attach_is_safe_under_concurrent_reads() -> None:

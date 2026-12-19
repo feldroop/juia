@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from juia import ControlType, Locator, Matches, Poll, TreeScope
+from juia import ControlType, Locator, Matches, TreeScope, WaitConfig
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 EDGE_PAGE_TITLE = "juia-example"
 
 #: Edge can be slow to open its window; only the first lookup after launch needs this.
-EDGE_STARTUP_WAIT = Poll(timeout=20.0)
+EDGE_STARTUP_WAIT = WaitConfig(timeout=20.0)
 
 
 def find_edge() -> str:

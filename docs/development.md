@@ -49,11 +49,13 @@ itself appears.
 Resolve the content with a polling wait instead of a fixed delay:
 
 ```python
+from juia import WaitConfig
+
 app_window = Locator.desktop().child(ControlType.WINDOW, name=Matches("My App.*"))
 
 # Wait until the page's DOCUMENT attaches (this both triggers Chromium's
 # accessibility tree and waits for it to populate), then interact / dump.
-app_window.child(ControlType.DOCUMENT).find(wait=Poll(timeout=20.0))
+app_window.child(ControlType.DOCUMENT).find(wait=WaitConfig(timeout=20.0))
 app_window.find().print_subtree()
 ```
 

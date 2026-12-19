@@ -17,17 +17,18 @@ Locators are lazy specs: building one performs no COM. `find()` resolves to one
 live element, raising if none or several match; `find_all()` returns all matches;
 `exists()` checks presence. Criteria are flat, AND-combined kwargs, and string
 values accept `Contains`, `IgnoreCase`, or `Matches`; `found_index` selects the
-Nth (0-indexed) match. `scope=` controls search depth, while `wait=` takes
-`NoWait`, `FixedDelay`, or `Poll`.
+Nth (0-indexed) match. `scope=` controls search depth. `find()` and `find_all()`
+poll using `WaitConfig` (or `timing.default_wait_config` when `wait` is omitted);
+`find_all()` takes keyword-only `min_count` (default 1).
 
 ```python
-from juia import Contains, ControlType, Poll
+from juia import Contains, ControlType, WaitConfig
 
 window.child(ControlType.BUTTON, name="Save").find().invoke()
 buttons = window.child(ControlType.BUTTON).find_all()
 window.child(ControlType.TEXT, name=Contains("saved")).exists()
 
-second = window.child(ControlType.BUTTON, found_index=1).find(wait=Poll(timeout=10))
+second = window.child(ControlType.BUTTON, found_index=1).find(wait=WaitConfig(timeout=10))
 second.invoke()
 ```
 
@@ -100,16 +101,18 @@ print(element.get_property(PropertyId.FULL_DESCRIPTION))
 
 ## Waiting
 
-`wait_until()` polls a live element, `wait_until_gone()` waits for a stale
-handle, and `wait_until_responsive()` probes the nearest ancestor window.
-Timeouts raise `WaitTimeoutError`.
+Polling waits take a `WaitConfig(timeout=..., interval=...)`; omitting `wait`
+uses `timing.default_wait_config`. `wait_until()` polls a live element,
+`wait_until_gone()` waits for a stale handle, and `wait_until_responsive()`
+probes the nearest ancestor window with its own `timeout=`. Wait timeouts raise
+`WaitTimeoutError`.
 
 ```python
-from juia import Poll
+from juia import WaitConfig
 
-element.wait_until(lambda: element.is_enabled, timeout=10)
+element.wait_until(lambda: element.is_enabled, wait=WaitConfig(timeout=10))
 element.wait_until_gone()
-window.child(ControlType.DOCUMENT).find(wait=Poll(timeout=20))
+window.child(ControlType.DOCUMENT).find(wait=WaitConfig(timeout=20))
 ```
 
 ## Mouse and keyboard

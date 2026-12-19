@@ -16,10 +16,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from juia import Locator, Poll, Window
+from juia import Locator, WaitConfig, Window
 
 #: Edge can take a while to appear in the UIA tree in the sandbox; poll generously.
-WAIT = Poll(timeout=10.0)
+WAIT = WaitConfig(timeout=10.0)
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -226,7 +226,7 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
     SetFocus, clear it via ValuePattern, then synthesize keystrokes via SendInput.
     Verifies the typed text is readable back through UIA (ValuePattern.Value).
     """
-    from juia import ControlType, Key, KeySequence, Poll
+    from juia import ControlType, Key, KeySequence
 
     with edge(_TYPE_PAGE):
         window = _edge_window_locator()
@@ -245,10 +245,11 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
         # the aria-label). The after_input_delay drain gives the target message
         # loop time to process the queued WM_CHAR events; poll because the
         # value readback can lag slightly behind SendInput.
-        result = Poll(timeout=5.0).wait_for(
-            lambda: edit.patterns.value.value,
-            lambda value: "juia typed this!" in (value or ""),
+        edit.wait_until(
+            lambda: "juia typed this!" in (edit.patterns.value.value or ""),
+            wait=WaitConfig(timeout=5.0),
         )
+        result = edit.patterns.value.value
         assert "juia typed this!" in (result or ""), (
             f"Expected typed text in ValuePattern.Value, got: {result!r}"
         )
@@ -332,11 +333,11 @@ def test_edge_focused_round_trips_after_focus() -> None:
 
         # UIA SetFocus is synchronous but the focus state may take a moment to
         # propagate through the a11y tree; poll until focused() reports the edit.
-        focused = Poll(timeout=5.0).wait_for(
-            Element.focused,
-            lambda el: el == edit,
+        window_locator.find(wait=WAIT).wait_until(
+            lambda: Element.focused() == edit,
+            wait=WaitConfig(timeout=5.0),
         )
-        assert focused == edit
+        assert Element.focused() == edit
 
 
 def test_edge_window_is_responsive() -> None:
@@ -492,13 +493,11 @@ def test_edge_drag_moves_a_slider() -> None:
         target = Point(int(rect.right) - 10, rect.center.y)
         slider.drag_to(target)
 
-        def current_value() -> float:
-            return slider.value
-
-        final_value = Poll(timeout=5.0).wait_for(
-            current_value,
-            lambda value: value > initial_value + 20.0,
+        slider.wait_until(
+            lambda: slider.value > initial_value + 20.0,
+            wait=WaitConfig(timeout=5.0),
         )
+        final_value = slider.value
         assert final_value > initial_value + 20.0, (
             f"Slider value did not increase enough after the drag: {initial_value} -> {final_value}"
         )

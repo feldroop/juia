@@ -2,7 +2,6 @@
 
 ## Highest Priority
 
-- Make default wait/timing parameters globally configurable
 - Bake in flakiness prevention, expect_* functions, (rework/add more) wait and retry helpers.
 
 ## Road to 1.0

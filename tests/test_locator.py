@@ -6,6 +6,7 @@ resolution happens only on ``find`` / ``find_all``.
 
 import pytest
 
+import juia.timing as timing
 from juia import Button, Element, Locator
 from juia.conditions import Criteria, Matches
 from juia.enums import ControlType, PropertyId, TreeScope
@@ -14,7 +15,7 @@ from juia.exceptions import (
     ElementNotAvailableError,
     ElementNotFoundError,
 )
-from juia.timing import NoWait, Poll
+from juia.timing import WaitConfig
 from tests._fakes import FakeUia
 
 
@@ -64,13 +65,13 @@ def test_building_child_locator_does_no_com() -> None:
 def test_child_locator_selects_typed_control_class() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "OK"}])
     root = _locator(uia)
-    button = root.child(ControlType.BUTTON, name="OK").find(wait=NoWait())
+    button = root.child(ControlType.BUTTON, name="OK").find(wait=WaitConfig(0.0))
     assert isinstance(button, Button)
 
 
 def test_find_resolves_and_returns_element() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "hello"}])
-    element = _locator(uia, name="hello").find(wait=NoWait())
+    element = _locator(uia, name="hello").find(wait=WaitConfig(0.0))
     assert isinstance(element, Element)
     assert element.name == "hello"
     assert uia.find_all_calls == 1
@@ -79,13 +80,13 @@ def test_find_resolves_and_returns_element() -> None:
 def test_find_raises_when_none() -> None:
     uia = FakeUia(results=[])
     with pytest.raises(ElementNotFoundError):
-        _locator(uia, name="nope").find(wait=NoWait())
+        _locator(uia, name="nope").find(wait=WaitConfig(0.0))
 
 
 def test_find_raises_when_ambiguous() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "a"}])
     with pytest.raises(ElementAmbiguousError):
-        _locator(uia, name="a").find(wait=NoWait())
+        _locator(uia, name="a").find(wait=WaitConfig(0.0))
 
 
 def test_find_all_returns_list() -> None:
@@ -107,25 +108,25 @@ def test_find_all_applies_post_filter() -> None:
 
 def test_found_index_selects_nth_match() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "b"}, {PropertyId.NAME: "c"}])
-    element = _locator(uia, found_index=1).find(wait=NoWait())
+    element = _locator(uia, found_index=1).find(wait=WaitConfig(0.0))
     assert element.name == "b"
 
 
 def test_found_index_zero_selects_first() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "b"}])
-    element = _locator(uia, found_index=0).find(wait=NoWait())
+    element = _locator(uia, found_index=0).find(wait=WaitConfig(0.0))
     assert element.name == "a"
 
 
 def test_found_index_out_of_range_raises() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}])
     with pytest.raises(ElementNotFoundError):
-        _locator(uia, found_index=5).find(wait=NoWait())
+        _locator(uia, found_index=5).find(wait=WaitConfig(0.0))
 
 
 def test_found_index_out_of_range_find_all_returns_empty() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}])
-    elements = _locator(uia, found_index=5).find_all()
+    elements = _locator(uia, found_index=5).find_all(wait=WaitConfig(0.0))
     assert elements == []
 
 
@@ -139,7 +140,7 @@ def test_found_index_applies_after_post_filter() -> None:
         ],
     )
     # Post-filter keeps only "foo*" matches, then found_index=1 picks the 2nd.
-    element = _locator(uia, name=Matches(r"foo\d"), found_index=1).find(wait=NoWait())
+    element = _locator(uia, name=Matches(r"foo\d"), found_index=1).find(wait=WaitConfig(0.0))
     assert element.name == "foo2"
 
 
@@ -151,7 +152,7 @@ def test_as_locator_resolves_back_to_same_element_without_search() -> None:
     native_element = {PropertyId.NAME: "anchor"}
     element = Element(uia, native_element)
 
-    resolved = element.as_locator().find(wait=NoWait())
+    resolved = element.as_locator().find(wait=WaitConfig(0.0))
 
     assert resolved == element
     # No search or root lookup was needed to resolve an anchored locator.
@@ -164,7 +165,7 @@ def test_as_locator_preserves_typed_control_class() -> None:
     native_element = {PropertyId.NAME: "OK"}
     button = Button(uia, native_element)
 
-    resolved = button.as_locator().find(wait=NoWait())
+    resolved = button.as_locator().find(wait=WaitConfig(0.0))
 
     assert isinstance(resolved, Button)
 
@@ -184,7 +185,7 @@ def test_as_locator_child_searches_beneath_the_element() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "OK"}])
     element = Element(uia, {PropertyId.NAME: "anchor"})
 
-    button = element.as_locator().child(ControlType.BUTTON).find(wait=NoWait())
+    button = element.as_locator().child(ControlType.BUTTON).find(wait=WaitConfig(0.0))
 
     assert isinstance(button, Button)
     assert button.name == "OK"
@@ -201,28 +202,28 @@ def test_as_locator_child_searches_beneath_the_element() -> None:
 
 def test_exists_is_true_when_one_matches() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}])
-    assert _locator(uia, name="a").exists(wait=NoWait()) is True
+    assert _locator(uia, name="a").exists(wait=WaitConfig(0.0)) is True
 
 
 def test_exists_is_false_when_none_match() -> None:
     uia = FakeUia(results=[])
-    assert _locator(uia, name="nope").exists(wait=NoWait()) is False
+    assert _locator(uia, name="nope").exists(wait=WaitConfig(0.0)) is False
 
 
 def test_exists_default_is_true_for_multiple_matches() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "a"}])
-    assert _locator(uia, name="a").exists(wait=NoWait()) is True
+    assert _locator(uia, name="a").exists(wait=WaitConfig(0.0)) is True
 
 
 def test_exists_unique_raises_when_ambiguous() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "a"}])
     with pytest.raises(ElementAmbiguousError):
-        _locator(uia, name="a").exists(wait=NoWait(), unique=True)
+        _locator(uia, name="a").exists(wait=WaitConfig(0.0), unique=True)
 
 
 def test_exists_unique_is_false_when_none_match() -> None:
     uia = FakeUia(results=[])
-    assert _locator(uia, name="nope").exists(wait=NoWait(), unique=True) is False
+    assert _locator(uia, name="nope").exists(wait=WaitConfig(0.0), unique=True) is False
 
 
 def test_exists_propagates_stale_elements() -> None:
@@ -235,7 +236,7 @@ def test_exists_propagates_stale_elements() -> None:
 
     uia = StaleUia(results=[])
     with pytest.raises(ElementNotAvailableError):
-        _locator(uia, name="a").exists(wait=NoWait())
+        _locator(uia, name="a").exists(wait=WaitConfig(0.0))
 
 
 def test_negative_found_index_is_rejected() -> None:
@@ -246,16 +247,16 @@ def test_negative_found_index_is_rejected() -> None:
 def test_find_error_includes_parent_and_wait() -> None:
     uia = FakeUia(results=[])
     with pytest.raises(ElementNotFoundError) as info:
-        _locator(uia, name="nope").find(wait=Poll(timeout=0.0))
+        _locator(uia, name="nope").find(wait=WaitConfig(0.01, 0.01))
     assert "under Locator" in str(info.value)
     assert "Locator[Element](name='nope')" in str(info.value)
-    assert "within 0.0s" in str(info.value)
+    assert "within 0.01s" in str(info.value)
 
 
 def test_ambiguous_error_suggests_find_all() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "a"}])
     with pytest.raises(ElementAmbiguousError, match="find_all"):
-        _locator(uia, name="a").find(wait=NoWait())
+        _locator(uia, name="a").find(wait=WaitConfig(0.0))
 
 
 def test_desktop_child_spec_builds_without_com(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -274,3 +275,131 @@ def test_desktop_child_spec_builds_without_com(monkeypatch: pytest.MonkeyPatch) 
 
     assert isinstance(locator, Locator)
     assert called == []
+
+
+# -- wait configuration ------------------------------------------------------
+
+
+class _AppearingUia(FakeUia):
+    """Returns no results until ``appear_after`` find_all calls have happened."""
+
+    def __init__(
+        self,
+        results: list[dict[object, object]],
+        *,
+        appear_after: int,
+    ) -> None:
+        super().__init__(results=[])
+        self._appearing_results = results
+        self._appear_after = appear_after
+
+    def find_all(
+        self, element: object, scope: TreeScope, condition: object
+    ) -> list[dict[object, object]]:
+        super().find_all(element, scope, condition)
+        if self.find_all_calls >= self._appear_after:
+            return self._appearing_results
+        return []
+
+
+def test_find_polls_until_match_appears() -> None:
+    uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
+    element = _locator(uia, name="late").find(wait=WaitConfig(1.0, 0.001))
+    assert element.name == "late"
+    assert uia.find_all_calls == 3
+
+
+def test_find_timeout_zero_tries_once_without_wait_suffix() -> None:
+    uia = FakeUia(results=[])
+    with pytest.raises(ElementNotFoundError) as info:
+        _locator(uia, name="nope").find(wait=WaitConfig(0.0))
+    assert uia.find_all_calls == 1
+    assert "within" not in str(info.value)
+
+
+def test_find_uses_global_default_wait_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(0.0, 0.1))
+    uia = FakeUia(results=[])
+    with pytest.raises(ElementNotFoundError):
+        _locator(uia, name="nope").find()
+    assert uia.find_all_calls == 1
+
+
+def test_find_all_default_uses_global_wait_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(0.0, 0.1))
+    uia = FakeUia(results=[])
+    assert _locator(uia, name="nope").find_all() == []
+    assert uia.find_all_calls == 1
+
+
+def test_find_all_default_polls_with_global_wait_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(1.0, 0.001))
+    uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
+    elements = _locator(uia, name="late").find_all()
+    assert [element.name for element in elements] == ["late"]
+    assert uia.find_all_calls == 3
+
+
+def test_find_all_with_wait_config_polls_until_match_appears() -> None:
+    uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
+    elements = _locator(uia, name="late").find_all(wait=WaitConfig(1.0, 0.001))
+    assert [element.name for element in elements] == ["late"]
+    assert uia.find_all_calls == 3
+
+
+def test_find_all_with_wait_config_returns_empty_after_timeout() -> None:
+    uia = FakeUia(results=[])
+    assert _locator(uia, name="nope").find_all(wait=WaitConfig(0.02, 0.005)) == []
+    assert uia.find_all_calls > 1
+
+
+class _GrowingUia(FakeUia):
+    """Returns a different snapshot of results on each find_all call."""
+
+    def __init__(self, snapshots: list[list[dict[object, object]]]) -> None:
+        super().__init__(results=[])
+        self._snapshots = snapshots
+
+    def find_all(
+        self, element: object, scope: TreeScope, condition: object
+    ) -> list[dict[object, object]]:
+        super().find_all(element, scope, condition)
+        index = min(self.find_all_calls - 1, len(self._snapshots) - 1)
+        return self._snapshots[index]
+
+
+def test_find_all_polls_until_min_count_is_reached() -> None:
+    items: list[dict[object, object]] = [
+        {PropertyId.NAME: "a"},
+        {PropertyId.NAME: "b"},
+        {PropertyId.NAME: "c"},
+    ]
+    uia = _GrowingUia([items[:1], items[:2], items[:3]])
+    elements = _locator(uia).find_all(wait=WaitConfig(1.0, 0.001), min_count=3)
+    assert [element.name for element in elements] == ["a", "b", "c"]
+    assert uia.find_all_calls == 3
+
+
+def test_find_all_min_count_zero_returns_initial_snapshot() -> None:
+    uia = FakeUia(results=[])
+    assert _locator(uia, name="nope").find_all(wait=WaitConfig(0.05, 0.005), min_count=0) == []
+    assert uia.find_all_calls == 1
+
+
+def test_find_all_returns_partial_results_when_min_count_times_out() -> None:
+    items: list[dict[object, object]] = [{PropertyId.NAME: "a"}, {PropertyId.NAME: "b"}]
+    uia = FakeUia(results=items)
+    elements = _locator(uia).find_all(wait=WaitConfig(0.02, 0.005), min_count=3)
+    assert [element.name for element in elements] == ["a", "b"]
+    assert uia.find_all_calls > 1
+
+
+@pytest.mark.parametrize("min_count", [-1, 1.5, True])
+def test_find_all_rejects_invalid_min_count(min_count: int) -> None:
+    uia = FakeUia(results=[])
+    with pytest.raises(ValueError, match="non-negative integer"):
+        _locator(uia).find_all(wait=WaitConfig(0.0), min_count=min_count)

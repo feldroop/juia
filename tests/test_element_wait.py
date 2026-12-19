@@ -6,9 +6,11 @@ and timeout behaviour of the element-level wait methods.
 
 import pytest
 
+import juia.timing as timing
 from juia.element import Element
 from juia.enums import PropertyId
 from juia.exceptions import ElementNotAvailableError, WaitTimeoutError
+from juia.timing import WaitConfig
 
 
 class FakeUia:
@@ -57,7 +59,7 @@ def _element(state: dict[object, object]) -> Element:
 def test_wait_until_satisfied_immediately() -> None:
     state: dict[object, object] = {PropertyId.IS_ENABLED: True}
     element = _element(state)
-    element.wait_until(lambda: element.is_enabled, timeout=1.0, interval=0.01)
+    element.wait_until(lambda: element.is_enabled, wait=WaitConfig(1.0, 0.01))
     assert element._uia.get_property_calls >= 1  # ty: ignore[missing-attribute]
 
 
@@ -70,7 +72,7 @@ def test_wait_until_satisfied_after_a_few_polls() -> None:
             state[PropertyId.IS_ENABLED] = True
         return element.is_enabled
 
-    element.wait_until(flip, timeout=2.0, interval=0.01)
+    element.wait_until(flip, wait=WaitConfig(2.0, 0.01))
     assert state[PropertyId.IS_ENABLED] is True
 
 
@@ -78,19 +80,19 @@ def test_wait_until_times_out_and_raises() -> None:
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
     with pytest.raises(WaitTimeoutError, match="not satisfied"):
-        element.wait_until(lambda: element.is_enabled, timeout=0.1, interval=0.01)
+        element.wait_until(lambda: element.is_enabled, wait=WaitConfig(0.1, 0.01))
 
 
 def test_wait_until_accepts_plain_lambda() -> None:
     state: dict[object, object] = {PropertyId.NAME: "Ready"}
     element = _element(state)
-    element.wait_until(lambda: element.name == "Ready", timeout=1.0, interval=0.01)
+    element.wait_until(lambda: element.name == "Ready", wait=WaitConfig(1.0, 0.01))
 
 
 def test_wait_until_accepts_lambda_over_name() -> None:
     state: dict[object, object] = {PropertyId.NAME: "Done"}
     element = _element(state)
-    element.wait_until(lambda: element.name == "Done", timeout=1.0, interval=0.01)
+    element.wait_until(lambda: element.name == "Done", wait=WaitConfig(1.0, 0.01))
 
 
 def test_wait_until_lambda_sees_live_property_changes() -> None:
@@ -103,7 +105,7 @@ def test_wait_until_lambda_sees_live_property_changes() -> None:
             state[PropertyId.NAME] = "Done"
         return element.name == "Done"
 
-    element.wait_until(set_name, timeout=2.0, interval=0.01)
+    element.wait_until(set_name, wait=WaitConfig(2.0, 0.01))
     assert state[PropertyId.NAME] == "Done"
 
 
@@ -115,14 +117,14 @@ def test_wait_until_gone_succeeds_when_element_becomes_stale() -> None:
     state: dict[object, object] = {PropertyId.RUNTIME_ID: [1, 2, 3]}
     # StaleAfterUia raises ElementNotAvailableError on the 2nd get_property call.
     element = Element(StaleAfterUia(state, threshold=2), {"fake": True})  # ty: ignore[invalid-argument-type]
-    element.wait_until_gone(timeout=2.0, interval=0.01)
+    element.wait_until_gone(wait=WaitConfig(2.0, 0.01))
 
 
 def test_wait_until_gone_raises_on_timeout_when_still_alive() -> None:
     state: dict[object, object] = {PropertyId.RUNTIME_ID: [1, 2, 3]}
     element = _element(state)
     with pytest.raises(WaitTimeoutError, match="still available"):
-        element.wait_until_gone(timeout=0.1, interval=0.01)
+        element.wait_until_gone(wait=WaitConfig(0.1, 0.01))
 
 
 def test_wait_until_gone_propagates_unexpected_errors() -> None:
@@ -134,4 +136,80 @@ def test_wait_until_gone_propagates_unexpected_errors() -> None:
 
     element = Element(ExplodingUia({}), {"fake": True})  # ty: ignore[invalid-argument-type]
     with pytest.raises(RuntimeError, match="unexpected COM failure"):
-        element.wait_until_gone(timeout=1.0, interval=0.01)
+        element.wait_until_gone(wait=WaitConfig(1.0, 0.01))
+
+
+# -- WaitConfig integration ---------------------------------------------------
+
+
+def test_wait_until_uses_global_default_wait_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(0.0, 0.1))
+    state: dict[object, object] = {PropertyId.IS_ENABLED: False}
+    element = _element(state)
+    calls = 0
+
+    def condition() -> bool:
+        nonlocal calls
+        calls += 1
+        return False
+
+    with pytest.raises(WaitTimeoutError, match=r"within 0\.0s"):
+        element.wait_until(condition)
+    assert calls == 1
+
+
+def test_wait_until_per_call_config_overrides_global_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(60.0, 0.1))
+    state: dict[object, object] = {PropertyId.IS_ENABLED: False}
+    element = _element(state)
+    calls = 0
+
+    def condition() -> bool:
+        nonlocal calls
+        calls += 1
+        return False
+
+    with pytest.raises(WaitTimeoutError):
+        element.wait_until(condition, wait=WaitConfig(0.0, 0.1))
+    assert calls == 1
+
+
+def test_wait_until_timeout_zero_tries_once() -> None:
+    state: dict[object, object] = {PropertyId.IS_ENABLED: False}
+    element = _element(state)
+    calls = 0
+
+    def condition() -> bool:
+        nonlocal calls
+        calls += 1
+        return False
+
+    with pytest.raises(WaitTimeoutError):
+        element.wait_until(condition, wait=WaitConfig(0.0, 0.1))
+    assert calls == 1
+
+
+def test_wait_until_propagates_condition_exceptions() -> None:
+    state: dict[object, object] = {}
+    element = _element(state)
+
+    def condition() -> bool:
+        raise RuntimeError("boom")
+
+    with pytest.raises(RuntimeError, match="boom"):
+        element.wait_until(condition, wait=WaitConfig(1.0, 0.01))
+
+
+def test_wait_until_gone_uses_global_default_wait_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(0.0, 0.1))
+    state: dict[object, object] = {PropertyId.RUNTIME_ID: [1, 2, 3]}
+    element = _element(state)
+    with pytest.raises(WaitTimeoutError, match=r"after 0\.0s"):
+        element.wait_until_gone()
+    assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute]
