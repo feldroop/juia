@@ -193,10 +193,9 @@ class Element:
               supported_patterns: invoke, value
         """
         try:
-            ct = self.control_type
-        except PropertyNotSupportedError:
-            ct = None
-        header = f"Element ({ct.name if ct else 'UNKNOWN'})"
+            header = f"Element ({self.control_type.name})"
+        except PropertyNotSupportedError, ValueError:
+            header = "Element (UNKNOWN)"
         lines: list[str] = [header]
         for name, value in collect_properties(self._uia, self._native_element):
             lines.append(f"  {name}: {value}")
@@ -873,7 +872,7 @@ class Element:
     def _unsupported_message(self, property_id: PropertyId) -> str:
         return (
             f"Property {property_id.name} is not supported by {self!r}. "
-            "Use element.supported() to list supported properties."
+            "Use element.supported_properties() to list supported properties."
         )
 
     # -- Base properties (30000-30026) ---------------------------------------
@@ -909,24 +908,17 @@ class Element:
         """
         return int(self._require(PropertyId.PROCESS_ID))
 
-    # TODO: this should just error when the control type is unknown
     @property
-    def control_type(self) -> ControlType | None:
+    def control_type(self) -> ControlType:
         """The element's control type (e.g. ``BUTTON``, ``EDIT``).
-
-        Returns ``None`` if the id is not a known :class:`~juia.enums.ControlType`
-        member (custom control types). Note: this ``None`` is *not* a
-        not-supported signal -- an unsupported property raises
-        :class:`PropertyNotSupportedError`.
 
         :raises PropertyNotSupportedError: If the element does not support this
             property.
+        :raises ValueError: If the element reports a control-type id that is not
+            a known :class:`~juia.enums.ControlType` member.
         """
         raw = self._require(PropertyId.CONTROL_TYPE)
-        try:
-            return ControlType(int(raw))
-        except ValueError:
-            return None
+        return ControlType(int(raw))
 
     @property
     def localized_control_type(self) -> str:
@@ -1018,10 +1010,11 @@ class Element:
         """
         return str(self._require(PropertyId.HELP_TEXT))
 
-    # TODO: how much effort would it be to make this return type nicer than an int?
     @property
     def culture(self) -> int:
         """Locale identifier (LCID) for the element's language/culture.
+
+        This is a Windows LCID integer (for example, ``1033`` for ``en-US``).
 
         :raises PropertyNotSupportedError: If the element does not support this
             property.
@@ -1064,10 +1057,11 @@ class Element:
         """
         return int(self._require(PropertyId.NATIVE_WINDOW_HANDLE))
 
-    # TODO: is this a generic str or could this be an enum?
     @property
     def item_type(self) -> str:
         """Type description for list items (e.g. "Document File", "Folder").
+
+        The value is provider-defined and may be localized.
 
         :raises PropertyNotSupportedError: If the element does not support this
             property.
@@ -1126,20 +1120,22 @@ class Element:
     # -- Newer properties (30100+) -------------------------------------------
     # These may not be supported by all elements; unsupported raises.
 
-    # TODO: could this be an enum return type?
     @property
     def aria_role(self) -> str:
-        """ARIA role string for the element (e.g. "button", "checkbox").
+        """ARIA role of the element (e.g. "button", "checkbox").
+
+        The role token is reported by the provider; custom roles are possible.
 
         :raises PropertyNotSupportedError: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.ARIA_ROLE))
 
-    # TODO: could we make this return type nicer? at least with a dict?
     @property
     def aria_properties(self) -> str:
-        """Formatted string of ARIA name=value pairs (e.g. "checked=true;disabled=false").
+        """ARIA properties as a provider-formatted string of name=value pairs.
+
+        Pairs are separated by semicolons, e.g. ``"checked=true;disabled=false"``.
 
         :raises PropertyNotSupportedError: If the element does not support this
             property.
@@ -1257,20 +1253,18 @@ class Element:
         """
         return str(self._require(PropertyId.FULL_DESCRIPTION))
 
-    # TODO: could this return type be nicer with a color type?
     @property
     def fill_color(self) -> int:
-        """Interior fill color as a Win32 COLORREF (``0x00BBGGRR``).
+        """Interior fill color as a Win32 COLORREF integer (``0x00BBGGRR``).
 
         :raises PropertyNotSupportedError: If the element does not support this
             property.
         """
         return int(self._require(PropertyId.FILL_COLOR))
 
-    # TODO: could this return type be nicer with a color type?
     @property
     def outline_color(self) -> tuple[int, ...]:
-        """Outline color(s) as COLORREF values (``0x00BBGGRR``).
+        """Outline color(s) as Win32 COLORREF integers (``0x00BBGGRR``).
 
         Returns a tuple because the outline can have multiple color values
         (one per edge).
@@ -1372,26 +1366,22 @@ class Element:
 
     # -- Generic property access & discovery ---------------------------------
 
-    # TODO: rename to get_property
-    def get(self, property_id: PropertyId) -> object:
+    def get_property(self, property_id: PropertyId) -> object:
         """Read any element property by id (a generic escape hatch).
 
-        Wraps ``IUIAutomationElement::GetCurrentPropertyValue``. The typed
-        ``@property`` accessors above are the curated, typed surface; this method
-        is for reading any property -- including ones without a dedicated
-        accessor (e.g. element-reference properties like ``LABELED_BY``) -- which
-        is useful for debugging and inspection. The raw VARIANT value is returned
-        with no type conversion. Unlike the typed accessors, this does not raise
-        :class:`PropertyNotSupportedError`; it returns the UIA-documented default
-        value for unsupported properties.
+        Wraps ``IUIAutomationElement::GetCurrentPropertyValue``. Use this for
+        properties without a typed accessor (e.g. element-reference properties
+        like ``LABELED_BY``) or for debugging and inspection. The raw VARIANT
+        value is returned with no type conversion. Unlike the typed accessors,
+        this does not raise :class:`PropertyNotSupportedError`; it returns the
+        UIA-documented default value for unsupported properties.
         """
         try:
             return self._uia.get_property(self._native_element, property_id)
         except JuiaError as exc:
             _raise_with_context(exc, f"while reading property {property_id.name} of {self!r}")
 
-    # TODO: rename to supported_properties
-    def supported(self) -> list[PropertyId]:
+    def supported_properties(self) -> list[PropertyId]:
         """Return the property ids this element reports as supported.
 
         Wraps ``IUIAutomation::PollForPotentialSupportedProperties``. Custom

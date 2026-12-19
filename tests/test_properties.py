@@ -201,14 +201,14 @@ def test_get_property_delegates_to_uia() -> None:
     element: dict[object, object] = {PropertyId.NAME: "hello"}
     uia = _PropsUia(element, [PropertyId.NAME])
     el = Element(uia, element)
-    assert el.get(PropertyId.NAME) == "hello"
+    assert el.get_property(PropertyId.NAME) == "hello"
 
 
 def test_supported_properties_delegates_to_uia() -> None:
     element: dict[object, object] = {}
     uia = _PropsUia(element, [PropertyId.NAME, PropertyId.AUTOMATION_ID])
     el = Element(uia, element)
-    result = el.supported()
+    result = el.supported_properties()
     assert PropertyId.NAME in result
     assert PropertyId.AUTOMATION_ID in result
 
@@ -244,6 +244,22 @@ def test_details_header_unknown_for_no_control_type() -> None:
     el = Element(uia, element)
     details = el.details()
     assert details.startswith("Element (UNKNOWN)")
+
+
+def test_details_header_unknown_for_unknown_control_type() -> None:
+    element: dict[object, object] = {PropertyId.CONTROL_TYPE: 999999}
+    uia = _PropsUia(element, [PropertyId.CONTROL_TYPE])
+    el = Element(uia, element)
+    details = el.details()
+    assert details.startswith("Element (UNKNOWN)")
+
+
+def test_control_type_raises_for_unknown_control_type() -> None:
+    element: dict[object, object] = {PropertyId.CONTROL_TYPE: 999999}
+    uia = _PropsUia(element, [PropertyId.CONTROL_TYPE])
+    el = Element(uia, element)
+    with pytest.raises(ValueError, match="999999"):
+        _ = el.control_type
 
 
 def test_details_includes_property_lines() -> None:

@@ -84,9 +84,10 @@ volume.value = 75
 
 ## Properties
 
-Typed property access is directly on `Element`. Unsupported properties raise
-`PropertyNotSupportedError`; `get(PropertyId)` is the non-raising escape hatch, and
-`supported()` lists available ids.
+Standard UIA element properties are available as typed attributes on `Element`.
+Not all properties must be supported, the accessors might raise an error.
+`supported_properties()` lists the property ids the element reports as
+supported.
 
 ```python
 from juia import PropertyId
@@ -94,7 +95,7 @@ from juia import PropertyId
 element = window.child(ControlType.BUTTON, name="OK").find()
 print(element.name, element.is_enabled)
 print(element.bounding_rectangle, element.clickable_point())
-print(element.get(PropertyId.FULL_DESCRIPTION))
+print(element.get_property(PropertyId.FULL_DESCRIPTION))
 ```
 
 ## Waiting
