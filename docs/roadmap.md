@@ -2,7 +2,6 @@
 
 ## Highest Priority
 
-- Decide: Explicit locator + find() or library-managed element resolution.
 - Make default wait/timing parameters globally configurable
 - Bake in flakiness prevention, expect_* functions, (rework/add more) wait and retry helpers.
 
@@ -17,6 +16,7 @@
 - Low-level COM, thread-safety and general review against Microsoft docs.
 - Result narrowing: `first`/`last`/`nth` instead of just `found_index`.
 - Clean up slop tests, add more real E2E tests.
+- Tiny win32 API.
 
 ## Post 1.0, Maybe Never
 

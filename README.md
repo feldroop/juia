@@ -2,9 +2,13 @@
 
 `juia` is a GUI automation library for Windows, designed for automated testing
 of native applications.
-It aims to be a modern successor to [`pywinauto`](https://github.com/pywinauto/pywinauto). Other inspirations are [`FlaUI`](https://github.com/FlaUI/FlaUI) and [`playwright`](https://playwright.dev/).
+It aims to be a modern successor to 
+[`pywinauto`](https://github.com/pywinauto/pywinauto) with its UIA backend. 
+Other inspirations are [`FlaUI`](https://github.com/FlaUI/FlaUI) and 
+[`playwright`](https://playwright.dev/).
 
-Please consult the [feature set](docs/feature_set.md) docs for the current state of the library, and the [roadmap](docs/roadmap.md) for upcoming features.
+Please consult the [feature set](docs/feature_set.md) docs for the current state of the library,
+and the [roadmap](docs/roadmap.md) for upcoming features.
 
 > [!WARNING]
 > `juia` is currently in an early proof-of-concept stage.
