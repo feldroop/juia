@@ -37,6 +37,7 @@ from juia.exceptions import (
     ElementNotAvailableError,
     ElementNotEnabledError,
     ElementNotFoundError,
+    ExpectationError,
     JuiaError,
     NoClickablePointError,
     NotSupportedError,
@@ -47,6 +48,7 @@ from juia.exceptions import (
     UiaTimeoutError,
     WaitTimeoutError,
 )
+from juia.expect import ElementExpectation, expect
 from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence
 from juia.keyboard import Key
@@ -80,9 +82,11 @@ __all__ = [
     "ControlType",
     "Element",
     "ElementAmbiguousError",
+    "ElementExpectation",
     "ElementNotAvailableError",
     "ElementNotEnabledError",
     "ElementNotFoundError",
+    "ExpectationError",
     "FillType",
     "HeadingLevel",
     "IgnoreCase",
@@ -121,6 +125,7 @@ __all__ = [
     "collect_properties",
     "collect_subtree",
     "draw",
+    "expect",
     "format_property_name",
     "format_property_value",
     "keyboard",

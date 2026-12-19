@@ -403,3 +403,14 @@ def test_find_all_rejects_invalid_min_count(min_count: int) -> None:
     uia = FakeUia(results=[])
     with pytest.raises(ValueError, match="non-negative integer"):
         _locator(uia).find_all(wait=WaitConfig(0.0), min_count=min_count)
+
+
+def test_find_does_not_succeed_when_match_cannot_settle() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}])
+    with pytest.raises(ElementNotFoundError):
+        _locator(uia, name="a").find(wait=WaitConfig(0.0, 0.1, settle=0.05))
+
+
+def test_exists_does_not_succeed_when_match_cannot_settle() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}])
+    assert _locator(uia, name="a").exists(wait=WaitConfig(0.0, 0.1, settle=0.05)) is False

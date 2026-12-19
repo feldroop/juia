@@ -91,6 +91,14 @@ class WaitTimeoutError(JuiaError):
     """A juia-level wait condition was not satisfied within the timeout."""
 
 
+class ExpectationError(AssertionError):
+    """An auto-retrying expectation was not satisfied within its wait budget.
+
+    Deliberately subclasses :class:`AssertionError` rather than
+    :class:`JuiaError` so test frameworks treat it as an assertion failure.
+    """
+
+
 class UiaTimeoutError(JuiaError):
     """A UIA COM operation itself timed out."""
 

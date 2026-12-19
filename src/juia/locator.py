@@ -360,7 +360,8 @@ class Locator[E: Element]:
             except ElementNotFoundError:
                 return False
         config = _resolve_wait_config(wait=wait)
-        return bool(self._wait_for_matches(wait=config))
+        _, satisfied = self._wait_for_matches(wait=config)
+        return satisfied
 
     def find(self, *, wait: WaitConfig | None = None) -> E:
         """Resolve to exactly one live :class:`Element`.
@@ -371,7 +372,9 @@ class Locator[E: Element]:
         :class:`ElementAmbiguousError` if more than one matches.
         """
         config = _resolve_wait_config(wait=wait)
-        matches = self._wait_for_matches(wait=config)
+        matches, satisfied = self._wait_for_matches(wait=config)
+        if not satisfied:
+            matches = []
         _log.debug("find %s -> %d match(es)", self, len(matches))
         uia = self._acquire_uia()
         native_element = self._strict_single(matches, wait=config)
@@ -395,7 +398,7 @@ class Locator[E: Element]:
         if isinstance(min_count, bool) or not isinstance(min_count, int) or min_count < 0:
             raise ValueError("min_count must be a non-negative integer")
         config = _resolve_wait_config(wait=wait)
-        native_elements = self._wait_for_matches(wait=config, min_count=min_count)
+        native_elements, _ = self._wait_for_matches(wait=config, min_count=min_count)
         _log.debug("find_all %s -> %d match(es)", self, len(native_elements))
         uia = self._acquire_uia()
         return [
@@ -408,14 +411,13 @@ class Locator[E: Element]:
         *,
         wait: WaitConfig,
         min_count: int = 1,
-    ) -> list[NativeElement]:
+    ) -> tuple[list[NativeElement], bool]:
         uia = self._acquire_uia()
-        matches, _ = _poll(
+        return _poll(
             lambda: self._resolve_all(uia),
             lambda found: len(found) >= min_count,
             wait=wait,
         )
-        return matches
 
     # -- Internals -----------------------------------------------------------
 

@@ -18,25 +18,31 @@ if TYPE_CHECKING:
 
 _DEFAULT_TIMEOUT: Final = 5.0
 _DEFAULT_INTERVAL: Final = 0.1
+_DEFAULT_SETTLE: Final = 0.0
 
 
 @dataclass(frozen=True, slots=True)
 class WaitConfig:
-    """Time budget and polling interval for a wait, in seconds.
+    """Time budget and polling settings for a wait, in seconds.
 
     ``timeout`` is the maximum total time to wait. A timeout of ``0`` means
     "try once, without retrying". ``interval`` is the delay between attempt
-    starts; the first attempt always happens immediately.
+    starts; the first attempt always happens immediately. ``settle`` is how
+    long a satisfied condition must remain satisfied before the wait succeeds;
+    ``0`` means it succeeds on the first satisfying attempt.
     """
 
     timeout: float = _DEFAULT_TIMEOUT
     interval: float = _DEFAULT_INTERVAL
+    settle: float = _DEFAULT_SETTLE
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.timeout) or self.timeout < 0:
             raise ValueError("timeout must be a finite non-negative number")
         if not math.isfinite(self.interval) or self.interval <= 0:
             raise ValueError("interval must be a finite positive number")
+        if not math.isfinite(self.settle) or self.settle < 0:
+            raise ValueError("settle must be a finite non-negative number")
 
 
 #: Default configuration for polling waits. Read at call time; assign a new
@@ -47,27 +53,35 @@ default_wait_config: WaitConfig = WaitConfig()
 def _resolve_wait_config(*, wait: WaitConfig | None) -> WaitConfig:
     return default_wait_config if wait is None else wait
 
-
+# TODO: add small dataclass to make this return nicer
 def _poll[T](
     produce: Callable[[], T],
     is_satisfied: Callable[[T], bool],
     *,
     wait: WaitConfig,
 ) -> tuple[T, bool]:
-    """Call ``produce`` until satisfied or the deadline passes.
+    """Call ``produce`` until satisfied for ``settle`` seconds or the deadline passes.
 
-    The first attempt happens immediately. After a failed attempt, sleep only
-    until the next attempt is due, clamped so it never sleeps past the deadline.
-    Returns the last produced value and whether it was satisfied.
+    The first attempt happens immediately. A satisfying result opens a
+    stability window that must last ``wait.settle`` seconds; an unsatisfying
+    result resets it. After an attempt, sleep only until the next attempt is
+    due, clamped so it never sleeps past the deadline. Returns the last
+    produced value and whether it was satisfied for the required duration.
     """
     deadline = time.monotonic() + wait.timeout
+    satisfied_since: float | None = None
     while True:
         attempt_start = time.monotonic()
         result = produce()
-        if is_satisfied(result):
-            return result, True
-
         now = time.monotonic()
+        if is_satisfied(result):
+            if satisfied_since is None:
+                satisfied_since = now
+            if now - satisfied_since >= wait.settle:
+                return result, True
+        else:
+            satisfied_since = None
+
         remaining = deadline - now
         if remaining <= 0:
             return result, False

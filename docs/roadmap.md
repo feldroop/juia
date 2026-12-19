@@ -3,6 +3,7 @@
 ## Highest Priority
 
 - Bake in flakiness prevention, expect_* functions, (rework/add more) wait and retry helpers.
+- Evaluate how to balance everything being provider-dependent and dynamic with type support
 
 ## Road to 1.0
 

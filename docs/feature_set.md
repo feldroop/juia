@@ -101,11 +101,12 @@ print(element.get_property(PropertyId.FULL_DESCRIPTION))
 
 ## Waiting
 
-Polling waits take a `WaitConfig(timeout=..., interval=...)`; omitting `wait`
-uses `timing.default_wait_config`. `wait_until()` polls a live element,
-`wait_until_gone()` waits for a stale handle, and `wait_until_responsive()`
-probes the nearest ancestor window with its own `timeout=`. Wait timeouts raise
-`WaitTimeoutError`.
+Polling waits take a `WaitConfig(timeout=..., interval=..., settle=...)`;
+omitting `wait` uses `timing.default_wait_config`. `settle` is how long a
+satisfied condition must remain satisfied before the wait succeeds (default `0`).
+`wait_until()` polls a live element, `wait_until_gone()` waits for a stale
+handle, and `wait_until_responsive()` probes the nearest ancestor window with
+its own `timeout=`. Wait timeouts raise `WaitTimeoutError`.
 
 ```python
 from juia import WaitConfig
@@ -113,6 +114,19 @@ from juia import WaitConfig
 element.wait_until(lambda: element.is_enabled, wait=WaitConfig(timeout=10))
 element.wait_until_gone()
 window.child(ControlType.DOCUMENT).find(wait=WaitConfig(timeout=20))
+```
+
+## Expectations
+
+`expect(element)` creates auto-retrying assertions for a live element; failures
+raise `ExpectationError` (an `AssertionError`).
+
+```python
+from juia import WaitConfig, expect
+
+expect(save_button).to_be_enabled()
+expect(search_box).to_have_name("Search", wait=WaitConfig(timeout=3))
+expect(error_label).not_to_have_name("Error", wait=WaitConfig(settle=0.2))
 ```
 
 ## Mouse and keyboard
