@@ -6,7 +6,12 @@ from types import SimpleNamespace
 import pytest
 
 from juia import timing
-from juia.timing import WaitConfig, _poll, _resolve_wait_config
+from juia.timing import (
+    WaitConfig,
+    _poll,
+    _resolve_expect_wait_config,
+    _resolve_wait_config,
+)
 
 
 class FakeClock:
@@ -89,6 +94,22 @@ def test_resolve_wait_config_uses_current_default(monkeypatch: pytest.MonkeyPatc
     assert _resolve_wait_config(wait=override) is override
 
 
+def test_resolve_expect_wait_config_uses_its_own_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    custom = WaitConfig(2.0, 0.05, 0.2)
+    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(60.0, 1.0))
+    monkeypatch.setattr(timing, "default_expect_wait_config", custom)
+    assert _resolve_expect_wait_config(wait=None) is custom
+    override = WaitConfig(1.0, 0.01)
+    assert _resolve_expect_wait_config(wait=override) is override
+
+
+def test_wait_and_expectation_defaults_are_distinct() -> None:
+    assert timing.default_wait_config is not timing.default_expect_wait_config
+    assert timing.default_wait_config == timing.default_expect_wait_config
+
+
 # -- _poll -------------------------------------------------------------------
 
 
@@ -101,12 +122,12 @@ def test_poll_returns_immediately_when_satisfied(monkeypatch: pytest.MonkeyPatch
         attempts += 1
         return attempts
 
-    result, satisfied = _poll(
+    poll = _poll(
         produce,
         lambda value: value >= 1,
         wait=WaitConfig(1.0, 0.1),
     )
-    assert (result, satisfied) == (1, True)
+    assert (poll.value, poll.satisfied) == (1, True)
     assert attempts == 1
     assert clock.sleeps == []
 
@@ -115,12 +136,12 @@ def test_poll_retries_until_satisfied(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = _use_clock(monkeypatch)
     values = iter([1, 2, 3])
 
-    result, satisfied = _poll(
+    poll = _poll(
         lambda: next(values),
         lambda value: value >= 3,
         wait=WaitConfig(1.0, 0.1),
     )
-    assert (result, satisfied) == (3, True)
+    assert (poll.value, poll.satisfied) == (3, True)
     assert clock.sleeps == [0.1, 0.1]
 
 
@@ -133,12 +154,12 @@ def test_poll_timeout_zero_tries_once(monkeypatch: pytest.MonkeyPatch) -> None:
         attempts += 1
         return "miss"
 
-    result, satisfied = _poll(
+    poll = _poll(
         produce,
         lambda value: value == "hit",
         wait=WaitConfig(0.0, 0.1),
     )
-    assert (result, satisfied) == ("miss", False)
+    assert (poll.value, poll.satisfied) == ("miss", False)
     assert attempts == 1
     assert clock.sleeps == []
 
@@ -152,12 +173,12 @@ def test_poll_does_not_sleep_past_deadline(monkeypatch: pytest.MonkeyPatch) -> N
         attempts += 1
         return False
 
-    result, satisfied = _poll(
+    poll = _poll(
         produce,
         lambda value: value,
         wait=WaitConfig(0.25, 0.1),
     )
-    assert (result, satisfied) == (False, False)
+    assert (poll.value, poll.satisfied) == (False, False)
     assert attempts == 3
     assert clock.sleeps == pytest.approx([0.1, 0.1, 0.05])
     assert clock.now == pytest.approx(0.25)
@@ -170,12 +191,12 @@ def test_poll_measures_interval_from_attempt_start(monkeypatch: pytest.MonkeyPat
         clock.now += 0.04
         return False
 
-    _, satisfied = _poll(
+    poll = _poll(
         produce,
         lambda value: value,
         wait=WaitConfig(0.15, 0.1),
     )
-    assert satisfied is False
+    assert poll.satisfied is False
     assert clock.sleeps[0] == pytest.approx(0.06)
     # One retry starts at t=0.10 and consumes the remaining time; its sleep is
     # clamped to the deadline.
@@ -194,12 +215,12 @@ def test_poll_requires_condition_to_stay_satisfied_for_settle(
         attempts += 1
         return True
 
-    result, satisfied = _poll(
+    poll = _poll(
         produce,
         bool,
         wait=WaitConfig(timeout=1.0, interval=0.1, settle=0.2),
     )
-    assert (result, satisfied) == (True, True)
+    assert (poll.value, poll.satisfied) == (True, True)
     assert attempts == 3
     assert clock.sleeps == pytest.approx([0.1, 0.1])
     assert clock.now == pytest.approx(0.2)
@@ -211,12 +232,12 @@ def test_poll_resets_settle_window_when_condition_lapses(
     clock = _use_clock(monkeypatch)
     values = iter([True, True, False, True, True, True])
 
-    result, satisfied = _poll(
+    poll = _poll(
         lambda: next(values),
         bool,
         wait=WaitConfig(timeout=2.0, interval=0.25, settle=0.5),
     )
-    assert (result, satisfied) == (True, True)
+    assert (poll.value, poll.satisfied) == (True, True)
     assert clock.sleeps == pytest.approx([0.25] * 5)
     assert clock.now == pytest.approx(1.25)
 
@@ -230,12 +251,12 @@ def test_poll_settle_counts_against_timeout(monkeypatch: pytest.MonkeyPatch) -> 
         attempts += 1
         return True
 
-    result, satisfied = _poll(
+    poll = _poll(
         produce,
         bool,
         wait=WaitConfig(timeout=0.15, interval=0.1, settle=0.2),
     )
-    assert (result, satisfied) == (True, False)
+    assert (poll.value, poll.satisfied) == (True, False)
     assert attempts == 2
     assert clock.sleeps == pytest.approx([0.1, 0.05])
 
@@ -243,10 +264,10 @@ def test_poll_settle_counts_against_timeout(monkeypatch: pytest.MonkeyPatch) -> 
 def test_poll_settle_with_zero_timeout_tries_once(monkeypatch: pytest.MonkeyPatch) -> None:
     clock = _use_clock(monkeypatch)
 
-    result, satisfied = _poll(
+    poll = _poll(
         lambda: True,
         bool,
         wait=WaitConfig(timeout=0.0, interval=0.1, settle=0.1),
     )
-    assert (result, satisfied) == (True, False)
+    assert (poll.value, poll.satisfied) == (True, False)
     assert clock.sleeps == []

@@ -8,6 +8,7 @@ behaviour, so a script exiting with status 0 means every step worked.
 | --- | --- |
 | `examples/print_edge_tree.py` | Launch Edge, wait for its window and page, and print the UI Automation subtree (`Element.print_subtree`). |
 | `examples/mouse_edge.py` | Physical click, `Invoke`, hover, slider drag, and wheel scroll -- each asserted through the page's own state. |
+| `examples/expect_edge.py` | Auto-retrying `expect(...)` assertions with positive, negated, and settle-window checks after an async UI update. |
 | `examples/keyboard_edge.py` | `enter_text`, appending without clearing, `KeySequence` chords, and the raw `keyboard` module; values read back via `ValuePattern`. |
 | `examples/screenshot_edge.py` | Capture the window and a button as Pillow images and save them as PNGs. |
 | `examples/edge_application_pom.py` | Declare a static POM against an `Application` handle and reuse it across two Edge restarts (live pid at resolution). |

@@ -63,11 +63,6 @@ def test_expect_returns_element_expectation_without_reading_com() -> None:
     assert uia.get_property_calls == 0
 
 
-def test_expect_rejects_non_elements() -> None:
-    with pytest.raises(TypeError, match="requires an Element"):
-        expect(object())  # ty: ignore[invalid-argument-type]
-
-
 # -- Passing assertions -------------------------------------------------------
 
 
@@ -185,10 +180,11 @@ def test_failed_settle_expectation_mentions_stability_and_last_value() -> None:
 # -- WaitConfig integration ---------------------------------------------------
 
 
-def test_expectation_uses_global_default_wait_config(
+def test_expectation_uses_dedicated_default_wait_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(60.0, 0.1))
+    monkeypatch.setattr(timing, "default_expect_wait_config", WaitConfig(0.0, 0.1))
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
 
@@ -198,10 +194,10 @@ def test_expectation_uses_global_default_wait_config(
     assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute]
 
 
-def test_expectation_per_call_wait_overrides_global_default(
+def test_expectation_per_call_wait_overrides_dedicated_default(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(60.0, 0.1))
+    monkeypatch.setattr(timing, "default_expect_wait_config", WaitConfig(60.0, 0.1))
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
 

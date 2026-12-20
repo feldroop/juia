@@ -9,12 +9,13 @@ the assertion holds or the wait budget elapses. Failures raise
 import logging
 from typing import TYPE_CHECKING
 
-from juia.element import Element
 from juia.exceptions import ExpectationError
-from juia.timing import WaitConfig, _poll, _resolve_wait_config
+from juia.timing import WaitConfig, _poll, _resolve_expect_wait_config
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from juia.element import Element
 
 _log = logging.getLogger(__name__)
 
@@ -25,9 +26,6 @@ def expect(element: Element) -> ElementExpectation:
     Creating the helper performs no COM work; each assertion reads the
     element's properties afresh on every poll.
     """
-    # TODO: does this guard make sense? assuming the code type checks.
-    if not isinstance(element, Element):
-        raise TypeError(f"expect() requires an Element, got {type(element).__name__}.")
     return ElementExpectation(element)
 
 
@@ -35,7 +33,7 @@ class ElementExpectation:
     """Auto-retrying assertions on one live element.
 
     Every assertion takes a keyword-only ``wait``; when omitted, the current
-    :data:`~juia.timing.default_wait_config` is used. Polling reads the
+    :data:`~juia.timing.default_expect_wait_config` is used. Polling reads the
     property live on each attempt, and property-access exceptions propagate
     unchanged. A failed assertion raises :class:`ExpectationError` with the
     expected condition, the last observed value, and the timeout.
@@ -57,20 +55,20 @@ class ElementExpectation:
         actual_label: str,
         wait: WaitConfig | None,
     ) -> None:
-        config = _resolve_wait_config(wait=wait)
-        actual, satisfied = _poll(produce, is_satisfied, wait=config)
+        config = _resolve_expect_wait_config(wait=wait)
+        poll = _poll(produce, is_satisfied, wait=config)
         _log.debug(
             "%s expect %s -> %s",
             self._element,
             expected,
-            "satisfied" if satisfied else "unsatisfied",
+            "satisfied" if poll.satisfied else "unsatisfied",
         )
-        if satisfied:
+        if poll.satisfied:
             return
         stability = f" (stable for {config.settle}s)" if config.settle > 0 else ""
         raise ExpectationError(
             f"Expected {self._element!r} {expected}{stability} within "
-            f"{config.timeout}s; last {actual_label}={actual!r}."
+            f"{config.timeout}s; last {actual_label}={poll.value!r}."
         )
 
     # -- Element state --------------------------------------------------------

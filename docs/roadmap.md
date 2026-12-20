@@ -2,8 +2,10 @@
 
 ## Highest Priority
 
-- Bake in flakiness prevention, expect_* functions, (rework/add more) wait and retry helpers.
-- Evaluate how to balance everything being provider-dependent and dynamic with type support
+- Analyze existing waits, compare to playwright, add more expectations
+- Evaluate how to balance everything being provider-dependent and dynamic with type support.
+- How to handle context dependent patterns like scrolling.
+- Documentation and coding guideline recommendations, for humans and for AI agents. Clean up API docs.
 
 ## Road to 1.0
 
@@ -12,11 +14,11 @@
 - Complete control-type and pattern coverage.
 - Debug mode (slow timings + draw outlines and points)
 - Performance: profile, UIA caching, nested-locator cost, `found_index=0` fast path.
-- Documentation and coding guideline recommendations, for humans and for AI agents. Clean up API docs.
 - Low-level COM, thread-safety and general review against Microsoft docs.
 - Result narrowing: `first`/`last`/`nth` instead of just `found_index`.
 - Clean up slop tests, add more real E2E tests.
 - Tiny win32 API.
+- Convenience APIs for menus (not built into UIA).
 
 ## Post 1.0, Maybe Never
 
@@ -26,6 +28,4 @@
 - Extended tree navigation
 - XPath and UIA events (including event-backed waits).
 - More robust screenshots, including transparency handling.
-- Convenience APIs for menus (not built into UIA).
-- Server/client architecture for remote testing.
 - WebDriver implementation and Appium driver

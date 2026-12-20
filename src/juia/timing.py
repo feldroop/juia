@@ -3,7 +3,8 @@
 Finders and element-state waits poll until a result satisfies them or the
 configured timeout elapses. Their timing is controlled by a :class:`WaitConfig`
 passed per call (``wait=...``) or by the process-wide
-:data:`default_wait_config`.
+:data:`default_wait_config`; expectations use their own
+:data:`default_expect_wait_config`.
 
 Input pacing (mouse/keyboard delays) is separate and lives in those modules.
 """
@@ -49,17 +50,33 @@ class WaitConfig:
 #: :class:`WaitConfig` to change the default process-wide.
 default_wait_config: WaitConfig = WaitConfig()
 
+#: Default configuration for expectations. Read at call time; assign a new
+#: :class:`WaitConfig` to change the expectation default process-wide.
+default_expect_wait_config: WaitConfig = WaitConfig()
+
 
 def _resolve_wait_config(*, wait: WaitConfig | None) -> WaitConfig:
     return default_wait_config if wait is None else wait
 
-# TODO: add small dataclass to make this return nicer
+
+def _resolve_expect_wait_config(*, wait: WaitConfig | None) -> WaitConfig:
+    return default_expect_wait_config if wait is None else wait
+
+
+@dataclass(frozen=True, slots=True)
+class _PollResult[T]:
+    """Last value produced by a poll and whether it satisfied the wait."""
+
+    value: T
+    satisfied: bool
+
+
 def _poll[T](
     produce: Callable[[], T],
     is_satisfied: Callable[[T], bool],
     *,
     wait: WaitConfig,
-) -> tuple[T, bool]:
+) -> _PollResult[T]:
     """Call ``produce`` until satisfied for ``settle`` seconds or the deadline passes.
 
     The first attempt happens immediately. A satisfying result opens a
@@ -78,17 +95,17 @@ def _poll[T](
             if satisfied_since is None:
                 satisfied_since = now
             if now - satisfied_since >= wait.settle:
-                return result, True
+                return _PollResult(value=result, satisfied=True)
         else:
             satisfied_since = None
 
         remaining = deadline - now
         if remaining <= 0:
-            return result, False
+            return _PollResult(value=result, satisfied=False)
 
         next_attempt_delay = max(wait.interval - (now - attempt_start), 0.0)
         sleep_for = min(next_attempt_delay, remaining)
         if sleep_for > 0:
             time.sleep(sleep_for)
         if time.monotonic() >= deadline:
-            return result, False
+            return _PollResult(value=result, satisfied=False)

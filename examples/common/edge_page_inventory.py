@@ -39,6 +39,18 @@ MOUSE_PAGE = data_page(
 
 KEYBOARD_PAGE = data_page("<input id='field' type='text' aria-label='demo-input' value='initial'>")
 
+EXPECT_PAGE = data_page(
+    "<h2 id='status'>idle</h2>"
+    "<button id='btn'>Run</button>"
+    "<script>"
+    "document.getElementById('btn').addEventListener('click', function () {"
+    "  var status = document.getElementById('status');"
+    "  status.textContent = 'Working';"
+    "  setTimeout(function () { status.textContent = 'Done'; }, 300);"
+    "});"
+    "</script>"
+)
+
 SCREENSHOT_PAGE = data_page(
     "<h1>juia screenshot example</h1>"
     "<p>This page is captured as a screenshot.</p>"

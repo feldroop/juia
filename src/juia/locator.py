@@ -413,11 +413,12 @@ class Locator[E: Element]:
         min_count: int = 1,
     ) -> tuple[list[NativeElement], bool]:
         uia = self._acquire_uia()
-        return _poll(
+        poll = _poll(
             lambda: self._resolve_all(uia),
             lambda found: len(found) >= min_count,
             wait=wait,
         )
+        return poll.value, poll.satisfied
 
     # -- Internals -----------------------------------------------------------
 

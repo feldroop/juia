@@ -616,13 +616,13 @@ class Element:
             configured timeout.
         """
         config = _resolve_wait_config(wait=wait)
-        _, satisfied = _poll(condition, lambda value: value, wait=config)
+        poll = _poll(condition, lambda value: value, wait=config)
         _log.debug(
             "%s wait_until -> %s",
             self,
-            "satisfied" if satisfied else "unsatisfied",
+            "satisfied" if poll.satisfied else "unsatisfied",
         )
-        if not satisfied:
+        if not poll.satisfied:
             raise WaitTimeoutError(
                 f"Condition {condition!r} not satisfied for {self!r} within {config.timeout}s."
             )
@@ -659,8 +659,8 @@ class Element:
                 _raise_with_context(exc, f"while waiting for {self!r} to disappear")
             return False
 
-        _, gone = _poll(is_gone, lambda value: value, wait=config)
-        if gone:
+        poll = _poll(is_gone, lambda value: value, wait=config)
+        if poll.satisfied:
             _log.debug("%s wait_until_gone -> gone", self)
             return
         _log.debug("%s wait_until_gone -> still available", self)

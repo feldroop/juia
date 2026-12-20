@@ -119,7 +119,8 @@ window.child(ControlType.DOCUMENT).find(wait=WaitConfig(timeout=20))
 ## Expectations
 
 `expect(element)` creates auto-retrying assertions for a live element; failures
-raise `ExpectationError` (an `AssertionError`).
+raise `ExpectationError` (an `AssertionError`). Omitting `wait` uses
+`timing.default_expect_wait_config`.
 
 ```python
 from juia import WaitConfig, expect
