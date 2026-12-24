@@ -56,7 +56,7 @@ from juia.locator import Locator
 from juia.mouse import MouseButton, WheelDirection
 from juia.patterns.toggle import ToggleState
 from juia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
-from juia.timing import WaitConfig
+from juia.timing import PollResult, WaitConfig, WaitDefaults, poll
 
 # Process-wide DPI awareness is a one-shot setting that Windows requires before
 # any window is created; importing juia is the earliest point we control.
@@ -104,6 +104,7 @@ __all__ = [
     "PatternId",
     "PatternNotSupportedError",
     "Point",
+    "PollResult",
     "ProcessAccessDeniedError",
     "ProcessNotFoundError",
     "PropertyConditionFlags",
@@ -119,6 +120,7 @@ __all__ = [
     "UiaTimeoutError",
     "VisualEffects",
     "WaitConfig",
+    "WaitDefaults",
     "WaitTimeoutError",
     "WheelDirection",
     "Window",
@@ -130,6 +132,7 @@ __all__ = [
     "format_property_value",
     "keyboard",
     "mouse",
+    "poll",
     "render_subtree",
     "write_subtree",
 ]

@@ -11,7 +11,7 @@ Run it with the project's environment::
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
 from common.edge_page_inventory import KEYBOARD_PAGE
-from juia import ControlType, Key, KeySequence, keyboard
+from juia import ControlType, Key, KeySequence, expect, keyboard
 
 
 def main() -> None:
@@ -21,22 +21,22 @@ def main() -> None:
 
         # enter_text focuses and clears the field (via ValuePattern), then types.
         edit.enter_text("Hello from juia!")
-        edit.wait_until(lambda: edit.value == "Hello from juia!")
+        expect(edit).to_satisfy(lambda field: field.value == "Hello from juia!")
 
         # clear_before=False appends at the current caret instead of replacing.
         edit.enter_text(", and more", clear_before=False)
-        edit.wait_until(lambda: edit.value == "Hello from juia!, and more")
+        expect(edit).to_satisfy(lambda field: field.value == "Hello from juia!, and more")
 
         # KeySequence composes chords, text, and individual keys into one sequence.
         edit.enter(KeySequence().chord(Key.CONTROL, Key.KEY_A).text("Replaced").keys(Key.TAB))
-        edit.wait_until(lambda: edit.value == "Replaced")
+        expect(edit).to_satisfy(lambda field: field.value == "Replaced")
 
         # The keyboard module works on whatever has focus: select all, then the
         # next typed text replaces the selection.
         edit.focus()
         keyboard.hotkey(Key.CONTROL, Key.KEY_A)
         keyboard.type("Typed by the raw keyboard module")
-        edit.wait_until(lambda: edit.value == "Typed by the raw keyboard module")
+        expect(edit).to_satisfy(lambda field: field.value == "Typed by the raw keyboard module")
 
 
 if __name__ == "__main__":

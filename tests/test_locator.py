@@ -317,27 +317,27 @@ def test_find_timeout_zero_tries_once_without_wait_suffix() -> None:
     assert "within" not in str(info.value)
 
 
-def test_find_uses_global_default_wait_config(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(0.0, 0.1))
+def test_find_uses_defaults_find_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(timing.defaults, "find", WaitConfig(0.0, 0.1))
     uia = FakeUia(results=[])
     with pytest.raises(ElementNotFoundError):
         _locator(uia, name="nope").find()
     assert uia.find_all_calls == 1
 
 
-def test_find_all_default_uses_global_wait_config(
+def test_find_all_default_uses_defaults_find_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(timing.defaults, "find", WaitConfig(0.0, 0.1))
     uia = FakeUia(results=[])
     assert _locator(uia, name="nope").find_all() == []
     assert uia.find_all_calls == 1
 
 
-def test_find_all_default_polls_with_global_wait_config(
+def test_find_all_default_polls_with_defaults_find_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(1.0, 0.001))
+    monkeypatch.setattr(timing.defaults, "find", WaitConfig(1.0, 0.001))
     uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
     elements = _locator(uia, name="late").find_all()
     assert [element.name for element in elements] == ["late"]

@@ -68,8 +68,10 @@ Chromium also applies `ValuePattern.SetValue` asynchronously: after writing a
 text field's `value`, poll for the change before asserting it:
 
 ```python
+from juia import expect
+
 field.value = expected
-field.wait_until(lambda: field.value == expected)
+expect(field).to_satisfy(lambda edit: edit.value == expected)
 ```
 
 ### Occluded windows

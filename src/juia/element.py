@@ -35,7 +35,6 @@ from juia.enums import (
     VisualEffects,
 )
 from juia.exceptions import (
-    ElementNotAvailableError,
     ElementNotFoundError,
     JuiaError,
     NoClickablePointError,
@@ -50,13 +49,11 @@ from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
 from juia.mouse import MouseButton, WheelDirection
 from juia.patterns.registry import Patterns
 from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
-from juia.timing import WaitConfig, _poll, _resolve_wait_config
 
 _log = logging.getLogger(__name__)
 
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from typing import TextIO
 
     from PIL import Image
@@ -359,9 +356,10 @@ class Element:
         pass ``offset`` (relative to the bounding-rectangle top-left, as on
         :meth:`click`) to hover a specific spot instead. The travel is stepped
         and interpolated, so hover-tracking UIs (tooltips, hover-revealed menus)
-        see the cursor arrive; to *observe* the reaction, wait for it with
-        ``wait_until`` or a polling :meth:`~juia.locator.Locator.find` -- this
-        method does not sleep for tooltips to appear.
+        see the cursor arrive; to *observe* the reaction, wait for it with an
+        expectation such as ``expect(...).to_satisfy(...)`` or a polling
+        :meth:`~juia.locator.Locator.find` -- this method does not sleep for
+        tooltips to appear.
         """
         point = self._click_point(offset)
         _log.debug("%s hover offset=%s point=%s", self, offset, point)
@@ -596,75 +594,7 @@ class Element:
         if supports_value:
             patterns.value.set_value("")
 
-    # -- Waiting on element state --------------------------------------------
-
-    def wait_until(
-        self,
-        condition: Callable[[], bool],
-        *,
-        wait: WaitConfig | None = None,
-    ) -> None:
-        """Poll ``condition()`` until it returns ``True`` or the wait times out.
-
-        ``condition`` is any zero-argument callable that reads live state, e.g.
-        ``lambda: edit.value == "done"``. Each poll reads live properties
-        (nothing is cached), so transient states are visible immediately.
-        Timing uses ``wait``, or :data:`~juia.timing.default_wait_config` when
-        omitted.
-
-        :raises WaitTimeoutError: If the condition is not satisfied within the
-            configured timeout.
-        """
-        config = _resolve_wait_config(wait=wait)
-        poll = _poll(condition, lambda value: value, wait=config)
-        _log.debug(
-            "%s wait_until -> %s",
-            self,
-            "satisfied" if poll.satisfied else "unsatisfied",
-        )
-        if not poll.satisfied:
-            raise WaitTimeoutError(
-                f"Condition {condition!r} not satisfied for {self!r} within {config.timeout}s."
-            )
-
-    def wait_until_gone(
-        self,
-        *,
-        wait: WaitConfig | None = None,
-    ) -> None:
-        """Poll until this element's handle is no longer available.
-
-        Probes :attr:`~juia.enums.PropertyId.RUNTIME_ID` on the held COM handle
-        each attempt; :class:`~juia.exceptions.ElementNotAvailableError` means
-        the element was removed/closed and the wait succeeds. Timing uses
-        ``wait``, or :data:`~juia.timing.default_wait_config` when omitted.
-
-        .. note:: "Gone" here means the live COM handle is stale. It detects
-           removal of the specific element instance this :class:`Element` wraps;
-           it does *not* check whether *any* element matching a set of criteria
-           still exists (for that, resolve a :class:`~juia.locator.Locator` and
-           check its matches with a zero-timeout ``find_all``).
-
-        :raises WaitTimeoutError: If the element is still available after the
-            configured timeout.
-        """
-        config = _resolve_wait_config(wait=wait)
-
-        def is_gone() -> bool:
-            try:
-                self._uia.get_property(self._native_element, PropertyId.RUNTIME_ID)
-            except ElementNotAvailableError:
-                return True
-            except JuiaError as exc:
-                _raise_with_context(exc, f"while waiting for {self!r} to disappear")
-            return False
-
-        poll = _poll(is_gone, lambda value: value, wait=config)
-        if poll.satisfied:
-            _log.debug("%s wait_until_gone -> gone", self)
-            return
-        _log.debug("%s wait_until_gone -> still available", self)
-        raise WaitTimeoutError(f"Element {self!r} still available after {config.timeout}s.")
+    # -- Waiting on window responsiveness ------------------------------------
 
     def wait_until_responsive(self, *, timeout: float = 1.0) -> None:
         """Wait until this element's window is responsive (pumping messages).

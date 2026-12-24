@@ -3,10 +3,23 @@
 import pytest
 
 import juia.timing as timing
-from juia import ElementExpectation, ExpectationError, WaitConfig, expect
+from juia import (
+    ElementExpectation,
+    ExpectationError,
+    Locator,
+    WaitConfig,
+    expect,
+)
+from juia.conditions import Criteria
 from juia.element import Element
-from juia.enums import PropertyId
-from juia.exceptions import PropertyNotSupportedError
+from juia.enums import PropertyId, TreeScope
+from juia.exceptions import (
+    ElementAmbiguousError,
+    ElementNotAvailableError,
+    ElementNotFoundError,
+    PropertyNotSupportedError,
+)
+from tests._fakes import FakeUia
 
 
 class StateUia:
@@ -180,11 +193,11 @@ def test_failed_settle_expectation_mentions_stability_and_last_value() -> None:
 # -- WaitConfig integration ---------------------------------------------------
 
 
-def test_expectation_uses_dedicated_default_wait_config(
+def test_expectation_uses_defaults_expect_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing, "default_wait_config", WaitConfig(60.0, 0.1))
-    monkeypatch.setattr(timing, "default_expect_wait_config", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(timing.defaults, "find", WaitConfig(60.0, 0.1))
+    monkeypatch.setattr(timing.defaults, "expect", WaitConfig(0.0, 0.1))
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
 
@@ -194,10 +207,10 @@ def test_expectation_uses_dedicated_default_wait_config(
     assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute]
 
 
-def test_expectation_per_call_wait_overrides_dedicated_default(
+def test_expectation_per_call_wait_overrides_defaults_expect(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing, "default_expect_wait_config", WaitConfig(60.0, 0.1))
+    monkeypatch.setattr(timing.defaults, "expect", WaitConfig(60.0, 0.1))
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
 
@@ -215,3 +228,251 @@ def test_expectation_propagates_property_read_exceptions() -> None:
         expect(element).to_be_enabled(wait=WaitConfig(1.0, 0.01))
 
     assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute]
+
+
+# -- Locator input ------------------------------------------------------------
+
+
+def _searching_locator(uia: FakeUia) -> Locator[Element]:
+    """Build a locator that searches beneath a pinned fake root element."""
+    from juia.locator import _ParentRoot, _PinnedRoot
+
+    root_element = Element(uia, {"root": True})
+    root_locator: Locator[Element] = Locator(
+        uia,
+        Element,
+        root=_PinnedRoot(root_element),
+        criteria=Criteria(),
+        scope=TreeScope.DESCENDANTS,
+    )
+    return Locator(
+        uia,
+        Element,
+        root=_ParentRoot(root_locator),
+        criteria=Criteria(),
+        scope=TreeScope.DESCENDANTS,
+    )
+
+
+def test_expect_locator_is_lazy_and_resolves_only_once() -> None:
+    uia = FakeUia(
+        results=[
+            {
+                PropertyId.NAME: "Save",
+                PropertyId.AUTOMATION_ID: "saveButton",
+                PropertyId.IS_ENABLED: True,
+            }
+        ]
+    )
+    expectation = expect(_searching_locator(uia))
+
+    assert isinstance(expectation, ElementExpectation)
+    assert uia.find_all_calls == 0
+
+    expectation.to_have_name("Save", wait=WaitConfig(0.0))
+    expectation.to_be_enabled(wait=WaitConfig(0.0))
+    expectation.to_satisfy(
+        lambda element: element.automation_id == "saveButton",
+        wait=WaitConfig(0.0),
+    )
+
+    assert uia.find_all_calls == 1
+
+
+def test_expect_locator_resolution_uses_defaults_find(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing.defaults, "find", WaitConfig(0.0, 0.1))
+    uia = FakeUia(results=[])
+
+    with pytest.raises(ElementNotFoundError):
+        expect(_searching_locator(uia)).to_be_enabled()
+
+    assert uia.find_all_calls == 1
+
+
+def test_expect_locator_propagates_ambiguous_resolution() -> None:
+    uia = FakeUia(results=[{PropertyId.IS_ENABLED: True}, {PropertyId.IS_ENABLED: True}])
+
+    with pytest.raises(ElementAmbiguousError):
+        expect(_searching_locator(uia)).to_be_enabled(wait=WaitConfig(0.0))
+
+    assert uia.find_all_calls == 1
+
+
+class _StaleAfterReadUia(FakeUia):
+    """Raises ElementNotAvailableError from the Nth live property read."""
+
+    def __init__(self, results: list[dict[object, object]], *, stale_after: int) -> None:
+        super().__init__(results=results)
+        self._stale_after = stale_after
+        self.property_read_calls = 0
+
+    def get_property_or_none(
+        self, element: dict[object, object], property_id: PropertyId
+    ) -> object | None:
+        self.property_read_calls += 1
+        if self.property_read_calls >= self._stale_after:
+            raise ElementNotAvailableError("element went stale")
+        return super().get_property_or_none(element, property_id)
+
+
+def test_expect_locator_does_not_reresolve_after_element_becomes_stale() -> None:
+    uia = _StaleAfterReadUia([{PropertyId.IS_ENABLED: True}], stale_after=2)
+    expectation = expect(_searching_locator(uia))
+    expectation.to_be_enabled(wait=WaitConfig(0.0))
+
+    with pytest.raises(ElementNotAvailableError):
+        expectation.to_be_enabled(wait=WaitConfig(1.0, 0.01))
+
+    assert uia.find_all_calls == 1
+
+
+# -- to_be_gone ---------------------------------------------------------------
+
+
+class _RuntimeIdUia:
+    """Fake Uia for handle-staleness probes."""
+
+    def __init__(self, *, stale_after: int | None = None) -> None:
+        self._stale_after = stale_after
+        self.get_property_calls = 0
+
+    def get_property(self, _element: object, property_id: PropertyId) -> object:
+        self.get_property_calls += 1
+        if self._stale_after is not None and self.get_property_calls >= self._stale_after:
+            raise ElementNotAvailableError("element went stale")
+        assert property_id is PropertyId.RUNTIME_ID
+        return [1, 2, 3]
+
+
+def _runtime_element(uia: _RuntimeIdUia) -> Element:
+    return Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
+
+
+def test_to_be_gone_succeeds_when_element_becomes_stale() -> None:
+    uia = _RuntimeIdUia(stale_after=2)
+    expect(_runtime_element(uia)).to_be_gone(wait=WaitConfig(2.0, 0.01))
+    assert uia.get_property_calls == 2
+
+
+def test_to_be_gone_fails_on_timeout_when_still_alive() -> None:
+    uia = _RuntimeIdUia()
+    with pytest.raises(ExpectationError) as exc_info:
+        expect(_runtime_element(uia)).to_be_gone(wait=WaitConfig(0.0, 0.01))
+
+    message = str(exc_info.value)
+    assert "to be gone" in message
+    assert "last gone=False" in message
+    assert uia.get_property_calls == 1
+
+
+def test_to_be_gone_propagates_unexpected_errors() -> None:
+    class ExplodingUia:
+        def get_property(self, _element: object, _property_id: PropertyId) -> object:
+            raise RuntimeError("unexpected COM failure")
+
+    element = Element(ExplodingUia(), {"fake": True})  # ty: ignore[invalid-argument-type]
+    with pytest.raises(RuntimeError, match="unexpected COM failure"):
+        expect(element).to_be_gone(wait=WaitConfig(1.0, 0.01))
+
+
+def test_to_be_gone_with_locator_resolves_once_then_waits_for_staleness() -> None:
+    class GoneAfterLocatorUia(FakeUia):
+        def __init__(self, results: list[dict[object, object]], *, stale_after: int) -> None:
+            super().__init__(results=results)
+            self._stale_after = stale_after
+            self.gone_probe_calls = 0
+
+        def get_property(self, element: dict[object, object], property_id: PropertyId) -> object:
+            self.gone_probe_calls += 1
+            if self.gone_probe_calls >= self._stale_after:
+                raise ElementNotAvailableError("element went stale")
+            return super().get_property(element, property_id)
+
+    uia = GoneAfterLocatorUia([{PropertyId.RUNTIME_ID: [1, 2, 3]}], stale_after=2)
+    expect(_searching_locator(uia)).to_be_gone(wait=WaitConfig(2.0, 0.01))
+
+    assert uia.find_all_calls == 1
+    assert uia.gone_probe_calls == 2
+
+
+def test_to_be_gone_with_locator_fails_if_already_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing.defaults, "find", WaitConfig(0.0, 0.1))
+    uia = FakeUia(results=[])
+
+    with pytest.raises(ElementNotFoundError):
+        expect(_searching_locator(uia)).to_be_gone(wait=WaitConfig(0.0))
+
+
+# -- to_satisfy ---------------------------------------------------------------
+
+
+def test_to_satisfy_passes_and_polls_until_true() -> None:
+    state: dict[object, object] = {PropertyId.NAME: "Loading"}
+    uia = ChangingUia(
+        state,
+        after_calls=1,
+        updates={PropertyId.NAME: "Done"},
+    )
+    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
+    calls = 0
+
+    def is_done(target: Element) -> bool:
+        nonlocal calls
+        calls += 1
+        return target.name == "Done"
+
+    expect(element).to_satisfy(is_done, wait=WaitConfig(1.0, 0.001))
+
+    assert calls >= 2
+    assert state[PropertyId.NAME] == "Done"
+
+
+def test_to_satisfy_failure_without_description_has_default_wording() -> None:
+    element = _element({PropertyId.IS_ENABLED: False})
+
+    with pytest.raises(ExpectationError) as exc_info:
+        expect(element).to_satisfy(lambda _element: False, wait=WaitConfig(0.0))
+
+    message = str(exc_info.value)
+    assert "to satisfy predicate" in message
+    assert "last result=False" in message
+
+
+def test_to_satisfy_failure_with_description_uses_it() -> None:
+    element = _element({PropertyId.IS_ENABLED: False})
+
+    with pytest.raises(ExpectationError) as exc_info:
+        expect(element).to_satisfy(
+            lambda target: target.is_enabled,
+            description="to be enabled and on screen",
+            wait=WaitConfig(0.0),
+        )
+
+    message = str(exc_info.value)
+    assert "to be enabled and on screen" in message
+    assert "last result=False" in message
+
+
+def test_to_satisfy_receives_resolved_element_from_locator() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "Ready"}])
+
+    expect(_searching_locator(uia)).to_satisfy(
+        lambda element: element.name == "Ready",
+        wait=WaitConfig(0.0),
+    )
+
+    assert uia.find_all_calls == 1
+
+
+def test_to_satisfy_propagates_predicate_exceptions() -> None:
+    element = _element({PropertyId.IS_ENABLED: True})
+
+    def explode(_element: Element) -> bool:
+        raise RuntimeError("predicate failed")
+
+    with pytest.raises(RuntimeError, match="predicate failed"):
+        expect(element).to_satisfy(explode, wait=WaitConfig(1.0, 0.01))

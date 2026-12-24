@@ -11,7 +11,7 @@ Run it with the project's environment::
 
 from common.edge import edge_window_pattern, start_edge_app, uia_process_ids_visible
 from common.edge_page_inventory import POM_PAGE, POM_PAGE_TITLE
-from juia import Application, Contains, ControlType
+from juia import Application, Contains, ControlType, expect
 
 #: The single mutable piece: one handle for the logical Edge application.
 #: Declaring it and the POM performs no COM work.
@@ -50,7 +50,7 @@ def run_generation(generation: int) -> bool:
         field.value = expected
         # Chromium applies ValuePattern.SetValue asynchronously, so the change
         # is visible a moment later; poll instead of reading it back immediately.
-        field.wait_until(lambda: field.value == expected)
+        expect(field).to_satisfy(lambda edit: edit.value == expected)
 
         EdgePom.button.find().invoke()
         assert EdgePom.clicked.find().name.startswith("clicked")

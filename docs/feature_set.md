@@ -15,11 +15,7 @@ window = Locator.desktop().child(ControlType.WINDOW, name="MyApp")
 
 Locators are lazy specs: building one performs no COM. `find()` resolves to one
 live element, raising if none or several match; `find_all()` returns all matches;
-`exists()` checks presence. Criteria are flat, AND-combined kwargs, and string
-values accept `Contains`, `IgnoreCase`, or `Matches`; `found_index` selects the
-Nth (0-indexed) match. `scope=` controls search depth. `find()` and `find_all()`
-poll using `WaitConfig` (or `timing.default_wait_config` when `wait` is omitted);
-`find_all()` takes keyword-only `min_count` (default 1).
+`exists()` checks presence. Criteria are flat, AND-combined kwargs.
 
 ```python
 from juia import Contains, ControlType, WaitConfig
@@ -99,28 +95,50 @@ print(element.bounding_rectangle, element.clickable_point())
 print(element.get_property(PropertyId.FULL_DESCRIPTION))
 ```
 
-## Waiting
+TODO: I already trimmed the changes above. Please significantly condense
+the below modifications. This file should be a super focused "bird-eye-perspective" overview.
 
-Polling waits take a `WaitConfig(timeout=..., interval=..., settle=...)`;
-omitting `wait` uses `timing.default_wait_config`. `settle` is how long a
-satisfied condition must remain satisfied before the wait succeeds (default `0`).
-`wait_until()` polls a live element, `wait_until_gone()` waits for a stale
-handle, and `wait_until_responsive()` probes the nearest ancestor window with
-its own `timeout=`. Wait timeouts raise `WaitTimeoutError`.
+## Waiting and Timing
+
+Polling waits take a `WaitConfig(timeout=..., interval=..., settle=...)`.
+`settle` is how long a satisfied condition must remain satisfied before the
+wait or expectation succeeds (default `0`). Process-wide defaults live in
+`timing.defaults`: `find` (finders and locator resolution in `expect`),
+`expect` (expectations), and `poll` (the public polling helper). Per-call
+`wait=` overrides the default.
 
 ```python
-from juia import WaitConfig
+from juia import WaitConfig, timing
 
-element.wait_until(lambda: element.is_enabled, wait=WaitConfig(timeout=10))
-element.wait_until_gone()
-window.child(ControlType.DOCUMENT).find(wait=WaitConfig(timeout=20))
+timing.defaults.find = WaitConfig(timeout=15)  # slow app startup
+timing.defaults.expect = WaitConfig(timeout=3)  # fail assertions sooner
+```
+
+Two non-polling waits stay outside expectations: `wait_until_responsive()`
+probes the nearest ancestor window with `SendMessageTimeout`, and
+`Application.wait_for_exit()` waits for a process. Both use their own
+`timeout=` and raise `WaitTimeoutError` on timeout.
+
+`poll()` is the public polling primitive for arbitrary conditions or values.
+It returns a `PollResult(value, satisfied)` and never raises on timeout;
+exceptions from the callbacks propagate.
+
+```python
+from juia import poll
+
+result = poll(lambda: backend.is_ready(), bool)
+if not result.satisfied:
+    ...
 ```
 
 ## Expectations
 
-`expect(element)` creates auto-retrying assertions for a live element; failures
-raise `ExpectationError` (an `AssertionError`). Omitting `wait` uses
-`timing.default_expect_wait_config`.
+`expect(element)` creates auto-retrying assertions for a live element. It also
+accepts a locator as a convenience: the locator is resolved once, on the first
+assertion, with `find()` (using `timing.defaults.find`), and that element is
+reused for the lifetime of the expectation object. It never re-resolves a
+stale handle. Failures raise `ExpectationError` (an `AssertionError`); omitting
+`wait` uses `timing.defaults.expect`.
 
 ```python
 from juia import WaitConfig, expect
@@ -128,6 +146,19 @@ from juia import WaitConfig, expect
 expect(save_button).to_be_enabled()
 expect(search_box).to_have_name("Search", wait=WaitConfig(timeout=3))
 expect(error_label).not_to_have_name("Error", wait=WaitConfig(settle=0.2))
+
+# Lazy, one-time resolution; both assertions use the same live element.
+dialog = expect(app.window(name="Editor"))
+dialog.to_be_enabled()
+dialog.to_have_name("Editor")
+
+# Handle staleness (the resolved element disappeared).
+expect(status_label).to_be_gone()
+
+# Arbitrary read-only condition; description is optional.
+expect(slider).to_satisfy(
+    lambda control: control.value > 50, description="to have a value above 50"
+)
 ```
 
 ## Mouse and keyboard

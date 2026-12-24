@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from juia import Locator, WaitConfig, Window
+from juia import Locator, WaitConfig, Window, expect
 
 #: Edge can take a while to appear in the UIA tree in the sandbox; poll generously.
 WAIT = WaitConfig(timeout=10.0)
@@ -245,8 +245,8 @@ def test_edge_keyboard_types_text_into_input_field() -> None:
         # the aria-label). The after_input_delay drain gives the target message
         # loop time to process the queued WM_CHAR events; poll because the
         # value readback can lag slightly behind SendInput.
-        edit.wait_until(
-            lambda: "juia typed this!" in (edit.patterns.value.value or ""),
+        expect(edit).to_satisfy(
+            lambda field: "juia typed this!" in (field.patterns.value.value or ""),
             wait=WaitConfig(timeout=5.0),
         )
         result = edit.patterns.value.value
@@ -333,8 +333,8 @@ def test_edge_focused_round_trips_after_focus() -> None:
 
         # UIA SetFocus is synchronous but the focus state may take a moment to
         # propagate through the a11y tree; poll until focused() reports the edit.
-        window_locator.find(wait=WAIT).wait_until(
-            lambda: Element.focused() == edit,
+        expect(edit).to_satisfy(
+            lambda field: Element.focused() == field,
             wait=WaitConfig(timeout=5.0),
         )
         assert Element.focused() == edit
@@ -493,8 +493,8 @@ def test_edge_drag_moves_a_slider() -> None:
         target = Point(int(rect.right) - 10, rect.center.y)
         slider.drag_to(target)
 
-        slider.wait_until(
-            lambda: slider.value > initial_value + 20.0,
+        expect(slider).to_satisfy(
+            lambda control: control.value > initial_value + 20.0,
             wait=WaitConfig(timeout=5.0),
         )
         final_value = slider.value

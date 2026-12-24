@@ -30,7 +30,7 @@ from juia.exceptions import (
     JuiaError,
     _raise_with_context,
 )
-from juia.timing import WaitConfig, _poll, _resolve_wait_config
+from juia.timing import WaitConfig, _poll, _resolve_wait_config, defaults
 
 _log = logging.getLogger(__name__)
 
@@ -349,9 +349,9 @@ class Locator[E: Element]:
         single-element semantics: zero matches return ``False`` and more than
         one match raises :class:`ElementAmbiguousError` (like :meth:`find`).
 
-        Polls using ``wait``, or :data:`~juia.timing.default_wait_config` when
-        omitted. Staleness and COM failures propagate -- only an actual absence
-        of matches is reported as ``False``.
+        Polls using ``wait``, or ``timing.defaults.find`` when omitted.
+        Staleness and COM failures propagate -- only an actual absence of
+        matches is reported as ``False``.
         """
         if unique:
             try:
@@ -359,19 +359,19 @@ class Locator[E: Element]:
                 return True
             except ElementNotFoundError:
                 return False
-        config = _resolve_wait_config(wait=wait)
+        config = _resolve_wait_config(wait=wait, default=defaults.find)
         _, satisfied = self._wait_for_matches(wait=config)
         return satisfied
 
     def find(self, *, wait: WaitConfig | None = None) -> E:
         """Resolve to exactly one live :class:`Element`.
 
-        Polls using ``wait``, or :data:`~juia.timing.default_wait_config` when
-        omitted, until at least one match appears. Raises
+        Polls using ``wait``, or ``timing.defaults.find`` when omitted, until
+        at least one match appears. Raises
         :class:`ElementNotFoundError` if none is found, or
         :class:`ElementAmbiguousError` if more than one matches.
         """
-        config = _resolve_wait_config(wait=wait)
+        config = _resolve_wait_config(wait=wait, default=defaults.find)
         matches, satisfied = self._wait_for_matches(wait=config)
         if not satisfied:
             matches = []
@@ -388,8 +388,8 @@ class Locator[E: Element]:
     ) -> list[E]:
         """Resolve to matching live :class:`Element` objects (may be empty).
 
-        Polls using ``wait``, or :data:`~juia.timing.default_wait_config` when
-        omitted, until at least ``min_count`` matches exist. Returns that
+        Polls using ``wait``, or ``timing.defaults.find`` when omitted, until
+        at least ``min_count`` matches exist. Returns that
         snapshot; if the timeout elapses first, returns whatever matches are
         present. The threshold applies after filtering and ``found_index``.
 
@@ -397,7 +397,7 @@ class Locator[E: Element]:
         """
         if isinstance(min_count, bool) or not isinstance(min_count, int) or min_count < 0:
             raise ValueError("min_count must be a non-negative integer")
-        config = _resolve_wait_config(wait=wait)
+        config = _resolve_wait_config(wait=wait, default=defaults.find)
         native_elements, _ = self._wait_for_matches(wait=config, min_count=min_count)
         _log.debug("find_all %s -> %d match(es)", self, len(native_elements))
         uia = self._acquire_uia()
