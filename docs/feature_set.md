@@ -14,8 +14,9 @@ window = Locator.desktop().child(ControlType.WINDOW, name="MyApp")
 ## Locators and finding
 
 Locators are lazy specs: building one performs no COM. `find()` resolves to one
-live element, raising if none or several match; `find_all()` returns all matches;
-`exists()` checks presence. Criteria are flat, AND-combined kwargs.
+live element, raising if none or several match; `find_all()` returns all current
+matches (possibly empty), and `find_all(min_count=N)` waits for at least `N` or
+raises; `exists()` checks presence. Criteria are flat, AND-combined kwargs.
 
 ```python
 from juia import Contains, ControlType, WaitConfig
@@ -99,7 +100,8 @@ print(element.get_property(PropertyId.FULL_DESCRIPTION))
 ## Waiting and expectations
 
 All polling uses `WaitConfig(timeout, interval, settle)` and `wait=` overrides
-the process-wide defaults in `timing.defaults` (`find`, `expect`, `poll`).
+the process-wide defaults in `timing.defaults` (`find`, `expect`, `poll`). A
+non-zero `settle` must be less than `timeout`.
 
 ```python
 from juia import WaitConfig, timing

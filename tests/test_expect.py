@@ -37,6 +37,18 @@ class StateUia:
         return self.get_property(element, property_id)
 
 
+class TogglingUia(StateUia):
+    """Fake Uia that flips ``IS_ENABLED`` after every property read."""
+
+    def __init__(self) -> None:
+        super().__init__({PropertyId.IS_ENABLED: True})
+
+    def get_property(self, _element: object, property_id: PropertyId) -> object:
+        value = super().get_property(_element, property_id)
+        self.state[PropertyId.IS_ENABLED] = not value
+        return value
+
+
 class ChangingUia(StateUia):
     """Fake Uia that applies state updates after a number of property reads."""
 
@@ -179,15 +191,14 @@ def test_failed_negated_expectation_reports_negation_and_last_value() -> None:
 
 
 def test_failed_settle_expectation_mentions_stability_and_last_value() -> None:
-    state: dict[object, object] = {PropertyId.IS_ENABLED: True}
-    element = _element(state)
+    element = Element(TogglingUia(), {"fake": True})  # ty: ignore[invalid-argument-type]
 
     with pytest.raises(ExpectationError) as exc_info:
-        expect(element).to_be_enabled(wait=WaitConfig(0.0, 0.01, settle=0.05))
+        expect(element).to_be_enabled(wait=WaitConfig(0.05, 0.005, settle=0.02))
 
     message = str(exc_info.value)
-    assert "(stable for 0.05s)" in message
-    assert "last is_enabled=True" in message
+    assert "(stable for 0.02s)" in message
+    assert "last is_enabled=" in message
 
 
 # -- WaitConfig integration ---------------------------------------------------

@@ -45,6 +45,7 @@ from juia.exceptions import (
     ProcessAccessDeniedError,
     ProcessNotFoundError,
     PropertyNotSupportedError,
+    TooFewElementsError,
     UiaTimeoutError,
     WaitTimeoutError,
 )
@@ -115,6 +116,7 @@ __all__ = [
     "StringMatch",
     "TextBox",
     "ToggleState",
+    "TooFewElementsError",
     "TreeNode",
     "TreeScope",
     "UiaTimeoutError",

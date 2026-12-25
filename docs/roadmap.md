@@ -3,7 +3,6 @@
 ## Highest Priority (Small Features)
 
 - Analyze existing waits, compare to playwright, add more specific expectations (not just for props), allow locator expect
-- find_all behavior
 - Provide more context on errors.
 - Actionability checks before interactions.
 - Debug mode (slow timings + draw outlines and points)

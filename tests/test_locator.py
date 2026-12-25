@@ -14,6 +14,8 @@ from juia.exceptions import (
     ElementAmbiguousError,
     ElementNotAvailableError,
     ElementNotFoundError,
+    TooFewElementsError,
+    WaitTimeoutError,
 )
 from juia.timing import WaitConfig
 from tests._fakes import FakeUia
@@ -357,27 +359,44 @@ def test_find_all_default_uses_defaults_find_wait(
     assert uia.find_all_calls == 1
 
 
-def test_find_all_default_polls_with_defaults_find_wait(
+def test_find_all_default_is_immediate_snapshot_despite_default_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(timing.defaults, "find", WaitConfig(1.0, 0.001))
     uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
-    elements = _locator(uia, name="late").find_all()
-    assert [element.name for element in elements] == ["late"]
-    assert uia.find_all_calls == 3
+    assert _locator(uia, name="late").find_all() == []
+    assert uia.find_all_calls == 1
 
 
-def test_find_all_with_wait_config_polls_until_match_appears() -> None:
+def test_find_all_min_count_uses_defaults_find_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing.defaults, "find", WaitConfig(1.0, 0.001))
     uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
-    elements = _locator(uia, name="late").find_all(wait=WaitConfig(1.0, 0.001))
+    elements = _locator(uia, name="late").find_all(min_count=1)
     assert [element.name for element in elements] == ["late"]
     assert uia.find_all_calls == 3
 
 
-def test_find_all_with_wait_config_returns_empty_after_timeout() -> None:
+def test_find_all_min_count_polls_until_match_appears() -> None:
+    uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
+    elements = _locator(uia, name="late").find_all(wait=WaitConfig(1.0, 0.001), min_count=1)
+    assert [element.name for element in elements] == ["late"]
+    assert uia.find_all_calls == 3
+
+
+def test_find_all_min_count_raises_too_few_after_timeout() -> None:
     uia = FakeUia(results=[])
-    assert _locator(uia, name="nope").find_all(wait=WaitConfig(0.02, 0.005)) == []
+    with pytest.raises(TooFewElementsError) as exc_info:
+        _locator(uia, name="nope").find_all(wait=WaitConfig(0.02, 0.005), min_count=1)
     assert uia.find_all_calls > 1
+    error = exc_info.value
+    assert isinstance(error, ElementNotFoundError)
+    assert (error.min_count, error.found) == (1, 0)
+    assert error.matches == []
+    assert "Expected at least 1 element" in str(error)
+    assert "within 0.02s" in str(error)
+    assert "found 0" in str(error)
 
 
 class _GrowingUia(FakeUia):
@@ -413,12 +432,40 @@ def test_find_all_min_count_zero_returns_initial_snapshot() -> None:
     assert uia.find_all_calls == 1
 
 
-def test_find_all_returns_partial_results_when_min_count_times_out() -> None:
+def test_find_all_raises_too_few_with_partial_matches_on_timeout() -> None:
     items: list[dict[object, object]] = [{PropertyId.NAME: "a"}, {PropertyId.NAME: "b"}]
     uia = FakeUia(results=items)
-    elements = _locator(uia).find_all(wait=WaitConfig(0.02, 0.005), min_count=3)
-    assert [element.name for element in elements] == ["a", "b"]
+    with pytest.raises(TooFewElementsError) as exc_info:
+        _locator(uia).find_all(wait=WaitConfig(0.02, 0.005), min_count=3)
     assert uia.find_all_calls > 1
+    error = exc_info.value
+    assert (error.min_count, error.found) == (3, 2)
+    assert [match.name for match in error.matches] == ["a", "b"]
+    assert "Expected at least 3 elements" in str(error)
+    assert "found 2" in str(error)
+
+
+def test_find_all_min_count_zero_honors_settle() -> None:
+    uia = FakeUia(results=[])
+    assert (
+        _locator(uia, name="nope").find_all(wait=WaitConfig(0.1, 0.01, settle=0.03), min_count=0)
+        == []
+    )
+    assert uia.find_all_calls >= 2
+
+
+def test_find_all_raises_wait_timeout_when_count_does_not_settle() -> None:
+    items: list[dict[object, object]] = [
+        {PropertyId.NAME: "a"},
+        {PropertyId.NAME: "b"},
+        {PropertyId.NAME: "c"},
+    ]
+    uia = _AppearingUia(items, appear_after=2)
+    with pytest.raises(WaitTimeoutError) as exc_info:
+        _locator(uia).find_all(wait=WaitConfig(0.1, 0.01, settle=0.095), min_count=3)
+    message = str(exc_info.value)
+    assert "settle window" in message
+    assert "last snapshot: 3" in message
 
 
 @pytest.mark.parametrize("min_count", [-1, 1.5, True])
@@ -428,12 +475,27 @@ def test_find_all_rejects_invalid_min_count(min_count: int) -> None:
         _locator(uia).find_all(wait=WaitConfig(0.0), min_count=min_count)
 
 
+class _TogglingUia(FakeUia):
+    """Returns ``results`` on odd ``find_all`` calls and nothing on even calls."""
+
+    def __init__(self, results: list[dict[object, object]]) -> None:
+        super().__init__(results=results)
+
+    def find_all(
+        self, element: object, scope: TreeScope, condition: object
+    ) -> list[dict[object, object]]:
+        found = super().find_all(element, scope, condition)
+        return found if self.find_all_calls % 2 == 1 else []
+
+
 def test_find_does_not_succeed_when_match_cannot_settle() -> None:
-    uia = FakeUia(results=[{PropertyId.NAME: "a"}])
+    uia = _TogglingUia([{PropertyId.NAME: "a"}])
     with pytest.raises(ElementNotFoundError):
-        _locator(uia, name="a").find(wait=WaitConfig(0.0, 0.1, settle=0.05))
+        _locator(uia, name="a").find(wait=WaitConfig(0.05, 0.005, settle=0.02))
+    assert uia.find_all_calls > 1
 
 
 def test_exists_does_not_succeed_when_match_cannot_settle() -> None:
-    uia = FakeUia(results=[{PropertyId.NAME: "a"}])
-    assert _locator(uia, name="a").exists(wait=WaitConfig(0.0, 0.1, settle=0.05)) is False
+    uia = _TogglingUia([{PropertyId.NAME: "a"}])
+    assert _locator(uia, name="a").exists(wait=WaitConfig(0.05, 0.005, settle=0.02)) is False
+    assert uia.find_all_calls > 1

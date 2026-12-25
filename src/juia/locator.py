@@ -28,6 +28,8 @@ from juia.exceptions import (
     ElementAmbiguousError,
     ElementNotFoundError,
     JuiaError,
+    TooFewElementsError,
+    WaitTimeoutError,
     _raise_with_context,
 )
 from juia.timing import WaitConfig, _poll, _resolve_wait_config, defaults
@@ -385,27 +387,62 @@ class Locator[E: Element]:
         self,
         *,
         wait: WaitConfig | None = None,
-        min_count: int = 1,
+        min_count: int = 0,
     ) -> list[E]:
-        """Resolve to matching live :class:`Element` objects (may be empty).
+        """Resolve to a snapshot of the matching live :class:`Element` objects.
 
-        Polls using ``wait``, or ``timing.defaults.find`` when omitted, until
-        at least ``min_count`` matches exist. Returns that
-        snapshot; if the timeout elapses first, returns whatever matches are
-        present. The threshold applies after filtering and ``found_index``.
+        By default (``min_count=0``) there is no minimum: the first lookup
+        returns the current matches, possibly empty, without waiting for
+        elements to appear. Set ``min_count`` to require at least that many
+        matches; the locator then polls until they exist and returns *all*
+        matches in that snapshot, not just ``min_count``. The threshold applies
+        after filtering and ``found_index``.
 
-        ``min_count=0`` returns the current matches after the initial lookup.
+        An unmet requirement raises :class:`TooFewElementsError`, which carries
+        the observed ``matches``, while :class:`WaitTimeoutError` means the
+        count was reached but did not remain satisfied for the full ``settle``
+        window. Polls use ``wait``, or ``timing.defaults.find`` when omitted.
         """
         if isinstance(min_count, bool) or not isinstance(min_count, int) or min_count < 0:
             raise ValueError("min_count must be a non-negative integer")
         config = _resolve_wait_config(wait=wait, default=defaults.find)
-        native_elements, _ = self._wait_for_matches(wait=config, min_count=min_count)
-        _log.debug("find_all %s -> %d match(es)", self, len(native_elements))
+        native_elements, satisfied = self._wait_for_matches(wait=config, min_count=min_count)
+        elements = self._wrap_elements(native_elements)
+        if not satisfied:
+            raise self._match_requirement_error(elements, min_count, config)
+        _log.debug("find_all %s -> %d match(es)", self, len(elements))
+        return elements
+
+    def _wrap_elements(self, native_elements: list[NativeElement]) -> list[E]:
         uia = self._acquire_uia()
         return [
             self._element_cls(uia, native_element, criteria=self._effective_criteria())
             for native_element in native_elements
         ]
+
+    def _match_requirement_error(
+        self,
+        matches: list[E],
+        min_count: int,
+        wait: WaitConfig,
+    ) -> JuiaError:
+        """Build the timeout error for an unsatisfied ``find_all`` requirement."""
+        found = len(matches)
+        if found < min_count:
+            suffix = f" within {wait.timeout}s" if wait.timeout > 0 else ""
+            noun = "element" if min_count == 1 else "elements"
+            return TooFewElementsError(
+                f"Expected at least {min_count} {noun} matching "
+                f"{self._describe()}{suffix}; found {found}.",
+                min_count=min_count,
+                found=found,
+                matches=matches,
+            )
+        return WaitTimeoutError(
+            f"Match requirement 'at least {min_count}' for {self._describe()} was met "
+            f"but did not hold for the {wait.settle}s settle window within the "
+            f"{wait.timeout}s timeout (last snapshot: {found})."
+        )
 
     def _wait_for_matches(
         self,

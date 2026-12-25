@@ -58,9 +58,13 @@ def test_wait_config_allows_interval_larger_than_timeout() -> None:
     assert config.interval == 1.0
 
 
-def test_wait_config_allows_settle_larger_than_timeout() -> None:
-    config = WaitConfig(timeout=0.1, settle=1.0)
-    assert config.settle == 1.0
+@pytest.mark.parametrize(
+    ("timeout", "settle"),
+    [(0.0, 0.1), (0.1, 0.1), (0.1, 1.0)],
+)
+def test_wait_config_rejects_settle_not_less_than_timeout(timeout: float, settle: float) -> None:
+    with pytest.raises(ValueError, match="settle"):
+        WaitConfig(timeout=timeout, settle=settle)
 
 
 @pytest.mark.parametrize("timeout", [-0.1, math.inf, math.nan])
@@ -237,7 +241,9 @@ def test_poll_resets_settle_window_when_condition_lapses(
     assert clock.now == pytest.approx(1.25)
 
 
-def test_poll_settle_counts_against_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_poll_confirms_settle_before_the_next_interval_tick(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     clock = _use_clock(monkeypatch)
     attempts = 0
 
@@ -249,23 +255,47 @@ def test_poll_settle_counts_against_timeout(monkeypatch: pytest.MonkeyPatch) -> 
     result = poll(
         produce,
         bool,
-        wait=WaitConfig(timeout=0.15, interval=0.1, settle=0.2),
+        wait=WaitConfig(timeout=0.5, interval=1.0, settle=0.2),
     )
-    assert (result.value, result.satisfied) == (True, False)
+    assert (result.value, result.satisfied) == (True, True)
     assert attempts == 2
-    assert clock.sleeps == pytest.approx([0.1, 0.05])
+    assert clock.sleeps == pytest.approx([0.2])
+    assert clock.now == pytest.approx(0.2)
 
 
-def test_poll_settle_with_zero_timeout_tries_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_poll_lapse_at_settle_confirmation_restarts_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     clock = _use_clock(monkeypatch)
+    values = iter([True, False])
 
     result = poll(
-        lambda: True,
+        lambda: next(values),
         bool,
-        wait=WaitConfig(timeout=0.0, interval=0.1, settle=0.1),
+        wait=WaitConfig(timeout=1.0, interval=1.0, settle=0.2),
+    )
+    assert (result.value, result.satisfied) == (False, False)
+    assert clock.sleeps == pytest.approx([0.2, 0.8])
+    assert clock.now == pytest.approx(1.0)
+
+
+def test_poll_settle_must_confirm_before_deadline(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = _use_clock(monkeypatch)
+    attempts = 0
+
+    def produce() -> bool:
+        nonlocal attempts
+        attempts += 1
+        return attempts >= 3
+
+    result = poll(
+        produce,
+        bool,
+        wait=WaitConfig(timeout=0.5, interval=0.1, settle=0.3),
     )
     assert (result.value, result.satisfied) == (True, False)
-    assert clock.sleeps == []
+    assert clock.sleeps == pytest.approx([0.1, 0.1, 0.1, 0.1, 0.1])
+    assert clock.now == pytest.approx(0.5)
 
 
 def test_poll_returns_poll_result(monkeypatch: pytest.MonkeyPatch) -> None:

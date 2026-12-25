@@ -29,7 +29,9 @@ class WaitConfig:
     "try once, without retrying". ``interval`` is the delay between attempt
     starts; the first attempt always happens immediately. ``settle`` is how
     long a satisfied condition must remain satisfied before the wait succeeds;
-    ``0`` means it succeeds on the first satisfying attempt.
+    ``0`` means it succeeds on the first satisfying attempt. A non-zero
+    ``settle`` must be less than ``timeout`` so the confirming probe can occur
+    before the deadline.
     """
 
     timeout: float = _DEFAULT_TIMEOUT
@@ -43,6 +45,8 @@ class WaitConfig:
             raise ValueError("interval must be a finite positive number")
         if not math.isfinite(self.settle) or self.settle < 0:
             raise ValueError("settle must be a finite non-negative number")
+        if self.settle > 0 and self.settle >= self.timeout:
+            raise ValueError("settle must be 0 or less than timeout")
 
 
 @dataclass(slots=True)
@@ -87,8 +91,9 @@ def poll[T](
     """Call ``produce`` until ``is_satisfied`` holds for the settle duration.
 
     The first attempt happens immediately. After each attempt the call sleeps
-    until the next attempt is due, clamped so it never sleeps past the deadline.
-    Timing uses ``wait``, or :attr:`defaults.poll` when omitted.
+    until the next attempt or settle confirmation is due, clamped so it never
+    sleeps past the deadline. Timing uses ``wait``, or :attr:`defaults.poll`
+    when omitted.
 
     Returns the last produced value and whether it satisfied the wait. A timeout
     is reported as ``PollResult(satisfied=False)`` rather than raised; exceptions
@@ -108,8 +113,9 @@ def _poll[T](
 
     The first attempt happens immediately. A satisfying result opens a
     stability window that must last ``wait.settle`` seconds; an unsatisfying
-    result resets it. After an attempt, sleep only until the next attempt is
-    due, clamped so it never sleeps past the deadline. Returns the last
+    result resets it. After an attempt, sleep until the next interval tick or,
+    while waiting out a stability window, the settle confirmation time,
+    whichever comes first. Never sleep past the deadline. Returns the last
     produced value and whether it was satisfied for the required duration.
     """
     deadline = time.monotonic() + wait.timeout
@@ -130,8 +136,10 @@ def _poll[T](
         if remaining <= 0:
             return PollResult(value=result, satisfied=False)
 
-        next_attempt_delay = max(wait.interval - (now - attempt_start), 0.0)
-        sleep_for = min(next_attempt_delay, remaining)
+        next_due = attempt_start + wait.interval
+        if satisfied_since is not None:
+            next_due = min(next_due, satisfied_since + wait.settle)
+        sleep_for = min(max(next_due - now, 0.0), remaining)
         if sleep_for > 0:
             time.sleep(sleep_for)
         if time.monotonic() >= deadline:

@@ -10,7 +10,12 @@ The hierarchy separates the three failure layers:
 * **Element state** -- a live element handle became stale or cannot act.
 """
 
-from typing import NoReturn
+from typing import TYPE_CHECKING, NoReturn
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from juia.element import Element
 
 
 class JuiaError(Exception):
@@ -45,6 +50,28 @@ class ElementNotFoundError(JuiaError):
     wait/criteria can help. Use :class:`ElementNotAvailableError` when an
     already-resolved live handle went stale.
     """
+
+
+class TooFewElementsError(ElementNotFoundError):
+    """A ``find_all`` search found fewer than ``min_count`` elements in time.
+
+    Subclasses :class:`ElementNotFoundError` so existing not-found handlers keep
+    working. ``min_count`` is the required minimum, ``found`` is the number
+    present at the last attempt, and ``matches`` holds those elements.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        min_count: int,
+        found: int,
+        matches: Sequence[Element] = (),
+    ) -> None:
+        super().__init__(message)
+        self.min_count = min_count
+        self.found = found
+        self.matches: list[Element] = list(matches)
 
 
 class ElementAmbiguousError(JuiaError):
