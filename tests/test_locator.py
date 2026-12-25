@@ -144,6 +144,34 @@ def test_found_index_applies_after_post_filter() -> None:
     assert element.name == "foo2"
 
 
+def test_negative_found_index_selects_from_the_end() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}, {PropertyId.NAME: "b"}, {PropertyId.NAME: "c"}])
+    element = _locator(uia, found_index=-1).find(wait=WaitConfig(0.0))
+    assert element.name == "c"
+    element = _locator(uia, found_index=-3).find(wait=WaitConfig(0.0))
+    assert element.name == "a"
+
+
+def test_negative_found_index_out_of_range_raises() -> None:
+    uia = FakeUia(results=[{PropertyId.NAME: "a"}])
+    with pytest.raises(ElementNotFoundError):
+        _locator(uia, found_index=-2).find(wait=WaitConfig(0.0))
+    assert _locator(uia, found_index=-2).find_all(wait=WaitConfig(0.0)) == []
+
+
+def test_negative_found_index_applies_after_post_filter() -> None:
+    uia = FakeUia(
+        results=[
+            {PropertyId.NAME: "foo1"},
+            {PropertyId.NAME: "bar"},
+            {PropertyId.NAME: "foo2"},
+        ],
+    )
+    # Post-filter keeps only "foo*" matches, then found_index=-1 picks the last.
+    element = _locator(uia, name=Matches(r"foo\d"), found_index=-1).find(wait=WaitConfig(0.0))
+    assert element.name == "foo2"
+
+
 # -- as_locator -------------------------------------------------------------
 
 
@@ -237,11 +265,6 @@ def test_exists_propagates_stale_elements() -> None:
     uia = StaleUia(results=[])
     with pytest.raises(ElementNotAvailableError):
         _locator(uia, name="a").exists(wait=WaitConfig(0.0))
-
-
-def test_negative_found_index_is_rejected() -> None:
-    with pytest.raises(ValueError, match="found_index must be >= 0"):
-        Locator.desktop().child(ControlType.BUTTON, found_index=-1)
 
 
 def test_find_error_includes_parent_and_wait() -> None:

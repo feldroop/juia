@@ -4,7 +4,6 @@
 
 - Analyze existing waits, compare to playwright, add more specific expectations (not just for props), allow locator expect
 - find_all behavior
-- Result narrowing: select: `first`/`last`/`nth` instead of just `found_index`.
 - Provide more context on errors.
 - Actionability checks before interactions.
 - Debug mode (slow timings + draw outlines and points)

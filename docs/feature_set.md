@@ -25,6 +25,7 @@ buttons = window.child(ControlType.BUTTON).find_all()
 window.child(ControlType.TEXT, name=Contains("saved")).exists()
 
 second = window.child(ControlType.BUTTON, found_index=1).find(wait=WaitConfig(timeout=10))
+last = window.child(ControlType.BUTTON, found_index=-1).find()
 second.invoke()
 ```
 

@@ -306,8 +306,9 @@ class Locator[E: Element]:
         :class:`IgnoreCase` (case-insensitive exact, native), or :class:`Matches`
         (regex, post-filter). ``automation_id``, ``class_name``, and
         ``aria_role`` accept a bare ``str`` only (exact, native). Boolean and integer properties accept plain values (native
-        exact). ``found_index`` selects the Nth match (0-indexed) after all
-        property filtering. All constraints are combined with AND.
+        exact). ``found_index`` selects a match by Python-style index (negative
+        counts from the end, e.g. ``-1`` is the last) after all property
+        filtering. All constraints are combined with AND.
 
         Resolve the returned locator with :meth:`find` / :meth:`find_all`.
         """
@@ -521,7 +522,10 @@ class Locator[E: Element]:
             ]
         if self._criteria.found_index is not None:
             idx = self._criteria.found_index
-            native_elements = native_elements[idx : idx + 1] if idx < len(native_elements) else []
+            try:
+                native_elements = [native_elements[idx]]
+            except IndexError:
+                native_elements = []
         return native_elements
 
     def _resolve_one(self, uia: Uia | None = None) -> NativeElement:
