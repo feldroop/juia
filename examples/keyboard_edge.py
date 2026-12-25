@@ -10,13 +10,17 @@ Run it with the project's environment::
 """
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
-from common.edge_page_inventory import KEYBOARD_PAGE
+from common.edge_page_inventory import KEYBOARD_PAGE, KEYBOARD_PAGE_TITLE
 from juia import ControlType, Key, KeySequence, expect, keyboard
 
 
 def main() -> None:
-    with launch_edge(KEYBOARD_PAGE):
-        document = edge_window().child(ControlType.DOCUMENT).find(wait=EDGE_STARTUP_WAIT)
+    with launch_edge(KEYBOARD_PAGE, title=KEYBOARD_PAGE_TITLE):
+        document = (
+            edge_window(KEYBOARD_PAGE_TITLE)
+            .child(ControlType.DOCUMENT)
+            .find(wait=EDGE_STARTUP_WAIT)
+        )
         edit = document.as_locator().child(ControlType.EDIT, name="demo-input").find()
 
         # enter_text focuses and clears the field (via ValuePattern), then types.

@@ -17,6 +17,7 @@ from juia.patterns.invoke import InvokePattern
 from juia.patterns.range_value import RangeValuePattern
 from juia.patterns.toggle import TogglePattern
 from juia.patterns.value import ValuePattern
+from juia.patterns.window import WindowPattern
 
 if TYPE_CHECKING:
     from juia._com.uia import NativeElement
@@ -27,6 +28,7 @@ _INVOKE_IFACE = "IUIAutomationInvokePattern"
 _VALUE_IFACE = "IUIAutomationValuePattern"
 _TOGGLE_IFACE = "IUIAutomationTogglePattern"
 _RANGE_VALUE_IFACE = "IUIAutomationRangeValuePattern"
+_WINDOW_IFACE = "IUIAutomationWindowPattern"
 
 
 class Patterns:
@@ -93,3 +95,7 @@ class Patterns:
         return RangeValuePattern(
             self._require(PatternId.RANGE_VALUE, _RANGE_VALUE_IFACE), self._element
         )
+
+    @property
+    def window(self) -> WindowPattern:
+        return WindowPattern(self._require(PatternId.WINDOW, _WINDOW_IFACE), self._element)

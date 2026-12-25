@@ -9,13 +9,13 @@ Run it with the project's environment::
 """
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
-from common.edge_page_inventory import TREE_PAGE
+from common.edge_page_inventory import TREE_PAGE, TREE_PAGE_TITLE
 from juia import ControlType
 
 
 def main() -> None:
-    with launch_edge(TREE_PAGE):
-        window_locator = edge_window()
+    with launch_edge(TREE_PAGE, title=TREE_PAGE_TITLE):
+        window_locator = edge_window(TREE_PAGE_TITLE)
 
         # The first descendant lookup also waits for Edge to open and publish the page.
         document = window_locator.child(ControlType.DOCUMENT).find(wait=EDGE_STARTUP_WAIT)

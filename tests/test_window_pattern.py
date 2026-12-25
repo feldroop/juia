@@ -1,0 +1,40 @@
+"""Unit tests for WindowPattern and Window.close."""
+
+from juia.controls.window import Window
+from juia.patterns.window import WindowPattern
+
+
+class FakeNativePattern:
+    def __init__(self) -> None:
+        self.close_calls = 0
+
+    def Close(self) -> None:  # noqa: N802
+        self.close_calls += 1
+
+
+class FakeWindowPattern:
+    def __init__(self) -> None:
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class FakePatterns:
+    def __init__(self) -> None:
+        self.window = FakeWindowPattern()
+
+
+def test_window_pattern_close_calls_native_close() -> None:
+    native = FakeNativePattern()
+    pattern = WindowPattern(native, object())  # ty: ignore[invalid-argument-type]
+    pattern.close()
+    assert native.close_calls == 1
+
+
+def test_window_close_delegates_to_window_pattern() -> None:
+    window = Window(object(), {"fake": True})  # ty: ignore[invalid-argument-type]
+    patterns = FakePatterns()
+    window._patterns = patterns  # ty: ignore[invalid-assignment]
+    window.close()
+    assert patterns.window.closed

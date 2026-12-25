@@ -10,15 +10,15 @@ Run it with the project's environment::
 """
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
-from common.edge_page_inventory import MOUSE_PAGE
+from common.edge_page_inventory import MOUSE_PAGE, MOUSE_PAGE_TITLE
 from juia import Contains, ControlType, Point, Slider, WheelDirection, expect
 
 
 def main() -> None:
-    with launch_edge(MOUSE_PAGE):
+    with launch_edge(MOUSE_PAGE, title=MOUSE_PAGE_TITLE):
         # Bring the window to the foreground: physical clicks do not focus
         # implicitly, and Edge is often launched behind the terminal.
-        window = edge_window().find(wait=EDGE_STARTUP_WAIT)
+        window = edge_window(MOUSE_PAGE_TITLE).find(wait=EDGE_STARTUP_WAIT)
         window.focus()
 
         # Search beneath the page's DOCUMENT so we only see page content, not the

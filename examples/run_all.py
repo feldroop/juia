@@ -2,7 +2,8 @@
 
 Each example runs in its own process, one at a time: they drive a real Edge
 window and physical input needs that window in the foreground, so running them
-concurrently would make them interfere with each other.
+concurrently would make them interfere with each other. One warm Edge host is
+started up front so ``launch_edge`` examples skip the slow cold start.
 
 Run it with the project's environment::
 
@@ -12,10 +13,13 @@ Every example is attempted even if an earlier one fails; its output is shown as
 it runs, and the exit status is non-zero if any of them failed.
 """
 
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+from common.edge import EDGE_WARM_PROFILE_ENV, warm_edge_host
 
 EXAMPLES_DIR = Path(__file__).resolve().parent
 
@@ -28,11 +32,11 @@ def example_scripts() -> list[Path]:
     return sorted(path for path in EXAMPLES_DIR.glob("*.py") if path.stem not in _IGNORED_STEMS)
 
 
-def run(script: Path) -> bool:
+def run(script: Path, *, env: dict[str, str]) -> bool:
     """Run one example and report whether it succeeded."""
     print(f"--- {script.name} ---", flush=True)
     started = time.perf_counter()
-    result = subprocess.run([sys.executable, str(script)], check=False)
+    result = subprocess.run([sys.executable, str(script)], check=False, env=env)
     elapsed = time.perf_counter() - started
 
     if result.returncode == 0:
@@ -48,7 +52,10 @@ def main() -> int:
         print(f"no example scripts found in {EXAMPLES_DIR}")
         return 1
 
-    failed = [script.name for script in scripts if not run(script)]
+    with warm_edge_host() as profile:
+        env = os.environ.copy()
+        env[EDGE_WARM_PROFILE_ENV] = profile
+        failed = [script.name for script in scripts if not run(script, env=env)]
 
     print()
     print(f"{len(scripts) - len(failed)} passed, {len(failed)} failed")

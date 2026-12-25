@@ -1,0 +1,28 @@
+"""Window pattern."""
+
+import logging
+from typing import TYPE_CHECKING
+
+from juia._com.errors import com_call
+
+if TYPE_CHECKING:
+    from juia._com.uia import NativeElement
+    from juia.element import Element
+
+_log = logging.getLogger(__name__)
+
+
+class WindowPattern:
+    """Wraps ``IUIAutomationWindowPattern``."""
+
+    def __init__(self, native_pattern: NativeElement, element: Element) -> None:
+        self._native_pattern = native_pattern
+        self._element = element
+
+    def close(self) -> None:
+        """Close the window."""
+        _log.debug("%s close()", self._element)
+        com_call(
+            self._native_pattern.Close,
+            context=f"while closing {self._element!r}",
+        )

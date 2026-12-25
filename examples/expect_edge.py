@@ -10,13 +10,13 @@ Run it with the project's environment::
 """
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
-from common.edge_page_inventory import EXPECT_PAGE
+from common.edge_page_inventory import EXPECT_PAGE, EXPECT_PAGE_TITLE
 from juia import ControlType, WaitConfig, expect
 
 
 def main() -> None:
-    with launch_edge(EXPECT_PAGE):
-        window = edge_window().find(wait=EDGE_STARTUP_WAIT)
+    with launch_edge(EXPECT_PAGE, title=EXPECT_PAGE_TITLE):
+        window = edge_window(EXPECT_PAGE_TITLE).find(wait=EDGE_STARTUP_WAIT)
         document = window.as_locator().child(ControlType.DOCUMENT).find()
         page = document.as_locator()
 

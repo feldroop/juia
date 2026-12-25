@@ -12,3 +12,7 @@ class Window(Element):
     @property
     def title(self) -> str:
         return self.name
+
+    def close(self) -> None:
+        """Close the window via the UIA Window pattern."""
+        self.patterns.window.close()

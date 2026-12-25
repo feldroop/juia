@@ -62,9 +62,10 @@ the current attachment.
 ## Typed controls and patterns
 
 `Button`, `TextBox`, `CheckBox`, `Window`, and `Slider` add control-specific
-methods; other control types stay generic `Element`s. Patterns are available
-through `element.patterns` (`invoke`, `value`, `toggle`, `range_value`), with
-`supported()` and `supports(PatternId)`.
+methods and properties (`Window.close()`, for example); other control types stay
+generic `Element`s. Patterns are available through `element.patterns`
+(`invoke`, `value`, `toggle`, `range_value`, `window`), with `supported()` and
+`supports(PatternId)`.
 
 ```python
 from juia import Button, CheckBox, ControlType, Slider, TextBox

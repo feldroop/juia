@@ -10,5 +10,13 @@ from juia.patterns.range_value import RangeValuePattern
 from juia.patterns.registry import Patterns
 from juia.patterns.toggle import TogglePattern
 from juia.patterns.value import ValuePattern
+from juia.patterns.window import WindowPattern
 
-__all__ = ["InvokePattern", "Patterns", "RangeValuePattern", "TogglePattern", "ValuePattern"]
+__all__ = [
+    "InvokePattern",
+    "Patterns",
+    "RangeValuePattern",
+    "TogglePattern",
+    "ValuePattern",
+    "WindowPattern",
+]

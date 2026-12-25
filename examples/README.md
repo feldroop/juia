@@ -19,9 +19,9 @@ Run one through uv from the repo root:
 uv run python examples/print_edge_tree.py
 ```
 
-Run all of them with `examples/run_all.py`. It executes each script in its own
-process, one after another, streaming their output, and exits non-zero if any
-example fails:
+Run all of them with `examples/run_all.py`. It starts one warm Edge host, then
+executes each script in its own process, one after another, streaming their
+output, and exits non-zero if any example fails:
 
 ```bash
 uv run python examples/run_all.py

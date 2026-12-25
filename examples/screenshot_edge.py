@@ -14,15 +14,15 @@ import time
 from pathlib import Path
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
-from common.edge_page_inventory import SCREENSHOT_PAGE
+from common.edge_page_inventory import SCREENSHOT_PAGE, SCREENSHOT_PAGE_TITLE
 from juia import ControlType
 
 OUTPUT_DIR = Path("screenshots")
 
 
 def main() -> None:
-    with launch_edge(SCREENSHOT_PAGE):
-        window = edge_window().find(wait=EDGE_STARTUP_WAIT)
+    with launch_edge(SCREENSHOT_PAGE, title=SCREENSHOT_PAGE_TITLE):
+        window = edge_window(SCREENSHOT_PAGE_TITLE).find(wait=EDGE_STARTUP_WAIT)
         window.focus()
         button = window.as_locator().child(ControlType.BUTTON, name="A button").find()
 
