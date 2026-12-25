@@ -188,6 +188,26 @@ class ElementExpectation[E: Element]:
             wait=wait,
         )
 
+    def to_have_value(self, expected: str, *, wait: WaitConfig | None = None) -> None:
+        """Assert that the element's ValuePattern value equals ``expected``."""
+        self._assert(
+            lambda element: element.patterns.value.value,
+            lambda value: value == expected,
+            expected=f"to have value {expected!r}",
+            actual_label="value",
+            wait=wait,
+        )
+
+    def not_to_have_value(self, expected: str, *, wait: WaitConfig | None = None) -> None:
+        """Assert that the element's ValuePattern value does not equal ``expected``."""
+        self._assert(
+            lambda element: element.patterns.value.value,
+            lambda value: value != expected,
+            expected=f"not to have value {expected!r}",
+            actual_label="value",
+            wait=wait,
+        )
+
     # -- Lifecycle and custom conditions --------------------------------------
 
     def to_be_gone(self, *, wait: WaitConfig | None = None) -> None:

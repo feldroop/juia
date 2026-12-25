@@ -524,7 +524,9 @@ class Element:
 
         1. Focus via UIA ``SetFocus``.
         2. Clear per ``clear_before`` (see below) -- only via ``ValuePattern``,
-           never synthesized Ctrl+A, so a hotkey-only sequence is safe.
+           never synthesized Ctrl+A, so a hotkey-only sequence is safe. After
+           setting the value to ``""``, waits until it reads ``""`` before
+           sending keys, so async providers cannot apply the clear late.
         3. Resolve the sequence into ``SendInput`` batches, with ``pause``
            between each keystroke (default: :data:`keyboard.default_pause`).
 
@@ -574,25 +576,26 @@ class Element:
     def _maybe_clear(self, *, clear_before: bool | None) -> None:
         """Clear the element per the tri-state ``clear_before`` semantics.
 
-        Only ever uses ``ValuePattern.SetValue("")`` (the synchronous, safe
-        clear); never falls back to synthesized Ctrl+A + Delete.
+        Only ever uses ``ValuePattern.SetValue("")``; never falls back to
+        synthesized Ctrl+A + Delete. Waits until the clear is observable before
+        returning, since providers such as Chromium apply SetValue asynchronously.
         """
         if clear_before is False:
             return
 
         patterns = self.patterns
         supports_value = patterns.supports(PatternId.VALUE)
-        if clear_before:
-            if not supports_value:
+        if not supports_value:
+            if clear_before:
                 raise PatternNotSupportedError(
                     f"clear_before=True requires the Value pattern, which {self!r} "
                     "does not support."
                 )
-            patterns.value.set_value("")
             return
-        # clear_before is None: clear iff ValuePattern is supported.
-        if supports_value:
-            patterns.value.set_value("")
+        patterns.value.set_value("")
+        from juia.expect import expect
+
+        expect(self).to_have_value("")
 
     # -- Waiting on window responsiveness ------------------------------------
 

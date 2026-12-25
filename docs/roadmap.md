@@ -2,7 +2,6 @@
 
 ## Highest Priority (Small Features)
 
-- Analyze existing waits, compare to playwright, add more specific expectations (not just for props), allow locator expect
 - Provide more context on errors.
 - Actionability checks before interactions.
 - Debug mode (slow timings + draw outlines and points)
@@ -10,6 +9,8 @@
 - Tiny win32 API.
 - Convenience APIs for menus (not built into UIA)
   - Need to research how/if this can be done in a generalized manner
+- Analyze existing waits, possibly add more default categories
+- Valentin Questions
 
 ## Road to 1.0 (Large Improvements)
 
@@ -18,8 +19,10 @@
 - How to handle context dependent patterns like scrolling.
 - Complete control-type and pattern coverage.
 - All props as expectations
+- Post-checks in functions where it makes sense (e.g. setters). It should be possible to deactivate them. Are there even cases where it just makes sense?
 - Performance: profile, UIA caching, nested-locator cost, `found_index=0` fast path. Other perf ideas.
 - Low-level COM, thread-safety and general review against Microsoft docs.
+- Review: what can UIA and the other libs do that juia cannot do?
 - Clean up slop tests, add more real E2E tests.
 
 ## Post 1.0, Maybe Never

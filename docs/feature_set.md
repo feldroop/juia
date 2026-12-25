@@ -113,13 +113,14 @@ timing.defaults.expect = WaitConfig(timeout=3)
 ```
 
 `expect(...)` wraps a live element or a locator (resolved once on first use)
-and polls assertions, including `to_be_gone()` and custom `to_satisfy(...)`.
-Failures raise `ExpectationError`.
+and polls assertions, including `to_have_value()`, `to_be_gone()` and custom
+`to_satisfy(...)`. Failures raise `ExpectationError`.
 
 ```python
 from juia import expect
 
 expect(save_button).to_be_enabled()
+expect(name_field).to_have_value("alice")
 expect(window).to_be_gone()
 expect(slider).to_satisfy(lambda control: control.value > 50)
 ```
@@ -134,8 +135,9 @@ Use `poll(produce, is_satisfied)` for arbitrary values; it returns
 Physical mouse actions use the element's clickable point: click, double-click,
 right-click, hover, drag, and wheel scroll. They do not focus first; call
 `focus()` explicitly when needed. Keyboard input is `SendInput`-based; chords are
-atomic, and `Element.enter()` focuses and optionally clears first. The `mouse`
-and `keyboard` modules also expose raw screen/global input.
+atomic, and `Element.enter()` focuses and optionally clears first (waiting for
+the ValuePattern clear to land before typing). The `mouse` and `keyboard` modules
+also expose raw screen/global input.
 
 ```python
 from juia import Key, KeySequence, Point, WheelDirection, keyboard

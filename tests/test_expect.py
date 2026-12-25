@@ -201,6 +201,80 @@ def test_failed_settle_expectation_mentions_stability_and_last_value() -> None:
     assert "last is_enabled=" in message
 
 
+class _ValuePattern:
+    def __init__(self, patterns: _FakePatterns) -> None:
+        self._patterns = patterns
+
+    @property
+    def value(self) -> str:
+        self._patterns.reads += 1
+        if self._patterns.reads >= self._patterns._updates_after:
+            return self._patterns.updated
+        return self._patterns.current
+
+
+class _FakePatterns:
+    def __init__(
+        self,
+        *,
+        current: str,
+        updated: str | None = None,
+        updates_after: int = 1,
+    ) -> None:
+        self.current = current
+        self.updated = current if updated is None else updated
+        self._updates_after = updates_after
+        self.reads = 0
+        self.value = _ValuePattern(self)
+
+
+def _value_element(current: str, *, updated: str | None = None, updates_after: int = 1) -> Element:
+    element = _element({})
+    element._patterns = _FakePatterns(  # ty: ignore[invalid-assignment]
+        current=current,
+        updated=updated,
+        updates_after=updates_after,
+    )
+    return element
+
+
+def test_value_expectations_pass() -> None:
+    element = _value_element("Hello")
+
+    expect(element).to_have_value("Hello", wait=WaitConfig(0.0))
+    expect(element).not_to_have_value("Bye", wait=WaitConfig(0.0))
+
+
+def test_value_expectation_polls_until_value_changes() -> None:
+    element = _value_element("Working", updated="Done", updates_after=2)
+
+    expect(element).to_have_value("Done", wait=WaitConfig(1.0, 0.001))
+
+    assert element._patterns.reads >= 2  # ty: ignore[missing-attribute]
+
+
+def test_failed_value_expectation_reports_last_value() -> None:
+    element = _value_element("Cancel")
+
+    with pytest.raises(ExpectationError) as exc_info:
+        expect(element).to_have_value("Save", wait=WaitConfig(0.0))
+
+    message = str(exc_info.value)
+    assert "to have value 'Save'" in message
+    assert "last value='Cancel'" in message
+
+
+def test_failed_negated_value_expectation_reports_negation() -> None:
+    element = _value_element("Save")
+
+    with pytest.raises(ExpectationError) as exc_info:
+        expect(element).not_to_have_value("Save", wait=WaitConfig(0.0))
+
+    message = str(exc_info.value)
+    assert "not to have value 'Save'" in message
+    assert "last value='Save'" in message
+
+
 # -- WaitConfig integration ---------------------------------------------------
 
 
