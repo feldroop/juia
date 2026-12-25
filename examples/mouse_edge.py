@@ -11,7 +11,7 @@ Run it with the project's environment::
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
 from common.edge_page_inventory import MOUSE_PAGE
-from juia import Contains, ControlType, Point, Slider, WaitConfig, WheelDirection, expect
+from juia import Contains, ControlType, Point, Slider, WheelDirection, expect
 
 
 def main() -> None:
@@ -45,11 +45,7 @@ def main() -> None:
         initial_value = slider.value
         rect = slider.bounding_rectangle
         slider.drag_to(Point(int(rect.right) - 10, rect.center.y))
-        # TODO: can the waitconfig not be removed here?
-        expect(slider).to_satisfy(
-            lambda control: control.value > initial_value + 20.0,
-            wait=WaitConfig(timeout=5.0),
-        )
+        expect(slider).to_satisfy(lambda control: control.value > initial_value + 20.0)
         assert slider.value > initial_value + 20.0
 
         # A physical wheel scroll over the document moves the page.

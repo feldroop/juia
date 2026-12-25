@@ -95,71 +95,34 @@ print(element.bounding_rectangle, element.clickable_point())
 print(element.get_property(PropertyId.FULL_DESCRIPTION))
 ```
 
-TODO: I already trimmed the changes above. Please significantly condense
-the below modifications. This file should be a super focused "bird-eye-perspective" overview.
+## Waiting and expectations
 
-## Waiting and Timing
-
-Polling waits take a `WaitConfig(timeout=..., interval=..., settle=...)`.
-`settle` is how long a satisfied condition must remain satisfied before the
-wait or expectation succeeds (default `0`). Process-wide defaults live in
-`timing.defaults`: `find` (finders and locator resolution in `expect`),
-`expect` (expectations), and `poll` (the public polling helper). Per-call
-`wait=` overrides the default.
+All polling uses `WaitConfig(timeout, interval, settle)` and `wait=` overrides
+the process-wide defaults in `timing.defaults` (`find`, `expect`, `poll`).
 
 ```python
 from juia import WaitConfig, timing
 
-timing.defaults.find = WaitConfig(timeout=15)  # slow app startup
-timing.defaults.expect = WaitConfig(timeout=3)  # fail assertions sooner
+timing.defaults.find = WaitConfig(timeout=15)
+timing.defaults.expect = WaitConfig(timeout=3)
 ```
 
-Two non-polling waits stay outside expectations: `wait_until_responsive()`
-probes the nearest ancestor window with `SendMessageTimeout`, and
-`Application.wait_for_exit()` waits for a process. Both use their own
-`timeout=` and raise `WaitTimeoutError` on timeout.
-
-`poll()` is the public polling primitive for arbitrary conditions or values.
-It returns a `PollResult(value, satisfied)` and never raises on timeout;
-exceptions from the callbacks propagate.
+`expect(...)` wraps a live element or a locator (resolved once on first use)
+and polls assertions, including `to_be_gone()` and custom `to_satisfy(...)`.
+Failures raise `ExpectationError`.
 
 ```python
-from juia import poll
-
-result = poll(lambda: backend.is_ready(), bool)
-if not result.satisfied:
-    ...
-```
-
-## Expectations
-
-`expect(element)` creates auto-retrying assertions for a live element. It also
-accepts a locator as a convenience: the locator is resolved once, on the first
-assertion, with `find()` (using `timing.defaults.find`), and that element is
-reused for the lifetime of the expectation object. It never re-resolves a
-stale handle. Failures raise `ExpectationError` (an `AssertionError`); omitting
-`wait` uses `timing.defaults.expect`.
-
-```python
-from juia import WaitConfig, expect
+from juia import expect
 
 expect(save_button).to_be_enabled()
-expect(search_box).to_have_name("Search", wait=WaitConfig(timeout=3))
-expect(error_label).not_to_have_name("Error", wait=WaitConfig(settle=0.2))
-
-# Lazy, one-time resolution; both assertions use the same live element.
-dialog = expect(app.window(name="Editor"))
-dialog.to_be_enabled()
-dialog.to_have_name("Editor")
-
-# Handle staleness (the resolved element disappeared).
-expect(status_label).to_be_gone()
-
-# Arbitrary read-only condition; description is optional.
-expect(slider).to_satisfy(
-    lambda control: control.value > 50, description="to have a value above 50"
-)
+expect(window).to_be_gone()
+expect(slider).to_satisfy(lambda control: control.value > 50)
 ```
+
+Use `poll(produce, is_satisfied)` for arbitrary values; it returns
+`PollResult(value, satisfied)` without raising on timeout. The non-polling
+`wait_until_responsive()` and `Application.wait_for_exit()` keep their own
+`timeout=`.
 
 ## Mouse and keyboard
 
