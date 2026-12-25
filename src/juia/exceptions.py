@@ -52,12 +52,13 @@ class ElementNotFoundError(JuiaError):
     """
 
 
-class TooFewElementsError(ElementNotFoundError):
-    """A ``find_all`` search found fewer than ``min_count`` elements in time.
+class ElementCountError(ElementNotFoundError):
+    """A ``find_all`` search did not meet its count bounds in time.
 
     Subclasses :class:`ElementNotFoundError` so existing not-found handlers keep
-    working. ``min_count`` is the required minimum, ``found`` is the number
-    present at the last attempt, and ``matches`` holds those elements.
+    working. ``min_count`` and ``max_count`` are the inclusive bounds
+    (``max_count=None`` means unbounded), ``found`` is the number present at the
+    last attempt, and ``matches`` holds those elements.
     """
 
     def __init__(
@@ -65,11 +66,13 @@ class TooFewElementsError(ElementNotFoundError):
         message: str,
         *,
         min_count: int,
+        max_count: int | None,
         found: int,
         matches: Sequence[Element] = (),
     ) -> None:
         super().__init__(message)
         self.min_count = min_count
+        self.max_count = max_count
         self.found = found
         self.matches: list[Element] = list(matches)
 

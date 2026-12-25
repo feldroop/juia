@@ -12,9 +12,9 @@ from juia.conditions import Criteria, Matches
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import (
     ElementAmbiguousError,
+    ElementCountError,
     ElementNotAvailableError,
     ElementNotFoundError,
-    TooFewElementsError,
     WaitTimeoutError,
 )
 from juia.timing import WaitConfig
@@ -387,14 +387,15 @@ def test_find_all_min_count_polls_until_match_appears() -> None:
 
 def test_find_all_min_count_raises_too_few_after_timeout() -> None:
     uia = FakeUia(results=[])
-    with pytest.raises(TooFewElementsError) as exc_info:
+    with pytest.raises(ElementCountError) as exc_info:
         _locator(uia, name="nope").find_all(wait=WaitConfig(0.02, 0.005), min_count=1)
     assert uia.find_all_calls > 1
     error = exc_info.value
     assert isinstance(error, ElementNotFoundError)
-    assert (error.min_count, error.found) == (1, 0)
+    assert (error.min_count, error.max_count, error.found) == (1, None, 0)
     assert error.matches == []
-    assert "Expected at least 1 element" in str(error)
+    assert "Element count out of bounds" in str(error)
+    assert "expected at least 1" in str(error)
     assert "within 0.02s" in str(error)
     assert "found 0" in str(error)
 
@@ -435,13 +436,13 @@ def test_find_all_min_count_zero_returns_initial_snapshot() -> None:
 def test_find_all_raises_too_few_with_partial_matches_on_timeout() -> None:
     items: list[dict[object, object]] = [{PropertyId.NAME: "a"}, {PropertyId.NAME: "b"}]
     uia = FakeUia(results=items)
-    with pytest.raises(TooFewElementsError) as exc_info:
+    with pytest.raises(ElementCountError) as exc_info:
         _locator(uia).find_all(wait=WaitConfig(0.02, 0.005), min_count=3)
     assert uia.find_all_calls > 1
     error = exc_info.value
-    assert (error.min_count, error.found) == (3, 2)
+    assert (error.min_count, error.max_count, error.found) == (3, None, 2)
     assert [match.name for match in error.matches] == ["a", "b"]
-    assert "Expected at least 3 elements" in str(error)
+    assert "expected at least 3" in str(error)
     assert "found 2" in str(error)
 
 
@@ -452,6 +453,57 @@ def test_find_all_min_count_zero_honors_settle() -> None:
         == []
     )
     assert uia.find_all_calls >= 2
+
+
+def test_find_all_polls_until_max_count_is_reached() -> None:
+    items: list[dict[object, object]] = [
+        {PropertyId.NAME: "a"},
+        {PropertyId.NAME: "b"},
+        {PropertyId.NAME: "c"},
+    ]
+    uia = _GrowingUia([items[:3], items[:2]])
+    elements = _locator(uia).find_all(wait=WaitConfig(1.0, 0.001), max_count=2)
+    assert [element.name for element in elements] == ["a", "b"]
+    assert uia.find_all_calls == 2
+
+
+def test_find_all_polls_until_count_lies_within_range() -> None:
+    items: list[dict[object, object]] = [
+        {PropertyId.NAME: "a"},
+        {PropertyId.NAME: "b"},
+        {PropertyId.NAME: "c"},
+        {PropertyId.NAME: "d"},
+    ]
+    uia = _GrowingUia([items[:4], items[:3], items[:2]])
+    elements = _locator(uia).find_all(wait=WaitConfig(1.0, 0.001), min_count=2, max_count=3)
+    assert [element.name for element in elements] == ["a", "b", "c"]
+    assert uia.find_all_calls == 2
+
+
+def test_find_all_max_count_zero_waits_for_no_matches() -> None:
+    uia = _GrowingUia([[{PropertyId.NAME: "a"}], []])
+    assert _locator(uia).find_all(wait=WaitConfig(1.0, 0.001), min_count=0, max_count=0) == []
+    assert uia.find_all_calls == 2
+
+
+def test_find_all_raises_too_many_after_timeout() -> None:
+    items: list[dict[object, object]] = [
+        {PropertyId.NAME: "a"},
+        {PropertyId.NAME: "b"},
+        {PropertyId.NAME: "c"},
+    ]
+    uia = FakeUia(results=items)
+    with pytest.raises(ElementCountError) as exc_info:
+        _locator(uia).find_all(wait=WaitConfig(0.02, 0.005), max_count=2)
+    assert uia.find_all_calls > 1
+    error = exc_info.value
+    assert isinstance(error, ElementNotFoundError)
+    assert (error.min_count, error.max_count, error.found) == (0, 2, 3)
+    assert [match.name for match in error.matches] == ["a", "b", "c"]
+    assert "Element count out of bounds" in str(error)
+    assert "expected between 0 and 2" in str(error)
+    assert "within 0.02s" in str(error)
+    assert "found 3" in str(error)
 
 
 def test_find_all_raises_wait_timeout_when_count_does_not_settle() -> None:
@@ -473,6 +525,19 @@ def test_find_all_rejects_invalid_min_count(min_count: int) -> None:
     uia = FakeUia(results=[])
     with pytest.raises(ValueError, match="non-negative integer"):
         _locator(uia).find_all(wait=WaitConfig(0.0), min_count=min_count)
+
+
+@pytest.mark.parametrize("max_count", [-1, 1.5, True])
+def test_find_all_rejects_invalid_max_count(max_count: int) -> None:
+    uia = FakeUia(results=[])
+    with pytest.raises(ValueError, match="max_count"):
+        _locator(uia).find_all(wait=WaitConfig(0.0), max_count=max_count)
+
+
+def test_find_all_rejects_max_count_below_min_count() -> None:
+    uia = FakeUia(results=[])
+    with pytest.raises(ValueError, match="max_count"):
+        _locator(uia).find_all(wait=WaitConfig(0.0), min_count=3, max_count=2)
 
 
 class _TogglingUia(FakeUia):

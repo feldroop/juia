@@ -26,9 +26,9 @@ from juia.element import Element
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import (
     ElementAmbiguousError,
+    ElementCountError,
     ElementNotFoundError,
     JuiaError,
-    TooFewElementsError,
     WaitTimeoutError,
     _raise_with_context,
 )
@@ -388,28 +388,38 @@ class Locator[E: Element]:
         *,
         wait: WaitConfig | None = None,
         min_count: int = 0,
+        max_count: int | None = None,
     ) -> list[E]:
         """Resolve to a snapshot of the matching live :class:`Element` objects.
 
-        By default (``min_count=0``) there is no minimum: the first lookup
-        returns the current matches, possibly empty, without waiting for
-        elements to appear. Set ``min_count`` to require at least that many
-        matches; the locator then polls until they exist and returns *all*
-        matches in that snapshot, not just ``min_count``. The threshold applies
+        By default (``min_count=0``, ``max_count=None``) there is no count
+        requirement: the first lookup returns the current matches, possibly
+        empty, without waiting for elements to appear. Set ``min_count`` and/or
+        ``max_count`` to require the count to lie in that inclusive range; the
+        locator then polls until it does and returns *all* matches in that
+        snapshot. ``max_count=None`` means no upper limit. The bounds apply
         after filtering and ``found_index``.
 
-        An unmet requirement raises :class:`TooFewElementsError`, which carries
-        the observed ``matches``, while :class:`WaitTimeoutError` means the
-        count was reached but did not remain satisfied for the full ``settle``
-        window. Polls use ``wait``, or ``timing.defaults.find`` when omitted.
+        An unmet requirement raises instead of returning partial results:
+        :class:`ElementCountError` (an :class:`ElementNotFoundError`) carrying the
+        observed ``matches``, while :class:`WaitTimeoutError` means the range was
+        reached but did not remain satisfied for the full ``settle`` window.
+        Polls use ``wait``, or ``timing.defaults.find`` when omitted.
         """
         if isinstance(min_count, bool) or not isinstance(min_count, int) or min_count < 0:
             raise ValueError("min_count must be a non-negative integer")
+        if max_count is not None:
+            if isinstance(max_count, bool) or not isinstance(max_count, int) or max_count < 0:
+                raise ValueError("max_count must be a non-negative integer or None")
+            if max_count < min_count:
+                raise ValueError("max_count must be greater than or equal to min_count")
         config = _resolve_wait_config(wait=wait, default=defaults.find)
-        native_elements, satisfied = self._wait_for_matches(wait=config, min_count=min_count)
+        native_elements, satisfied = self._wait_for_matches(
+            wait=config, min_count=min_count, max_count=max_count
+        )
         elements = self._wrap_elements(native_elements)
         if not satisfied:
-            raise self._match_requirement_error(elements, min_count, config)
+            raise self._match_requirement_error(elements, min_count, max_count, config)
         _log.debug("find_all %s -> %d match(es)", self, len(elements))
         return elements
 
@@ -424,22 +434,31 @@ class Locator[E: Element]:
         self,
         matches: list[E],
         min_count: int,
+        max_count: int | None,
         wait: WaitConfig,
     ) -> JuiaError:
         """Build the timeout error for an unsatisfied ``find_all`` requirement."""
         found = len(matches)
-        if found < min_count:
+        if found < min_count or (max_count is not None and found > max_count):
+            bounds = (
+                f"at least {min_count}"
+                if max_count is None
+                else f"between {min_count} and {max_count}"
+            )
             suffix = f" within {wait.timeout}s" if wait.timeout > 0 else ""
-            noun = "element" if min_count == 1 else "elements"
-            return TooFewElementsError(
-                f"Expected at least {min_count} {noun} matching "
-                f"{self._describe()}{suffix}; found {found}.",
+            return ElementCountError(
+                f"Element count out of bounds for {self._describe()}: "
+                f"expected {bounds}{suffix}; found {found}.",
                 min_count=min_count,
+                max_count=max_count,
                 found=found,
                 matches=matches,
             )
+        requirement = (
+            f"at least {min_count}" if max_count is None else f"between {min_count} and {max_count}"
+        )
         return WaitTimeoutError(
-            f"Match requirement 'at least {min_count}' for {self._describe()} was met "
+            f"Match requirement '{requirement}' for {self._describe()} was met "
             f"but did not hold for the {wait.settle}s settle window within the "
             f"{wait.timeout}s timeout (last snapshot: {found})."
         )
@@ -449,11 +468,14 @@ class Locator[E: Element]:
         *,
         wait: WaitConfig,
         min_count: int = 1,
+        max_count: int | None = None,
     ) -> tuple[list[NativeElement], bool]:
         uia = self._acquire_uia()
         poll = _poll(
             lambda: self._resolve_all(uia),
-            lambda found: len(found) >= min_count,
+            lambda found: (
+                len(found) >= min_count and (max_count is None or len(found) <= max_count)
+            ),
             wait=wait,
         )
         return poll.value, poll.satisfied

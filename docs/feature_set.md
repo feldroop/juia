@@ -15,8 +15,9 @@ window = Locator.desktop().child(ControlType.WINDOW, name="MyApp")
 
 Locators are lazy specs: building one performs no COM. `find()` resolves to one
 live element, raising if none or several match; `find_all()` returns all current
-matches (possibly empty), and `find_all(min_count=N)` waits for at least `N` or
-raises; `exists()` checks presence. Criteria are flat, AND-combined kwargs.
+matches (possibly empty), and `find_all(min_count=N, max_count=M)` waits for a
+count in that inclusive range or raises; `exists()` checks presence. Criteria are
+flat, AND-combined kwargs.
 
 ```python
 from juia import Contains, ControlType, WaitConfig
