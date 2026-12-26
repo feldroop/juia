@@ -44,6 +44,18 @@ class ProcessAccessDeniedError(JuiaError):
     """The process exists but the OS refused to terminate it (e.g. protected)."""
 
 
+class NativeWindowError(JuiaError):
+    """A native Win32 window operation failed."""
+
+
+class NativeWindowNotAvailableError(NativeWindowError):
+    """A raw HWND no longer identifies an existing window."""
+
+
+class NativeWindowTimeoutError(NativeWindowError):
+    """A native window did not process a sent message within the timeout."""
+
+
 class ElementNotFoundError(JuiaError):
     """A search (``find`` / ``find_all``) produced no matching element.
 

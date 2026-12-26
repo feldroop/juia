@@ -6,10 +6,9 @@
 - Debug mode (slow timings + draw outlines and points)
 - A function like "is_displayed" - just one clickable point, or with sample points?
 - Actionability checks before interactions. Can be deactivated. (also available/implemented as expectations). Possible features: onscreen, enabled, clickable, actionable, editable, etc. Needs own default wait knob.
-- Tiny win32 API.
 - Convenience APIs for menus (not built into UIA)
   - Need to research how/if this can be done in a generalized manner
-- Provide more context on errors. Possibly also with polling.
+- Provide more context on errors. Possibly also polling info.
 
 ## Road to 1.0 (Large Improvements)
 
@@ -22,7 +21,7 @@
 - Low-level COM, thread-safety and general review against Microsoft docs.
 - Review: what can UIA and the other libs do that juia cannot do?
 - Review: Documentation and coding guideline recommendations, for humans and for AI agents. Clean up API docs.
-- Review/Clean up slop tests, add more real E2E tests.
+- Review/Clean up slop tests, add more real E2E tests. Also other than Edge.
 - Add GitHub contribution infra (issue templates, PR templates, contribution guidelines, repo config, etc.)
 
 ## Post 1.0, Maybe Never

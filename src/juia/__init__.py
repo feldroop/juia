@@ -2,7 +2,7 @@
 
 import logging
 
-from juia import draw, keyboard, mouse
+from juia import draw, keyboard, mouse, win32
 from juia._com.dpi import enable_process_dpi_awareness
 from juia._properties import (
     collect_properties,
@@ -40,6 +40,9 @@ from juia.exceptions import (
     ElementNotFoundError,
     ExpectationError,
     JuiaError,
+    NativeWindowError,
+    NativeWindowNotAvailableError,
+    NativeWindowTimeoutError,
     NoClickablePointError,
     NotSupportedError,
     PatternNotSupportedError,
@@ -101,6 +104,9 @@ __all__ = [
     "Locator",
     "Matches",
     "MouseButton",
+    "NativeWindowError",
+    "NativeWindowNotAvailableError",
+    "NativeWindowTimeoutError",
     "NoClickablePointError",
     "NotSupportedError",
     "OrientationType",
@@ -138,5 +144,6 @@ __all__ = [
     "mouse",
     "poll",
     "render_subtree",
+    "win32",
     "write_subtree",
 ]

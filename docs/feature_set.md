@@ -1,9 +1,10 @@
 # Feature Set
 
-Implemented functionality. Not every UIA control, pattern, or property is covered
-yet; for upcoming work see [roadmap.md](roadmap.md).
+The goal of this document is to give a brief overview of `juia`
+and help discover features of the library.
+More details can be found in the respective APi documentation.
 
-The examples use one running window; replace `MyApp` with the real window title.
+The examples use one running window, as defined below.
 
 ```python
 from juia import ControlType, Locator
@@ -58,6 +59,45 @@ app.close()  # WM_CLOSE all windows, then kill if needed
 
 `close()`, `kill()`, `is_running()`, `wait_for_exit()`, and `exit_code` act on
 the current attachment.
+
+## Native Win32 escape hatch
+
+TODO: make this paragraph much more minimal and focused.
+
+For UI that cannot be driven through UIA, `juia.win32` addresses raw HWNDs. It is
+not a backend or a fallback: there are no locators or patterns, finding returns an
+immediate snapshot, and only HWND-level windows/standard controls are visible.
+Use `poll(...)` to wait. Handles are live and not durable across window reuse.
+
+```python
+from juia import Contains, win32
+
+win = win32.find_windows(
+    process_id=app.process_id, class_name="SunAwtFrame", text=Contains("ImageJ")
+)[0]
+win.text, win.class_name, win.control_id, win.process_id
+win.rectangle, win.is_visible, win.is_enabled
+
+win.activate()
+win.click(offset=(40, 12))
+win.hover(offset=(40, 12))
+win.set_text("only cooperative controls")
+win.send_message(0x0000, timeout=1.0)
+win.close()  # posts WM_CLOSE; does not wait
+
+edits = win32.find_windows(within=win, class_name="Edit", control_id=101)
+```
+
+`find_windows` filters by `within` (all native descendants), `process_id`,
+`class_name`, `text`, `control_id`, `is_visible`, and `is_enabled`. String criteria
+accept the same matchers as UIA locators. `click`, `double_click`, and `hover` are
+physical mouse input; `activate` restores/foregrounds and verifies the result.
+`set_text`, `text`, and `send_message` use timeout-bounded Win32 messages;
+`post_message` queues without waiting. Messages only work where the target
+cooperates. Errors are `NativeWindowError` (with
+`NativeWindowNotAvailableError` for a stale HWND and `NativeWindowTimeoutError`
+for message timeouts). See `examples/win32_native_dialog.py` for a runnable,
+self-contained demo.
 
 ## Typed controls and patterns
 
