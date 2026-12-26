@@ -3,7 +3,7 @@
 import re
 from typing import TYPE_CHECKING
 
-from juia.conditions import Contains, Criteria, IgnoreCase, Matches
+from juia.conditions import Contains, Criteria, IgnoreCase, Matches, string_matches
 from juia.enums import ControlType, PropertyConditionFlags, PropertyId
 from tests._fakes import FakeUia
 
@@ -50,13 +50,26 @@ def test_bare_str_with_ignore_case_uses_property_condition_ex() -> None:
     assert uia.property_calls == []
 
 
-def test_automation_id_is_str_only() -> None:
-    """automation_id is str-only."""
+def test_bare_str_automation_id_uses_property_condition() -> None:
     uia = FakeUia()
     result = Criteria(automation_id="myid").to_native(uia)
     assert result == ("prop", (PropertyId.AUTOMATION_ID, "myid"))
     assert uia.property_calls == [(PropertyId.AUTOMATION_ID, "myid")]
     assert uia.property_ex_calls == []
+
+
+def test_automation_id_accepts_contains_and_ignore_case() -> None:
+    uia = FakeUia()
+    Criteria(automation_id=Contains("myid")).to_native(uia)
+    assert uia.property_ex_calls == [
+        (PropertyId.AUTOMATION_ID, "myid", PropertyConditionFlags.MATCH_SUBSTRING)
+    ]
+
+    uia = FakeUia()
+    Criteria(automation_id=IgnoreCase("MYID")).to_native(uia)
+    assert uia.property_ex_calls == [
+        (PropertyId.AUTOMATION_ID, "MYID", PropertyConditionFlags.IGNORE_CASE)
+    ]
 
 
 def test_class_name_is_str_only() -> None:
@@ -109,6 +122,24 @@ def test_matches_needs_post_filter() -> None:
     assert criteria.needs_post_filter is True
     assert criteria.matches(_reader(**{str(PropertyId.NAME): "x foo-42 y"})) is True
     assert criteria.matches(_reader(**{str(PropertyId.NAME): "foobar"})) is False
+
+
+def test_automation_id_matches_needs_post_filter() -> None:
+    criteria = Criteria(automation_id=Matches(r"^btn\d+$"))
+    assert criteria.needs_post_filter is True
+    assert criteria.matches(_reader(**{str(PropertyId.AUTOMATION_ID): "btn42"})) is True
+    assert criteria.matches(_reader(**{str(PropertyId.AUTOMATION_ID): "saveBtn42"})) is False
+
+
+def test_string_matches_supports_all_locator_modes() -> None:
+    assert string_matches("Saved", "Saved")
+    assert not string_matches("Saved", "saved")
+    assert string_matches("Saved", IgnoreCase("saved"))
+    assert string_matches("Saved", Contains("ave"))
+    assert not string_matches("Saved", Contains("AVE"))
+    assert string_matches("Saved", Contains("AVE", ignore_case=True))
+    assert string_matches("Saved", Matches(r"^Sav"))
+    assert not string_matches("Saved", Matches(r"^aved$"))
 
 
 # -- Control type + bool + int (native exact) --------------------------------
@@ -235,22 +266,25 @@ def test_string_properties_accept_bare_str() -> None:
     assert (PropertyId.HELP_TEXT, "H") in uia.property_calls
 
 
-def test_name_and_help_text_accept_contains() -> None:
+def test_matchable_string_properties_accept_contains() -> None:
     uia = FakeUia()
     criteria = Criteria(
         name=Contains("N"),
+        automation_id=Contains("A"),
         help_text=Contains("H"),
     )
     criteria.to_native(uia)
     props_in_ex = [call[0] for call in uia.property_ex_calls]
     assert PropertyId.NAME in props_in_ex
+    assert PropertyId.AUTOMATION_ID in props_in_ex
     assert PropertyId.HELP_TEXT in props_in_ex
 
 
-def test_name_and_help_text_accept_ignore_case() -> None:
+def test_matchable_string_properties_accept_ignore_case() -> None:
     uia = FakeUia()
     criteria = Criteria(
         name=IgnoreCase("N"),
+        automation_id=IgnoreCase("A"),
         help_text=IgnoreCase("H"),
     )
     criteria.to_native(uia)
@@ -258,12 +292,14 @@ def test_name_and_help_text_accept_ignore_case() -> None:
         assert flags == PropertyConditionFlags.IGNORE_CASE
     props_in_ex = [call[0] for call in uia.property_ex_calls]
     assert PropertyId.NAME in props_in_ex
+    assert PropertyId.AUTOMATION_ID in props_in_ex
     assert PropertyId.HELP_TEXT in props_in_ex
 
 
-def test_name_and_help_text_accept_matches() -> None:
+def test_matchable_string_properties_accept_matches() -> None:
     criteria = Criteria(
         name=Matches("N"),
+        automation_id=Matches("A"),
         help_text=Matches("H"),
     )
     assert criteria.needs_post_filter is True

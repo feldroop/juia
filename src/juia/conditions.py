@@ -9,6 +9,8 @@ property; the value type controls the match mode:
 * :class:`Contains` is a **substring** match (native
   ``CreatePropertyConditionEx`` with ``PropertyConditionFlags.MATCH_SUBSTRING``,
   Windows 10 1809+).
+* :class:`IgnoreCase` is a **case-insensitive exact** match (native
+  ``IGNORE_CASE``).
 * :class:`Matches` is a **regex** match (always a Python-side post-filter, since
   UIA has no native regex condition).
 * ``bool`` / ``int`` properties accept a plain ``bool`` / ``int`` (native exact).
@@ -104,6 +106,19 @@ class Matches:
 StringMatch = str | Contains | IgnoreCase | Matches
 
 
+def string_matches(actual: str, expected: StringMatch) -> bool:
+    """Compare a live string in Python using the locator matcher semantics."""
+    if isinstance(expected, str):
+        return actual == expected
+    if isinstance(expected, Contains):
+        if expected.ignore_case:
+            return expected.value.casefold() in actual.casefold()
+        return expected.value in actual
+    if isinstance(expected, IgnoreCase):
+        return actual.casefold() == expected.value.casefold()
+    return expected.pattern.search(actual) is not None
+
+
 # -- Criteria: all kwargs combined -------------------------------------------
 
 
@@ -113,13 +128,14 @@ class Criteria:
 
     All fields come from the finder kwargs and are combined with AND. String
     properties accept a bare ``str`` (exact, native), :class:`Contains`
-    (substring, native on 1809+), or :class:`Matches` (regex, post-filter).
-    Boolean and integer properties accept plain values (native exact).
+    (substring, native on 1809+), :class:`IgnoreCase` (case-insensitive exact,
+    native), or :class:`Matches` (regex, post-filter). Boolean and integer
+    properties accept plain values (native exact).
     """
 
     control_type: ControlType | None = None
     name: StringMatch | None = None
-    automation_id: str | None = None
+    automation_id: StringMatch | None = None
     class_name: str | None = None
     help_text: StringMatch | None = None
     aria_role: str | None = None
@@ -174,17 +190,11 @@ class Criteria:
         :class:`Matches` (regex) is excluded -- it is post-filter only.
         """
         result: list[tuple[PropertyId, str | Contains | IgnoreCase]] = []
-        for prop, value in (
-            (PropertyId.NAME, self.name),
-            (PropertyId.HELP_TEXT, self.help_text),
-        ):
-            if isinstance(value, Matches):
-                continue
-            if value is not None:
+        for prop, value in self._string_constraints():
+            if not isinstance(value, Matches):
                 result.append((prop, value))
         # Plain-str-only string properties.
         for prop, value in (
-            (PropertyId.AUTOMATION_ID, self.automation_id),
             (PropertyId.CLASS_NAME, self.class_name),
             (PropertyId.ARIA_ROLE, self.aria_role),
         ):
@@ -192,11 +202,12 @@ class Criteria:
                 result.append((prop, value))
         return result
 
-    def _all_string_constraints(self) -> list[tuple[PropertyId, StringMatch]]:
-        """All non-None string properties (including :class:`Matches`)."""
+    def _string_constraints(self) -> list[tuple[PropertyId, StringMatch]]:
+        """All non-None matchable string properties."""
         result: list[tuple[PropertyId, StringMatch]] = []
         for prop, value in (
             (PropertyId.NAME, self.name),
+            (PropertyId.AUTOMATION_ID, self.automation_id),
             (PropertyId.HELP_TEXT, self.help_text),
         ):
             if value is not None:
@@ -244,11 +255,11 @@ class Criteria:
     @property
     def needs_post_filter(self) -> bool:
         """Whether any part of the criteria cannot be expressed natively."""
-        return any(isinstance(value, Matches) for _, value in self._all_string_constraints())
+        return any(isinstance(value, Matches) for _, value in self._string_constraints())
 
     def matches(self, read: PropertyReader) -> bool:
         """Apply Python-side post-filters (only :class:`Matches` needs this)."""
-        for prop, value in self._all_string_constraints():
-            if isinstance(value, Matches) and value.pattern.search(str(read(prop))) is None:
+        for prop, value in self._string_constraints():
+            if isinstance(value, Matches) and not string_matches(str(read(prop)), value):
                 return False
         return True

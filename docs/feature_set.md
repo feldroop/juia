@@ -118,10 +118,11 @@ on first use) and polls assertions, including `to_have_value()`,
 raise `ExpectationError`; `message` prefixes it with a custom label.
 
 ```python
-from juia import expect
+from juia import Contains, Matches, expect
 
 expect(save_button, "save should unlock").to_be_enabled()
 expect(name_field).to_have_value("alice")
+expect(status_text).to_have_value(Matches(r"^Done$"))
 expect(window).to_be_gone()
 expect(slider).to_satisfy(lambda control: control.value > 50)
 expect(save_button).to_match_screenshot(reference)

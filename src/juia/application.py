@@ -247,7 +247,7 @@ class Application:
         self,
         *,
         name: StringMatch | None = None,
-        automation_id: str | None = None,
+        automation_id: StringMatch | None = None,
         class_name: str | None = None,
         help_text: StringMatch | None = None,
         aria_role: str | None = None,

@@ -176,7 +176,7 @@ class Locator[E: Element]:
         control_type: Literal[ControlType.BUTTON],
         *,
         name: StringMatch | None = ...,
-        automation_id: str | None = ...,
+        automation_id: StringMatch | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
         aria_role: str | None = ...,
@@ -195,7 +195,7 @@ class Locator[E: Element]:
         control_type: Literal[ControlType.EDIT],
         *,
         name: StringMatch | None = ...,
-        automation_id: str | None = ...,
+        automation_id: StringMatch | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
         aria_role: str | None = ...,
@@ -214,7 +214,7 @@ class Locator[E: Element]:
         control_type: Literal[ControlType.CHECK_BOX],
         *,
         name: StringMatch | None = ...,
-        automation_id: str | None = ...,
+        automation_id: StringMatch | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
         aria_role: str | None = ...,
@@ -233,7 +233,7 @@ class Locator[E: Element]:
         control_type: Literal[ControlType.SLIDER],
         *,
         name: StringMatch | None = ...,
-        automation_id: str | None = ...,
+        automation_id: StringMatch | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
         aria_role: str | None = ...,
@@ -252,7 +252,7 @@ class Locator[E: Element]:
         control_type: Literal[ControlType.WINDOW],
         *,
         name: StringMatch | None = ...,
-        automation_id: str | None = ...,
+        automation_id: StringMatch | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
         aria_role: str | None = ...,
@@ -271,7 +271,7 @@ class Locator[E: Element]:
         control_type: ControlType | None = ...,
         *,
         name: StringMatch | None = ...,
-        automation_id: str | None = ...,
+        automation_id: StringMatch | None = ...,
         class_name: str | None = ...,
         help_text: StringMatch | None = ...,
         aria_role: str | None = ...,
@@ -289,7 +289,7 @@ class Locator[E: Element]:
         control_type: ControlType | None = None,
         *,
         name: StringMatch | None = None,
-        automation_id: str | None = None,
+        automation_id: StringMatch | None = None,
         class_name: str | None = None,
         help_text: StringMatch | None = None,
         aria_role: str | None = None,
@@ -303,14 +303,14 @@ class Locator[E: Element]:
     ) -> Locator[Element]:
         """Return a child :class:`Locator` (a spec; performs no COM work).
 
-        String properties ``name`` and ``help_text`` accept a bare ``str``
-        (exact, native), :class:`Contains` (substring, native on Win10 1809+),
-        :class:`IgnoreCase` (case-insensitive exact, native), or :class:`Matches`
-        (regex, post-filter). ``automation_id``, ``class_name``, and
-        ``aria_role`` accept a bare ``str`` only (exact, native). Boolean and integer properties accept plain values (native
-        exact). ``found_index`` selects a match by Python-style index (negative
-        counts from the end, e.g. ``-1`` is the last) after all property
-        filtering. All constraints are combined with AND.
+        String properties ``name``, ``automation_id``, and ``help_text`` accept a
+        bare ``str`` (exact, native), :class:`Contains` (substring, native on
+        Win10 1809+), :class:`IgnoreCase` (case-insensitive exact, native), or
+        :class:`Matches` (regex, post-filter). ``class_name`` and ``aria_role``
+        accept a bare ``str`` only (exact, native). Boolean and integer properties
+        accept plain values (native exact). ``found_index`` selects a match by
+        Python-style index (negative counts from the end, e.g. ``-1`` is the last)
+        after all property filtering. All constraints are combined with AND.
 
         Resolve the returned locator with :meth:`find` / :meth:`find_all`.
         """

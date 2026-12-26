@@ -105,6 +105,17 @@ def test_find_all_applies_post_filter() -> None:
     assert [e.name for e in elements] == ["foobar"]
 
 
+def test_find_all_applies_automation_id_post_filter() -> None:
+    uia = FakeUia(
+        results=[
+            {PropertyId.AUTOMATION_ID: "saveBtn"},
+            {PropertyId.AUTOMATION_ID: "cancelBtn"},
+        ],
+    )
+    elements = _locator(uia, automation_id=Matches(r"^save")).find_all()
+    assert [e.automation_id for e in elements] == ["saveBtn"]
+
+
 # -- found_index -------------------------------------------------------------
 
 

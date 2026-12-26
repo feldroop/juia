@@ -8,11 +8,15 @@ from PIL import Image
 
 import juia.timing as timing
 from juia import (
+    Contains,
     ElementExpectation,
     ExpectationError,
+    IgnoreCase,
     Locator,
+    Matches,
     Point,
     ScreenshotExpectationError,
+    StringMatch,
     WaitConfig,
     expect,
 )
@@ -80,6 +84,15 @@ def _element(state: dict[object, object]) -> Element:
     return Element(StateUia(state), {"fake": True})  # ty: ignore[invalid-argument-type]
 
 
+_STRING_MATCH_CASES: list[tuple[StringMatch, str, str]] = [
+    ("Saved", "Saved", "Cancel"),
+    (IgnoreCase("saved"), "SAVED", "Cancel"),
+    (Contains("ave"), "Saved", "Cancel"),
+    (Contains("AVE", ignore_case=True), "Saved", "Cancel"),
+    (Matches(r"^Sav"), "Saved", "Cancel"),
+]
+
+
 # -- Construction -------------------------------------------------------------
 
 
@@ -125,6 +138,29 @@ def test_negated_property_expectations_pass() -> None:
     expect(element).not_to_have_keyboard_focus(wait=WaitConfig(0.0))
     expect(element).not_to_have_name("Search", wait=WaitConfig(0.0))
     expect(element).not_to_have_automation_id("searchBox", wait=WaitConfig(0.0))
+
+
+@pytest.mark.parametrize(("matcher", "matching", "nonmatching"), _STRING_MATCH_CASES)
+def test_name_and_automation_id_expectations_accept_matchers(
+    matcher: StringMatch, matching: str, nonmatching: str
+) -> None:
+    matching_element = _element(
+        {
+            PropertyId.NAME: matching,
+            PropertyId.AUTOMATION_ID: matching,
+        }
+    )
+    expect(matching_element).to_have_name(matcher, wait=WaitConfig(0.0))
+    expect(matching_element).to_have_automation_id(matcher, wait=WaitConfig(0.0))
+
+    nonmatching_element = _element(
+        {
+            PropertyId.NAME: nonmatching,
+            PropertyId.AUTOMATION_ID: nonmatching,
+        }
+    )
+    expect(nonmatching_element).not_to_have_name(matcher, wait=WaitConfig(0.0))
+    expect(nonmatching_element).not_to_have_automation_id(matcher, wait=WaitConfig(0.0))
 
 
 def test_expectation_polls_until_property_changes() -> None:
@@ -291,6 +327,33 @@ def test_failed_negated_value_expectation_reports_negation() -> None:
     message = str(exc_info.value)
     assert "not to have value 'Save'" in message
     assert "last value='Save'" in message
+
+
+@pytest.mark.parametrize(("matcher", "matching", "nonmatching"), _STRING_MATCH_CASES)
+def test_value_expectations_accept_matchers(
+    matcher: StringMatch, matching: str, nonmatching: str
+) -> None:
+    expect(_value_element(matching)).to_have_value(matcher, wait=WaitConfig(0.0))
+    expect(_value_element(nonmatching)).not_to_have_value(matcher, wait=WaitConfig(0.0))
+
+
+def test_matcher_value_expectation_polls_until_value_matches() -> None:
+    element = _value_element("Working", updated="Saved", updates_after=2)
+
+    expect(element).to_have_value(Matches(r"^Saved$"), wait=WaitConfig(1.0, 0.001))
+
+    assert element._patterns.reads >= 2  # ty: ignore[missing-attribute]
+
+
+def test_failed_matcher_expectation_reports_matcher_and_last_value() -> None:
+    element = _value_element("Cancel")
+
+    with pytest.raises(ExpectationError) as exc_info:
+        expect(element).to_have_value(Contains("Save"), wait=WaitConfig(0.0))
+
+    message = str(exc_info.value)
+    assert "to have value Contains(value='Save', ignore_case=False)" in message
+    assert "last value='Cancel'" in message
 
 
 # -- to_match_screenshot ------------------------------------------------------

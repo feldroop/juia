@@ -11,6 +11,7 @@ Failures raise :class:`~juia.exceptions.ExpectationError`, an
 import logging
 from typing import TYPE_CHECKING
 
+from juia.conditions import StringMatch, string_matches
 from juia.element import Element
 from juia.enums import PropertyId
 from juia.exceptions import (
@@ -184,61 +185,65 @@ class ElementExpectation[E: Element]:
 
     # -- Element properties ---------------------------------------------------
 
-    def to_have_name(self, expected: str, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's name equals ``expected``."""
+    def to_have_name(self, expected: StringMatch, *, wait: WaitConfig | None = None) -> None:
+        """Assert that the element's name matches ``expected``."""
         self._assert(
             lambda element: element.name,
-            lambda value: value == expected,
+            lambda value: string_matches(value, expected),
             expected=f"to have name {expected!r}",
             actual_label="name",
             wait=wait,
         )
 
-    def not_to_have_name(self, expected: str, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's name does not equal ``expected``."""
+    def not_to_have_name(self, expected: StringMatch, *, wait: WaitConfig | None = None) -> None:
+        """Assert that the element's name does not match ``expected``."""
         self._assert(
             lambda element: element.name,
-            lambda value: value != expected,
+            lambda value: not string_matches(value, expected),
             expected=f"not to have name {expected!r}",
             actual_label="name",
             wait=wait,
         )
 
-    def to_have_automation_id(self, expected: str, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's automation id equals ``expected``."""
+    def to_have_automation_id(
+        self, expected: StringMatch, *, wait: WaitConfig | None = None
+    ) -> None:
+        """Assert that the element's automation id matches ``expected``."""
         self._assert(
             lambda element: element.automation_id,
-            lambda value: value == expected,
+            lambda value: string_matches(value, expected),
             expected=f"to have automation_id {expected!r}",
             actual_label="automation_id",
             wait=wait,
         )
 
-    def not_to_have_automation_id(self, expected: str, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's automation id does not equal ``expected``."""
+    def not_to_have_automation_id(
+        self, expected: StringMatch, *, wait: WaitConfig | None = None
+    ) -> None:
+        """Assert that the element's automation id does not match ``expected``."""
         self._assert(
             lambda element: element.automation_id,
-            lambda value: value != expected,
+            lambda value: not string_matches(value, expected),
             expected=f"not to have automation_id {expected!r}",
             actual_label="automation_id",
             wait=wait,
         )
 
-    def to_have_value(self, expected: str, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's ValuePattern value equals ``expected``."""
+    def to_have_value(self, expected: StringMatch, *, wait: WaitConfig | None = None) -> None:
+        """Assert that the element's ValuePattern value matches ``expected``."""
         self._assert(
             lambda element: element.patterns.value.value,
-            lambda value: value == expected,
+            lambda value: string_matches(value, expected),
             expected=f"to have value {expected!r}",
             actual_label="value",
             wait=wait,
         )
 
-    def not_to_have_value(self, expected: str, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's ValuePattern value does not equal ``expected``."""
+    def not_to_have_value(self, expected: StringMatch, *, wait: WaitConfig | None = None) -> None:
+        """Assert that the element's ValuePattern value does not match ``expected``."""
         self._assert(
             lambda element: element.patterns.value.value,
-            lambda value: value != expected,
+            lambda value: not string_matches(value, expected),
             expected=f"not to have value {expected!r}",
             actual_label="value",
             wait=wait,
