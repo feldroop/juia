@@ -89,17 +89,21 @@ def test_wait_defaults_start_with_independent_default_configs() -> None:
     defaults = WaitDefaults()
     assert defaults.find == WaitConfig()
     assert defaults.expect == WaitConfig()
+    assert defaults.expect_screenshot == WaitConfig(interval=0.2, settle=0.2)
     assert defaults.poll == WaitConfig()
-    assert defaults.find is not defaults.expect
-    assert defaults.find is not defaults.poll
-    assert defaults.expect is not defaults.poll
+    configs = (defaults.find, defaults.expect, defaults.expect_screenshot, defaults.poll)
+    assert len({id(config) for config in configs}) == len(configs)
 
 
 def test_module_defaults_has_one_config_per_operation_family() -> None:
     assert isinstance(timing.defaults, WaitDefaults)
-    assert timing.defaults.find is not timing.defaults.expect
-    assert timing.defaults.find is not timing.defaults.poll
-    assert timing.defaults.expect is not timing.defaults.poll
+    configs = (
+        timing.defaults.find,
+        timing.defaults.expect,
+        timing.defaults.expect_screenshot,
+        timing.defaults.poll,
+    )
+    assert len({id(config) for config in configs}) == len(configs)
 
 
 def test_resolve_wait_config_uses_given_default_and_prefers_override() -> None:

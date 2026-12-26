@@ -19,6 +19,8 @@ if TYPE_CHECKING:
 _DEFAULT_TIMEOUT: Final = 5.0
 _DEFAULT_INTERVAL: Final = 0.1
 _DEFAULT_SETTLE: Final = 0.0
+_SCREENSHOT_INTERVAL: Final = 0.2
+_SCREENSHOT_SETTLE: Final = 0.2
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,8 +62,12 @@ class WaitDefaults:
 
     #: Used by ``find``, ``find_all``, ``exists``, and locator resolution in ``expect``.
     find: WaitConfig = field(default_factory=WaitConfig)
-    #: Used by all assertions on ``expect(...)``.
+    #: Used by non-screenshot assertions on ``expect(...)``.
     expect: WaitConfig = field(default_factory=WaitConfig)
+    #: Used by screenshot expectations on ``expect(...)``, not ``take_screenshot()``.
+    expect_screenshot: WaitConfig = field(
+        default_factory=lambda: WaitConfig(interval=_SCREENSHOT_INTERVAL, settle=_SCREENSHOT_SETTLE)
+    )
     #: Used by the public :func:`poll` helper.
     poll: WaitConfig = field(default_factory=WaitConfig)
 

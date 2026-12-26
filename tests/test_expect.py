@@ -413,11 +413,40 @@ def test_screenshot_expectation_warns_once_when_polling(
 # -- WaitConfig integration ---------------------------------------------------
 
 
+def test_screenshot_expectation_uses_defaults_screenshot_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing.defaults, "expect", WaitConfig(0.05, 0.005))
+    monkeypatch.setattr(timing.defaults, "expect_screenshot", WaitConfig(0.0, 0.1))
+    reference = Image.new("RGB", (2, 2), "red")
+    wrong = Image.new("RGB", (2, 2), "blue")
+    element = _ScreenshotElement([wrong])
+
+    with pytest.raises(ScreenshotExpectationError, match=r"within 0\.0s"):
+        expect(element).to_match_screenshot(reference)
+
+    assert element.screenshot_calls == 1
+
+
+def test_screenshot_expectation_per_call_wait_overrides_defaults_screenshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(timing.defaults, "expect_screenshot", WaitConfig(0.05, 0.005))
+    reference = Image.new("RGB", (2, 2), "red")
+    element = _ScreenshotElement([reference.copy()])
+
+    with pytest.raises(ScreenshotExpectationError, match=r"within 0\.0s"):
+        expect(element).not_to_match_screenshot(reference, wait=WaitConfig(0.0))
+
+    assert element.screenshot_calls == 1
+
+
 def test_expectation_uses_defaults_expect_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(timing.defaults, "find", WaitConfig(60.0, 0.1))
     monkeypatch.setattr(timing.defaults, "expect", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(timing.defaults, "expect_screenshot", WaitConfig(0.05, 0.005))
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
 

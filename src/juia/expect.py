@@ -48,8 +48,9 @@ def expect[E: Element](target: E | Locator[E], message: str | None = None) -> El
 class ElementExpectation[E: Element]:
     """Auto-retrying assertions on one live element.
 
-    Every assertion takes a keyword-only ``wait``; when omitted, the current
-    :attr:`~juia.timing.defaults.expect` config is used. Polling reads the
+    Every assertion takes a keyword-only ``wait``; when omitted, non-screenshot
+    assertions use :attr:`~juia.timing.defaults.expect` and screenshot
+    assertions use :attr:`~juia.timing.defaults.expect_screenshot`. Polling reads the
     property live on each attempt, and property-access exceptions propagate
     unchanged. A failed assertion raises :class:`ExpectationError` with the
     expected condition, the last observed value, and the timeout.
@@ -89,10 +90,11 @@ class ElementExpectation[E: Element]:
         is_satisfied: Callable[[T], bool],
         *,
         expected: str,
+        default: WaitConfig,
         wait: WaitConfig | None,
     ) -> tuple[E, WaitConfig, PollResult[T]]:
         element = self._resolved_element()
-        config = _resolve_wait_config(wait=wait, default=defaults.expect)
+        config = _resolve_wait_config(wait=wait, default=default)
         result = _poll(lambda: read(element), is_satisfied, wait=config)
         _log.debug(
             "%s expect %s -> %s",
@@ -125,7 +127,7 @@ class ElementExpectation[E: Element]:
         wait: WaitConfig | None,
     ) -> None:
         element, config, result = self._poll_assertion(
-            read, is_satisfied, expected=expected, wait=wait
+            read, is_satisfied, expected=expected, default=defaults.expect, wait=wait
         )
         if result.satisfied:
             return
@@ -294,7 +296,11 @@ class ElementExpectation[E: Element]:
             return not matches if negated else matches
 
         element, config, result = self._poll_assertion(
-            capture, is_satisfied, expected=expected, wait=wait
+            capture,
+            is_satisfied,
+            expected=expected,
+            default=defaults.expect_screenshot,
+            wait=wait,
         )
         if result.satisfied:
             return
