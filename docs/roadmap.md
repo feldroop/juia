@@ -4,15 +4,14 @@
 
 - Initialize Documentation and agents.md
 - Remove python properties for elements functions (e.g. not .value prop)
-- More expectations
 - Debug mode (slow timings + draw outlines and points)
 - A function like "is_displayed" - just one clickable point, or with sample points?
-- Actionability checks before interactions.
+- Actionability checks before interactions. Can be deactivated. (also available/implemented as expectations). Possible features: onscreen, enabled, clickable, actionable, editable, etc.
 - Analyze existing waits, possibly add more default categories
 - Tiny win32 API.
 - Convenience APIs for menus (not built into UIA)
   - Need to research how/if this can be done in a generalized manner
-- Provide more context on errors.
+- Provide more context on errors. Possibly also with polling.
 
 ## Road to 1.0 (Large Improvements)
 
@@ -26,6 +25,7 @@
 - Review: what can UIA and the other libs do that juia cannot do?
 - Review: Documentation and coding guideline recommendations, for humans and for AI agents. Clean up API docs.
 - Review/Clean up slop tests, add more real E2E tests.
+- Add GitHub contribution infra (issue templates, PR templates, contribution guidelines, repo config, etc.)
 
 ## Post 1.0, Maybe Never
 

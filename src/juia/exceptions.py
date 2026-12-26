@@ -15,6 +15,8 @@ from typing import TYPE_CHECKING, NoReturn
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from PIL import Image
+
     from juia.element import Element
 
 
@@ -127,6 +129,19 @@ class ExpectationError(AssertionError):
     Deliberately subclasses :class:`AssertionError` rather than
     :class:`JuiaError` so test frameworks treat it as an assertion failure.
     """
+
+
+class ScreenshotExpectationError(ExpectationError):
+    """A screenshot expectation did not match its reference image in time.
+
+    ``reference`` is the expected image and ``actual`` is the last captured
+    screenshot; both are Pillow images.
+    """
+
+    def __init__(self, message: str, *, reference: Image.Image, actual: Image.Image) -> None:
+        super().__init__(message)
+        self.reference = reference
+        self.actual = actual
 
 
 class UiaTimeoutError(JuiaError):

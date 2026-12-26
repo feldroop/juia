@@ -112,18 +112,25 @@ timing.defaults.find = WaitConfig(timeout=15)
 timing.defaults.expect = WaitConfig(timeout=3)
 ```
 
-`expect(...)` wraps a live element or a locator (resolved once on first use)
-and polls assertions, including `to_have_value()`, `to_be_gone()` and custom
-`to_satisfy(...)`. Failures raise `ExpectationError`.
+`expect(target, message=None)` wraps a live element or a locator (resolved once
+on first use) and polls assertions, including `to_have_value()`,
+`to_be_gone()`, `to_match_screenshot()` and custom `to_satisfy(...)`. Failures
+raise `ExpectationError`; `message` prefixes it with a custom label.
 
 ```python
 from juia import expect
 
-expect(save_button).to_be_enabled()
+expect(save_button, "save should unlock").to_be_enabled()
 expect(name_field).to_have_value("alice")
 expect(window).to_be_gone()
 expect(slider).to_satisfy(lambda control: control.value > 50)
 ```
+
+TODO: this is way too much detail. I think a line in the example would be sufficient.
+`to_match_screenshot(reference)` requires a fresh `take_screenshot()` to match
+the Pillow image exactly (size and pixels; no tolerance or masking). Failure
+raises `ScreenshotExpectationError` with `.reference` and `.actual` images. Use
+`poll(...)` with `take_screenshot()` for looser comparisons.
 
 Use `poll(produce, is_satisfied)` for arbitrary values; it returns
 `PollResult(value, satisfied)` without raising on timeout. The non-polling
@@ -161,8 +168,8 @@ physical pixels.
 ## Introspection and screenshots
 
 `details()` dumps one element; `print_subtree()` and `collect_subtree()` inspect
-the live tree. `take_screenshot()` captures an element as a Pillow image, while
-`draw_bounding_rectangle()` and `draw_click_point()` highlight it for debugging.
+the live tree. `take_screenshot()` captures an element as a Pillow image, while `draw_bounding_rectangle()`
+and `draw_click_point()` highlight it for debugging.
 
 ```python
 from juia import Color

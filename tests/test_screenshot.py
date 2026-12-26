@@ -4,11 +4,18 @@ Uses a fake Uia so no real COM is involved; mocks ImageGrab.grab to assert
 the correct bbox / flags are passed through.
 """
 
+import warnings
 from unittest.mock import patch
 
 import pytest
 
 from juia.element import Element
+from juia.geometry import Point
+
+
+@pytest.fixture(autouse=True)
+def _cursor_outside_screenshot(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("juia.element.mouse.get_position", lambda: Point(-10, -10))
 
 
 class FakeUia:
@@ -128,3 +135,34 @@ def test_screenshot_truncates_floats_to_ints() -> None:
 
     _, kwargs = mock_grab.grab.call_args
     assert kwargs["bbox"] == (10, 20, 99, 80)
+
+
+@pytest.mark.parametrize("point", [Point(0, 0), Point(50, 50), Point(99, 99)])
+def test_screenshot_warns_when_cursor_is_inside_capture_rect(
+    monkeypatch: pytest.MonkeyPatch, point: Point
+) -> None:
+    monkeypatch.setattr("juia.element.mouse.get_position", lambda: point)
+    element = _element(rect=(0, 0, 100, 100))
+
+    with (
+        patch("juia.element.ImageGrab") as mock_grab,
+        pytest.warns(UserWarning, match="Mouse cursor"),
+    ):
+        element.take_screenshot()
+
+    mock_grab.grab.assert_called_once()
+
+
+@pytest.mark.parametrize("point", [Point(-1, 50), Point(100, 50), Point(50, 100)])
+def test_screenshot_does_not_warn_when_cursor_is_outside_capture_rect(
+    monkeypatch: pytest.MonkeyPatch, point: Point
+) -> None:
+    monkeypatch.setattr("juia.element.mouse.get_position", lambda: point)
+    element = _element(rect=(0, 0, 100, 100))
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with patch("juia.element.ImageGrab"):
+            element.take_screenshot()
+
+    assert caught == []

@@ -17,19 +17,38 @@ from juia.exceptions import (
     ElementNotAvailableError,
     ExpectationError,
     JuiaError,
+    ScreenshotExpectationError,
     _raise_with_context,
 )
-from juia.timing import WaitConfig, _poll, _resolve_wait_config, defaults
+from juia.timing import PollResult, WaitConfig, _poll, _resolve_wait_config, defaults
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from PIL import Image
 
     from juia.locator import Locator
 
 _log = logging.getLogger(__name__)
 
+# TODO: move this helper below the main functions and classes.
+#  Also, I prefer this implementation. When the conversion to RGBA of the reference is not lossless, we emit a warning.
+#     if left_hand_image.size != right_hand_image.size:
+#         return False
+#
+#     left_hand_converted = left_hand_image.convert("RGBA")
+#     right_hand_converted = right_hand_image.convert("RGBA")
+#     return (
+#         left_hand_converted.get_flattened_data()
+#         == right_hand_converted.get_flattened_data()
+#     )
+def _screenshots_match(reference: Image.Image, actual: Image.Image) -> bool:
+    if reference.size != actual.size or reference.mode != actual.mode:
+        return False
+    return reference.tobytes() == actual.tobytes()
 
-def expect[E: Element](target: E | Locator[E]) -> ElementExpectation[E]:
+
+def expect[E: Element](target: E | Locator[E], message: str | None = None) -> ElementExpectation[E]:
     """Return an expectation helper for a live element or a locator.
 
     Creating the helper performs no COM work and resolves no locator. A locator
@@ -37,8 +56,9 @@ def expect[E: Element](target: E | Locator[E]) -> ElementExpectation[E]:
     then the resolved element is reused for the lifetime of this helper. The
     expectation never resolves the locator again, so a stale element raises
     :class:`~juia.exceptions.ElementNotAvailableError` instead of being replaced.
+    ``message`` optionally prefixes every expectation failure with that text.
     """
-    return ElementExpectation(target)
+    return ElementExpectation(target, message=message)
 
 
 class ElementExpectation[E: Element]:
@@ -51,9 +71,9 @@ class ElementExpectation[E: Element]:
     expected condition, the last observed value, and the timeout.
     """
 
-    __slots__ = ("_element", "_locator")
+    __slots__ = ("_element", "_locator", "_message")
 
-    def __init__(self, target: E | Locator[E]) -> None:
+    def __init__(self, target: E | Locator[E], *, message: str | None = None) -> None:
         from juia.locator import Locator
 
         self._element: E | None
@@ -64,6 +84,7 @@ class ElementExpectation[E: Element]:
         else:
             self._element = target
             self._locator = None
+        self._message = message
 
     def _resolved_element(self) -> E:
         element = self._element
@@ -78,15 +99,14 @@ class ElementExpectation[E: Element]:
 
     # -- Shared assertion engine ---------------------------------------------
 
-    def _assert[T](
+    def _poll_assertion[T](
         self,
         read: Callable[[E], T],
         is_satisfied: Callable[[T], bool],
         *,
         expected: str,
-        actual_label: str,
         wait: WaitConfig | None,
-    ) -> None:
+    ) -> tuple[E, WaitConfig, PollResult[T]]:
         element = self._resolved_element()
         config = _resolve_wait_config(wait=wait, default=defaults.expect)
         result = _poll(lambda: read(element), is_satisfied, wait=config)
@@ -96,12 +116,42 @@ class ElementExpectation[E: Element]:
             expected,
             "satisfied" if result.satisfied else "unsatisfied",
         )
+        return element, config, result
+
+    def _failure_message(
+        self,
+        element: E,
+        expected: str,
+        config: WaitConfig,
+        detail: str,
+    ) -> str:
+        stability = f" (stable for {config.settle}s)" if config.settle > 0 else ""
+        prefix = f"{self._message}: " if self._message else ""
+        return (
+            f"{prefix}Expected {element!r} {expected}{stability} within {config.timeout}s{detail}"
+        )
+
+    def _assert[T](
+        self,
+        read: Callable[[E], T],
+        is_satisfied: Callable[[T], bool],
+        *,
+        expected: str,
+        actual_label: str,
+        wait: WaitConfig | None,
+    ) -> None:
+        element, config, result = self._poll_assertion(
+            read, is_satisfied, expected=expected, wait=wait
+        )
         if result.satisfied:
             return
-        stability = f" (stable for {config.settle}s)" if config.settle > 0 else ""
         raise ExpectationError(
-            f"Expected {element!r} {expected}{stability} within "
-            f"{config.timeout}s; last {actual_label}={result.value!r}."
+            self._failure_message(
+                element,
+                expected,
+                config,
+                f"; last {actual_label}={result.value!r}.",
+            )
         )
 
     # -- Element state --------------------------------------------------------
@@ -206,6 +256,45 @@ class ElementExpectation[E: Element]:
             expected=f"not to have value {expected!r}",
             actual_label="value",
             wait=wait,
+        )
+
+    # TODO: please also add a not_ version without much logical code duplication
+    def to_match_screenshot(
+        self, reference: Image.Image, *, wait: WaitConfig | None = None
+    ) -> None:
+        """Assert that a fresh screenshot exactly matches ``reference``.
+
+        Compares size and pixels exactly; there is no tolerance or masking. On
+        timeout raises :class:`~juia.exceptions.ScreenshotExpectationError`
+        carrying the ``reference`` and last captured screenshot as ``actual``.
+        For looser comparisons, use :func:`~juia.timing.poll` with
+        ``take_screenshot()``.
+        """
+        warned = False
+
+        def capture(element: E) -> Image.Image:
+            nonlocal warned
+            image = element._take_screenshot(warn_cursor=not warned)
+            warned = True
+            return image
+
+        element, config, result = self._poll_assertion(
+            capture,
+            lambda actual: _screenshots_match(reference, actual),
+            expected="to match the reference screenshot",
+            wait=wait,
+        )
+        if result.satisfied:
+            return
+        actual = result.value
+        if actual.size != reference.size:
+            detail = f"; last screenshot size={actual.size}, reference size={reference.size}."
+        else:
+            detail = "; last screenshot differs from reference."
+        raise ScreenshotExpectationError(
+            self._failure_message(element, "to match the reference screenshot", config, detail),
+            reference=reference,
+            actual=actual,
         )
 
     # -- Lifecycle and custom conditions --------------------------------------

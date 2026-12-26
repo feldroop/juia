@@ -1,12 +1,18 @@
 """Unit tests for auto-retrying element expectations."""
 
+import warnings
+from unittest.mock import patch
+
 import pytest
+from PIL import Image
 
 import juia.timing as timing
 from juia import (
     ElementExpectation,
     ExpectationError,
     Locator,
+    Point,
+    ScreenshotExpectationError,
     WaitConfig,
     expect,
 )
@@ -190,6 +196,18 @@ def test_failed_negated_expectation_reports_negation_and_last_value() -> None:
     assert "last is_enabled=True" in message
 
 
+def test_custom_message_prefixes_expectation_failure() -> None:
+    element = _element({PropertyId.IS_ENABLED: False})
+
+    with pytest.raises(ExpectationError) as exc_info:
+        expect(element, "save should unlock").to_be_enabled(wait=WaitConfig(0.0))
+
+    message = str(exc_info.value)
+    assert message.startswith("save should unlock: Expected ")
+    assert "to be enabled" in message
+    assert "last is_enabled=False" in message
+
+
 def test_failed_settle_expectation_mentions_stability_and_last_value() -> None:
     element = Element(TogglingUia(), {"fake": True})  # ty: ignore[invalid-argument-type]
 
@@ -273,6 +291,98 @@ def test_failed_negated_value_expectation_reports_negation() -> None:
     message = str(exc_info.value)
     assert "not to have value 'Save'" in message
     assert "last value='Save'" in message
+
+
+# -- to_match_screenshot ------------------------------------------------------
+
+
+class _ScreenshotElement(Element):
+    """Element whose screenshots come from a fixed sequence of images."""
+
+    def __init__(self, images: list[Image.Image]) -> None:
+        super().__init__(StateUia({}), {"fake": True})  # ty: ignore[invalid-argument-type]
+        self._images = images
+        self.screenshot_calls = 0
+
+    def _take_screenshot(
+        self, *, include_layered_windows: bool = True, warn_cursor: bool = True
+    ) -> Image.Image:
+        del include_layered_windows, warn_cursor
+        self.screenshot_calls += 1
+        index = min(self.screenshot_calls - 1, len(self._images) - 1)
+        return self._images[index]
+
+
+def test_screenshot_expectation_passes_for_identical_image() -> None:
+    reference = Image.new("RGB", (4, 4), "red")
+    element = _ScreenshotElement([reference.copy()])
+
+    expect(element).to_match_screenshot(reference, wait=WaitConfig(0.0))
+
+    assert element.screenshot_calls == 1
+
+
+def test_screenshot_expectation_polls_until_pixels_match() -> None:
+    reference = Image.new("RGB", (2, 2), "red")
+    wrong = Image.new("RGB", (2, 2), "blue")
+    element = _ScreenshotElement([wrong, wrong, reference.copy()])
+
+    expect(element).to_match_screenshot(reference, wait=WaitConfig(1.0, 0.001))
+
+    assert element.screenshot_calls == 3
+
+
+def test_screenshot_expectation_failure_attaches_reference_and_actual() -> None:
+    reference = Image.new("RGB", (2, 2), "red")
+    wrong = Image.new("RGB", (2, 2), "blue")
+    element = _ScreenshotElement([wrong])
+
+    with pytest.raises(ScreenshotExpectationError) as exc_info:
+        expect(element, "button should look saved").to_match_screenshot(
+            reference, wait=WaitConfig(0.0)
+        )
+
+    error = exc_info.value
+    assert isinstance(error, ExpectationError)
+    assert error.reference is reference
+    assert error.actual is wrong
+    message = str(error)
+    assert message.startswith("button should look saved: Expected ")
+    assert "to match the reference screenshot" in message
+    assert "last screenshot differs from reference" in message
+    assert "within 0.0s" in message
+
+
+def test_screenshot_expectation_failure_reports_size_mismatch() -> None:
+    reference = Image.new("RGB", (2, 2), "red")
+    wrong = Image.new("RGB", (3, 3), "red")
+    element = _ScreenshotElement([wrong])
+
+    with pytest.raises(ScreenshotExpectationError) as exc_info:
+        expect(element).to_match_screenshot(reference, wait=WaitConfig(0.0))
+
+    assert "last screenshot size=(3, 3), reference size=(2, 2)" in str(exc_info.value)
+
+
+def test_screenshot_expectation_warns_once_when_polling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    state: dict[object, object] = {PropertyId.BOUNDING_RECTANGLE: (0, 0, 10, 10)}
+    element = _element(state)
+    reference = Image.new("RGB", (2, 2), "red")
+    wrong = Image.new("RGB", (2, 2), "blue")
+    monkeypatch.setattr("juia.element.mouse.get_position", lambda: Point(5, 5))
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with patch("juia.element.ImageGrab") as mock_grab:
+            mock_grab.grab.return_value = wrong
+            with pytest.raises(ScreenshotExpectationError):
+                expect(element).to_match_screenshot(reference, wait=WaitConfig(0.03, 0.005))
+
+    assert len(caught) == 1
+    assert "Mouse cursor" in str(caught[0].message)
+    assert mock_grab.grab.call_count > 1
 
 
 # -- WaitConfig integration ---------------------------------------------------

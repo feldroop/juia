@@ -46,6 +46,7 @@ from juia.exceptions import (
     ProcessAccessDeniedError,
     ProcessNotFoundError,
     PropertyNotSupportedError,
+    ScreenshotExpectationError,
     UiaTimeoutError,
     WaitTimeoutError,
 )
@@ -113,6 +114,7 @@ __all__ = [
     "PropertyId",
     "PropertyNotSupportedError",
     "Rectangle",
+    "ScreenshotExpectationError",
     "Slider",
     "StringMatch",
     "TextBox",
