@@ -59,14 +59,20 @@ def test_slider_value_reads_range_value_pattern() -> None:
     assert slider.is_read_only is False
 
 
-def test_slider_value_setter_writes_range_value_pattern() -> None:
+def test_slider_set_value_writes_range_value_pattern() -> None:
     native_pattern = FakeRangeValueNative()
     slider = _slider(native_pattern)
 
-    slider.value = 99.0
+    slider.set_value(99.0)
 
     assert native_pattern.set_value_calls == [99.0]
     assert slider.value == pytest.approx(99.0)
+
+
+def test_slider_value_is_read_only() -> None:
+    value_property = Slider.value
+    assert isinstance(value_property, property)
+    assert value_property.fset is None
 
 
 def test_unsupported_range_value_raises_pattern_not_supported() -> None:

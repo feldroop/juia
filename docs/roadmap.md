@@ -3,7 +3,6 @@
 ## Highest Priority (Small Features)
 
 - Initialize Documentation and agents.md
-- Remove python properties for elements functions (e.g. not .value prop)
 - Debug mode (slow timings + draw outlines and points)
 - A function like "is_displayed" - just one clickable point, or with sample points?
 - Actionability checks before interactions. Can be deactivated. (also available/implemented as expectations). Possible features: onscreen, enabled, clickable, actionable, editable, etc. Needs own default wait knob.

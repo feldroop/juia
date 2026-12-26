@@ -65,12 +65,12 @@ attaching to an already-running app, so the "wait for the content" pattern above
 is the general solution.
 
 Chromium also applies `ValuePattern.SetValue` asynchronously: after writing a
-text field's `value`, poll for the change before asserting it:
+text field's value, poll for the change before asserting it:
 
 ```python
 from juia import expect
 
-field.value = expected
+field.set_value(expected)
 expect(field).to_satisfy(lambda edit: edit.value == expected)
 ```
 

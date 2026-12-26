@@ -11,8 +11,7 @@ class TextBox(Element):
         """The current text value."""
         return self.patterns.value.value
 
-    @value.setter
-    def value(self, text: str) -> None:
+    def set_value(self, text: str) -> None:
         """Set the value synchronously via ``ValuePattern.SetValue``."""
         self.patterns.value.set_value(text)
 

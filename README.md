@@ -42,7 +42,7 @@ class LoginPage:
 
 
 my_app.start(r"C:\Path\To\MyApp.exe")
-LoginPage.username.find().value = "alice"
+LoginPage.username.find().set_value("alice")
 LoginPage.sign_in.find().invoke()
 ```
 

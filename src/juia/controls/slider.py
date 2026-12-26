@@ -11,8 +11,7 @@ class Slider(Element):
         """The current numeric value."""
         return self.patterns.range_value.value
 
-    @value.setter
-    def value(self, value: float) -> None:
+    def set_value(self, value: float) -> None:
         """Set the value synchronously via ``RangeValuePattern.SetValue``."""
         self.patterns.range_value.set_value(value)
 

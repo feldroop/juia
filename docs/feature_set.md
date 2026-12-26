@@ -51,7 +51,7 @@ class LoginPage:
 
 
 app.start(r"C:\Path\To\MyApp.exe")
-LoginPage.username.find().value = "alice"
+LoginPage.username.find().set_value("alice")
 LoginPage.sign_in.find().invoke()
 app.close()  # WM_CLOSE all windows, then kill if needed
 ```
@@ -74,13 +74,13 @@ button: Button = window.child(ControlType.BUTTON, name="OK").find()
 button.invoke()
 
 name: TextBox = window.child(ControlType.EDIT, automation_id="name").find()
-name.value = "alice"
+name.set_value("alice")
 
 remember: CheckBox = window.child(ControlType.CHECK_BOX, name="Remember").find()
 remember.toggle()
 
 volume: Slider = window.child(ControlType.SLIDER, name="Volume").find()
-volume.value = 75
+volume.set_value(75)
 ```
 
 ## Properties

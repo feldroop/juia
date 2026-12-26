@@ -47,7 +47,7 @@ def run_generation(generation: int) -> bool:
 
         field = EdgePom.field.find()
         expected = f"generation {generation}"
-        field.value = expected
+        field.set_value(expected)
         # Chromium applies ValuePattern.SetValue asynchronously, so the change
         # is visible a moment later; poll instead of reading it back immediately.
         expect(field).to_satisfy(lambda edit: edit.value == expected)
