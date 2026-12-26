@@ -22,6 +22,7 @@ STATUS_ID = 103
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
 _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
+_WS_EX_TOPMOST = 0x00000008
 _WS_OVERLAPPEDWINDOW = 0x00CF0000
 _WS_VISIBLE = 0x10000000
 _WS_CHILD = 0x40000000
@@ -123,7 +124,7 @@ class NativeDialog:
             # Create hidden first so sizes can be scaled for the window's DPI
             # before it is shown.
             parent = self._create(
-                0,
+                _WS_EX_TOPMOST,
                 TOP_LEVEL_CLASS,
                 WINDOW_TITLE,
                 _WS_OVERLAPPEDWINDOW | _WS_CLIPCHILDREN,

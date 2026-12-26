@@ -221,7 +221,6 @@ class NativeWindow:
             _raise_native(self, "post WM_CLOSE", exc)
         _log.debug("%r close (WM_CLOSE posted)", self)
 
-    # TODO: could we add an enum of messages or re-export? Or is it very large?
     def send_message(
         self,
         message: int,

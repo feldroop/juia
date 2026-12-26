@@ -62,42 +62,23 @@ the current attachment.
 
 ## Native Win32 escape hatch
 
-TODO: make this paragraph much more minimal and focused.
-
-For UI that cannot be driven through UIA, `juia.win32` addresses raw HWNDs. It is
-not a backend or a fallback: there are no locators or patterns, finding returns an
-immediate snapshot, and only HWND-level windows/standard controls are visible.
-Use `poll(...)` to wait. Handles are live and not durable across window reuse.
+For windows UIA cannot reach, `juia.win32` operates directly on HWNDs. It is a
+separate escape hatch, not a backend or fallback, and only sees native windows and
+controls. Finding is immediate (compose with `poll`); handles are live HWNDs.
 
 ```python
-from juia import Contains, win32
+from juia import win32
 
-win = win32.find_windows(
-    process_id=app.process_id, class_name="SunAwtFrame", text=Contains("ImageJ")
-)[0]
-win.text, win.class_name, win.control_id, win.process_id
-win.rectangle, win.is_visible, win.is_enabled
-
-win.activate()
-win.click(offset=(40, 12))
-win.hover(offset=(40, 12))
-win.set_text("only cooperative controls")
-win.send_message(0x0000, timeout=1.0)
-win.close()  # posts WM_CLOSE; does not wait
-
-edits = win32.find_windows(within=win, class_name="Edit", control_id=101)
+dialog = win32.find_windows(process_id=app.process_id, class_name="#32770")[0]
+edit = win32.find_windows(within=dialog, class_name="Edit")[0]
+edit.set_text("hello")
+dialog.click()
 ```
 
-`find_windows` filters by `within` (all native descendants), `process_id`,
-`class_name`, `text`, `control_id`, `is_visible`, and `is_enabled`. String criteria
-accept the same matchers as UIA locators. `click`, `double_click`, and `hover` are
-physical mouse input; `activate` restores/foregrounds and verifies the result.
-`set_text`, `text`, and `send_message` use timeout-bounded Win32 messages;
-`post_message` queues without waiting. Messages only work where the target
-cooperates. Errors are `NativeWindowError` (with
-`NativeWindowNotAvailableError` for a stale HWND and `NativeWindowTimeoutError`
-for message timeouts). See `examples/win32_native_dialog.py` for a runnable,
-self-contained demo.
+`NativeWindow` exposes common properties, `activate()`, physical `click`/
+`double_click`/`hover`, `set_text()`, `close()`, and raw `send_message()`/
+`post_message()`. Message actions only work with cooperative controls. See
+`examples/win32_native_dialog.py`.
 
 ## Typed controls and patterns
 

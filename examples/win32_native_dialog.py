@@ -2,7 +2,8 @@
 
 The example starts a small self-contained window with standard Win32 child
 controls, then uses only ``juia.win32`` to find it, read and write text, click a
-check box, check the resulting native state, and close the window::
+check box, verify activation, check the resulting native state, and close the
+window::
 
     uv run python examples/win32_native_dialog.py
 """
@@ -19,7 +20,6 @@ from common.win32_dialog import (
 )
 from juia import WaitConfig, poll, win32
 
-_BM_CLICK = 0x00F5
 _BM_GETCHECK = 0x00F0
 _BST_CHECKED = 1
 
@@ -49,17 +49,12 @@ def main() -> None:
         assert status.text == "Status: ready"
         print(f"updated: edit={edit.text!r} status={status.text!r}")
 
-        # A physical click toggles the standard check box. Windows may refuse
-        # activation to a background process; then BM_CLICK is the classic
-        # control-specific fallback (physical clicking remains the general one).
-        # TODO: I think we should check what happens here and just assume this behavior.
-        try:
-            window.activate()
-        except win32.NativeWindowError:
-            print("foreground refused; posting BM_CLICK to the check box")
-            checkbox.post_message(_BM_CLICK)
-        else:
-            checkbox.click()
+        # The demo window is topmost, so this physical click lands even when
+        # Windows refuses foreground activation to a background process. The
+        # click gives the window foreground; activate() verifies that state.
+        checkbox.click()
+        window.activate()
+        print("window activated")
 
         # Read the resulting native state (0 unchecked, 1 checked).
         checked = poll(
