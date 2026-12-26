@@ -166,3 +166,17 @@ def test_screenshot_does_not_warn_when_cursor_is_outside_capture_rect(
             element.take_screenshot()
 
     assert caught == []
+
+
+def test_cursor_warning_uses_truncated_capture_bounds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("juia.element.mouse.get_position", lambda: Point(110, 50))
+    element = _element(rect=(10.7, 20.3, 100.2, 59.8))
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with patch("juia.element.ImageGrab"):
+            element.take_screenshot()
+
+    assert caught == []

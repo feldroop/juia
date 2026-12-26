@@ -2,6 +2,7 @@
 
 ## Highest Priority (Small Features)
 
+- flexible string args in expects
 - Initialize Documentation and agents.md
 - Remove python properties for elements functions (e.g. not .value prop)
 - Debug mode (slow timings + draw outlines and points)

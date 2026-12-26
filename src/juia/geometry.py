@@ -39,3 +39,14 @@ class Rectangle:
     def to_int_box(self) -> tuple[int, int, int, int]:
         """Return ``(left, top, right, bottom)`` as ints, for ``ImageGrab.grab``."""
         return (int(self.left), int(self.top), int(self.right), int(self.bottom))
+
+    def to_int_rect(self) -> Rectangle:
+        """Return a copy with coordinates truncated to ints."""
+        return Rectangle(*self.to_int_box())
+
+    def contains(self, point: Point) -> bool:
+        """Whether ``point`` lies inside the rectangle.
+
+        The right and bottom edges are exclusive, matching pixel coordinates.
+        """
+        return self.left <= point.x < self.right and self.top <= point.y < self.bottom

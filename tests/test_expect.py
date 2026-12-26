@@ -364,6 +364,31 @@ def test_screenshot_expectation_failure_reports_size_mismatch() -> None:
     assert "last screenshot size=(3, 3), reference size=(2, 2)" in str(exc_info.value)
 
 
+def test_negated_screenshot_expectation_polls_until_screenshot_differs() -> None:
+    reference = Image.new("RGB", (2, 2), "red")
+    wrong = Image.new("RGB", (2, 2), "blue")
+    element = _ScreenshotElement([reference.copy(), wrong])
+
+    expect(element).not_to_match_screenshot(reference, wait=WaitConfig(1.0, 0.001))
+
+    assert element.screenshot_calls == 2
+
+
+def test_negated_screenshot_expectation_failure_attaches_images() -> None:
+    reference = Image.new("RGB", (2, 2), "red")
+    element = _ScreenshotElement([reference.copy()])
+
+    with pytest.raises(ScreenshotExpectationError) as exc_info:
+        expect(element).not_to_match_screenshot(reference, wait=WaitConfig(0.0))
+
+    error = exc_info.value
+    assert error.reference is reference
+    assert error.actual.getpixel((0, 0)) == (255, 0, 0)
+    message = str(error)
+    assert "not to match the reference screenshot" in message
+    assert "last screenshot matches reference" in message
+
+
 def test_screenshot_expectation_warns_once_when_polling(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

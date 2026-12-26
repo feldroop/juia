@@ -31,22 +31,6 @@ if TYPE_CHECKING:
 
 _log = logging.getLogger(__name__)
 
-# TODO: move this helper below the main functions and classes.
-#  Also, I prefer this implementation. When the conversion to RGBA of the reference is not lossless, we emit a warning.
-#     if left_hand_image.size != right_hand_image.size:
-#         return False
-#
-#     left_hand_converted = left_hand_image.convert("RGBA")
-#     right_hand_converted = right_hand_image.convert("RGBA")
-#     return (
-#         left_hand_converted.get_flattened_data()
-#         == right_hand_converted.get_flattened_data()
-#     )
-def _screenshots_match(reference: Image.Image, actual: Image.Image) -> bool:
-    if reference.size != actual.size or reference.mode != actual.mode:
-        return False
-    return reference.tobytes() == actual.tobytes()
-
 
 def expect[E: Element](target: E | Locator[E], message: str | None = None) -> ElementExpectation[E]:
     """Return an expectation helper for a live element or a locator.
@@ -258,41 +242,71 @@ class ElementExpectation[E: Element]:
             wait=wait,
         )
 
-    # TODO: please also add a not_ version without much logical code duplication
     def to_match_screenshot(
         self, reference: Image.Image, *, wait: WaitConfig | None = None
     ) -> None:
         """Assert that a fresh screenshot exactly matches ``reference``.
 
-        Compares size and pixels exactly; there is no tolerance or masking. On
-        timeout raises :class:`~juia.exceptions.ScreenshotExpectationError`
-        carrying the ``reference`` and last captured screenshot as ``actual``.
-        For looser comparisons, use :func:`~juia.timing.poll` with
-        ``take_screenshot()``.
+        Compares size and pixels exactly after converting both images to RGBA
+        (which can be lossy for unusual reference modes); there is no tolerance
+        or masking. On timeout raises
+        :class:`~juia.exceptions.ScreenshotExpectationError` carrying the
+        ``reference`` and last captured screenshot as ``actual``. For looser
+        comparisons, use :func:`~juia.timing.poll` with ``take_screenshot()``.
         """
-        warned = False
+        self._assert_screenshot(reference, negated=False, wait=wait)
+
+    def not_to_match_screenshot(
+        self, reference: Image.Image, *, wait: WaitConfig | None = None
+    ) -> None:
+        """Assert that a fresh screenshot does not match ``reference``.
+
+        Polls until the captured screenshot differs from ``reference``. On
+        timeout raises
+        :class:`~juia.exceptions.ScreenshotExpectationError` with the last
+        (still matching) screenshot attached as ``actual``.
+        """
+        self._assert_screenshot(reference, negated=True, wait=wait)
+
+    def _assert_screenshot(
+        self,
+        reference: Image.Image,
+        *,
+        negated: bool,
+        wait: WaitConfig | None,
+    ) -> None:
+        warn_cursor = True
 
         def capture(element: E) -> Image.Image:
-            nonlocal warned
-            image = element._take_screenshot(warn_cursor=not warned)
-            warned = True
+            nonlocal warn_cursor
+            image = element._take_screenshot(warn_cursor=warn_cursor)
+            warn_cursor = False
             return image
 
+        expected = (
+            "not to match the reference screenshot"
+            if negated
+            else "to match the reference screenshot"
+        )
+
+        def is_satisfied(actual: Image.Image) -> bool:
+            matches = _screenshots_match(reference, actual)
+            return not matches if negated else matches
+
         element, config, result = self._poll_assertion(
-            capture,
-            lambda actual: _screenshots_match(reference, actual),
-            expected="to match the reference screenshot",
-            wait=wait,
+            capture, is_satisfied, expected=expected, wait=wait
         )
         if result.satisfied:
             return
         actual = result.value
-        if actual.size != reference.size:
+        if negated:
+            detail = "; last screenshot matches reference."
+        elif actual.size != reference.size:
             detail = f"; last screenshot size={actual.size}, reference size={reference.size}."
         else:
             detail = "; last screenshot differs from reference."
         raise ScreenshotExpectationError(
-            self._failure_message(element, "to match the reference screenshot", config, detail),
+            self._failure_message(element, expected, config, detail),
             reference=reference,
             actual=actual,
         )
@@ -351,3 +365,11 @@ class ElementExpectation[E: Element]:
             actual_label="result",
             wait=wait,
         )
+
+
+def _screenshots_match(reference: Image.Image, actual: Image.Image) -> bool:
+    if reference.size != actual.size:
+        return False
+    reference_rgba = reference.convert("RGBA")
+    actual_rgba = actual.convert("RGBA")
+    return reference_rgba.get_flattened_data() == actual_rgba.get_flattened_data()

@@ -124,13 +124,8 @@ expect(save_button, "save should unlock").to_be_enabled()
 expect(name_field).to_have_value("alice")
 expect(window).to_be_gone()
 expect(slider).to_satisfy(lambda control: control.value > 50)
+expect(save_button).to_match_screenshot(reference)
 ```
-
-TODO: this is way too much detail. I think a line in the example would be sufficient.
-`to_match_screenshot(reference)` requires a fresh `take_screenshot()` to match
-the Pillow image exactly (size and pixels; no tolerance or masking). Failure
-raises `ScreenshotExpectationError` with `.reference` and `.actual` images. Use
-`poll(...)` with `take_screenshot()` for looser comparisons.
 
 Use `poll(produce, is_satisfied)` for arbitrary values; it returns
 `PollResult(value, satisfied)` without raising on timeout. The non-polling

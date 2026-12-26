@@ -62,22 +62,6 @@ if TYPE_CHECKING:
     from juia._com.uia import NativeElement, NativeValue, Uia
     from juia.locator import Locator
 
-# TODO: move this function either: into another fitting mode, if it work with circular imports. Or below this class somewhere.
-def _warn_if_cursor_in_rect(rect: Rectangle) -> None:
-    try:
-        point = mouse.get_position()
-    except OSError:
-        return
-    left, top, right, bottom = rect.to_int_box()
-    if left <= point.x < right and top <= point.y < bottom:
-        warnings.warn(
-            f"Mouse cursor at ({point.x}, {point.y}) is inside the screenshot "
-            f"rectangle ({left}, {top}, {right}, {bottom}); hover effects or "
-            "tooltips may change the capture.",
-            UserWarning,
-            stacklevel=4,
-        )
-
 
 class Element:
     """A live UI Automation element and base class for typed controls."""
@@ -241,23 +225,20 @@ class Element:
            at import, so the bounding rectangle is in physical pixels matching
            Pillow's physical-resolution capture.
         """
-        # TODO: is this new indirection necessary?
         return self._take_screenshot(
             include_layered_windows=include_layered_windows,
             warn_cursor=True,
         )
 
     def _take_screenshot(
-        self,
-        *,
-        include_layered_windows: bool = True,
-        warn_cursor: bool = True,
+        self, *, include_layered_windows: bool = True, warn_cursor: bool = True
     ) -> Image.Image:
         rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
             raise ValueError(f"{self!r} has an empty bounding rectangle: {rect!r}.")
+        capture_rect = rect.to_int_rect()
         if warn_cursor:
-            _warn_if_cursor_in_rect(rect)
+            _warn_if_cursor_in_rect(capture_rect)
         _log.debug(
             "%s take_screenshot rect=%s layered_windows=%s",
             self,
@@ -265,7 +246,7 @@ class Element:
             include_layered_windows,
         )
         return ImageGrab.grab(
-            bbox=rect.to_int_box(),
+            bbox=capture_rect.to_int_box(),
             include_layered_windows=include_layered_windows,
             all_screens=True,
         )
@@ -1356,3 +1337,19 @@ class Element:
             return self._uia.get_supported_properties(self._native_element)
         except JuiaError as exc:
             _raise_with_context(exc, f"while listing supported properties of {self!r}")
+
+
+def _warn_if_cursor_in_rect(rect: Rectangle) -> None:
+    try:
+        point = mouse.get_position()
+    except OSError:
+        return
+    if rect.contains(point):
+        left, top, right, bottom = rect.to_int_box()
+        warnings.warn(
+            f"Mouse cursor at ({point.x}, {point.y}) is inside the screenshot "
+            f"rectangle ({left}, {top}, {right}, {bottom}); hover effects or "
+            "tooltips may change the capture.",
+            UserWarning,
+            stacklevel=4,
+        )
