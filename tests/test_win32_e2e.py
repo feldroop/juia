@@ -17,6 +17,7 @@ _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 _WS_OVERLAPPEDWINDOW = 0x00CF0000
 _WS_VISIBLE = 0x10000000
+_WS_CHILD = 0x40000000
 _WM_TIMER = 0x0113
 
 _user32.CreateWindowExW.argtypes = (
@@ -58,23 +59,37 @@ _kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
 
 class _ThreadWindow:
-    """A tiny top-level standard Edit window on its own message-pump thread."""
+    """A tiny top-level standard window on its own message-pump thread."""
 
-    def __init__(self, title: str) -> None:
+    def __init__(
+        self,
+        title: str,
+        *,
+        class_name: str = "Edit",
+        children: tuple[tuple[str, str, int], ...] = (),
+    ) -> None:
         self._ready = threading.Event()
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, args=(title,), daemon=True)
+        self._thread = threading.Thread(
+            target=self._run, args=(title, class_name, children), daemon=True
+        )
         self._thread.start()
         if not self._ready.wait(5):
             raise AssertionError("native test window did not start")
         if hasattr(self, "_error"):
             raise self._error
 
-    def _run(self, title: str) -> None:
+    def _run(
+        self,
+        title: str,
+        class_name: str,
+        children: tuple[tuple[str, str, int], ...],
+    ) -> None:
         try:
+            instance = _kernel32.GetModuleHandleW(None)
             hwnd = _user32.CreateWindowExW(
                 0,
-                "Edit",
+                class_name,
                 title,
                 _WS_OVERLAPPEDWINDOW | _WS_VISIBLE,
                 100,
@@ -83,12 +98,29 @@ class _ThreadWindow:
                 90,
                 None,
                 None,
-                _kernel32.GetModuleHandleW(None),
+                instance,
                 None,
             )
             if not hwnd:
                 raise ctypes.WinError(ctypes.get_last_error())
             self._hwnd: int = int(hwnd)
+            for child_class, child_text, control_id in children:
+                child = _user32.CreateWindowExW(
+                    0,
+                    child_class,
+                    child_text,
+                    _WS_CHILD | _WS_VISIBLE,
+                    10,
+                    10,
+                    120,
+                    24,
+                    hwnd,
+                    control_id,
+                    instance,
+                    None,
+                )
+                if not child:
+                    raise ctypes.WinError(ctypes.get_last_error())
             # Thread timers wake GetMessage so shutdown does not depend on the
             # window still existing (or on WM_QUIT arriving).
             timer = _user32.SetTimer(None, 0, 25, None)
@@ -149,19 +181,49 @@ def test_real_window_properties_text_messages_and_close() -> None:
 
         window.close()
 
-        def handle_gone() -> bool:
-            try:
-                _ = window.text
-            except win32.NativeWindowNotAvailableError:
-                return True
-            return False
-
         gone = poll(
-            handle_gone,
+            lambda: not window.is_alive,
             bool,
             wait=WaitConfig(timeout=2.0, interval=0.05),
         )
         assert gone.satisfied
         assert _find(title + "-changed") == []
+    finally:
+        host.dispose()
+
+
+def test_real_child_windows_are_found_and_manipulated() -> None:
+    title = f"juia-native-children-{uuid.uuid4().hex}"
+    host = _ThreadWindow(
+        title,
+        class_name="Static",
+        children=(("Edit", "Filename", 101), ("Button", "Enable feature", 102)),
+    )
+    try:
+        found = win32.find_windows(
+            process_id=os.getpid(), class_name="Static", text=title, is_visible=True
+        )
+        assert len(found) == 1
+        parent = found[0]
+
+        edits = win32.find_windows(within=parent, class_name="Edit", control_id=101)
+        assert len(edits) == 1
+        edit = edits[0]
+        assert edit.text == "Filename"
+        assert edit.class_name == "Edit"
+        assert edit.control_id == 101
+        assert edit.process_id == os.getpid()
+        assert edit.is_visible is True
+
+        edit.set_text("changed")
+        assert edit.text == "changed"
+        assert [w.handle for w in win32.find_windows(within=parent, text="changed")] == [
+            edit.handle
+        ]
+
+        buttons = win32.find_windows(within=parent, class_name="Button", text="Enable feature")
+        assert len(buttons) == 1
+        assert buttons[0].control_id == 102
+        assert buttons[0].send_message(0x00F0) == 0  # BM_GETCHECK
     finally:
         host.dispose()

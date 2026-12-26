@@ -65,22 +65,14 @@ def main() -> None:
         assert checked.satisfied
         print(f"checkbox text={checkbox.text!r} checked={checked.value}")
 
-        # close() only queues WM_CLOSE; wait until the HWND is actually stale.
+        # close() only queues WM_CLOSE; wait until the HWND is actually gone.
         window.close()
         assert poll(
-            lambda: _handle_gone(window),
+            lambda: not window.is_alive,
             bool,
             wait=WaitConfig(timeout=2.0, interval=0.05),
         ).satisfied
         print("window closed")
-
-
-def _handle_gone(window: win32.NativeWindow) -> bool:
-    try:
-        _ = window.text
-    except win32.NativeWindowNotAvailableError:
-        return True
-    return False
 
 
 if __name__ == "__main__":

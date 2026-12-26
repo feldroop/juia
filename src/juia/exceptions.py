@@ -3,11 +3,12 @@
 Native COM ``HRESULT`` failures are translated into these by the COM layer so
 call sites never deal with raw :class:`comtypes.COMError`.
 
-The hierarchy separates the three failure layers:
+The hierarchy separates the failure layers:
 
 * **Application / process** -- handling a logical application and its process.
 * **Element resolution** -- searching for an element (not found / ambiguous).
 * **Element state** -- a live element handle became stale or cannot act.
+* **Native windows** -- direct HWND operations (independent of UIA).
 """
 
 from typing import TYPE_CHECKING, NoReturn
@@ -45,7 +46,7 @@ class ProcessAccessDeniedError(JuiaError):
 
 
 class NativeWindowError(JuiaError):
-    """A native Win32 window operation failed."""
+    """A native Win32 window operation failed (``juia.win32``)."""
 
 
 class NativeWindowNotAvailableError(NativeWindowError):

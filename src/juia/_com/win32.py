@@ -9,6 +9,7 @@ Everything above this layer works with the typed helpers here and never touches
 """
 
 import ctypes
+import time
 from ctypes import wintypes
 from typing import NoReturn
 
@@ -136,7 +137,11 @@ def post_close(hwnd: int) -> bool:
     the window to process it, and fails if the caller lacks the rights (e.g. a
     lower-integrity process messaging a higher-integrity one -- UIPI).
     """
-    return bool(_user32.PostMessageW(hwnd, WM_CLOSE, 0, 0))
+    try:
+        post_message(hwnd, WM_CLOSE, 0, 0)
+    except OSError:
+        return False
+    return True
 
 
 # -- Window properties -------------------------------------------------------
@@ -170,14 +175,17 @@ def is_window(hwnd: int) -> bool:
 
 
 def is_window_visible(hwnd: int) -> bool:
+    """Whether the window and all its ancestors have ``WS_VISIBLE``."""
     return bool(_user32.IsWindowVisible(hwnd))
 
 
 def is_window_enabled(hwnd: int) -> bool:
+    """Whether the window itself is enabled (ancestors are not considered)."""
     return bool(_user32.IsWindowEnabled(hwnd))
 
 
 def window_process_id(hwnd: int) -> int:
+    """Return the id of the process owning ``hwnd``."""
     pid = wintypes.DWORD()
     if not _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
         _raise_win_error(f"GetWindowThreadProcessId(hwnd=0x{hwnd:X})")
@@ -185,10 +193,12 @@ def window_process_id(hwnd: int) -> int:
 
 
 def window_control_id(hwnd: int) -> int:
+    """Return the control identifier of ``hwnd`` (``0`` if it has none)."""
     return int(_user32.GetDlgCtrlID(hwnd))
 
 
 def window_class_name(hwnd: int) -> str:
+    """Return the window class name."""
     buffer = ctypes.create_unicode_buffer(257)
     if not _user32.GetClassNameW(hwnd, buffer, len(buffer)):
         _raise_win_error(f"GetClassNameW(hwnd=0x{hwnd:X})")
@@ -196,6 +206,7 @@ def window_class_name(hwnd: int) -> str:
 
 
 def window_rectangle(hwnd: int) -> tuple[int, int, int, int]:
+    """Return the ``GetWindowRect`` bounds as ``(left, top, right, bottom)``."""
     rect = wintypes.RECT()
     if not _user32.GetWindowRect(hwnd, ctypes.byref(rect)):
         _raise_win_error(f"GetWindowRect(hwnd=0x{hwnd:X})")
@@ -212,13 +223,16 @@ def window_caption(hwnd: int) -> str:
 
 
 def window_text(hwnd: int, timeout_ms: int) -> str:
-    """Read window/control text via a bounded ``WM_GETTEXT``."""
+    """Read window/control text via bounded ``WM_GETTEXT`` within one timeout budget."""
+    started = time.monotonic()
     length = send_message(hwnd, WM_GETTEXTLENGTH, 0, 0, timeout_ms)
     if length <= 0:
         return ""
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    remaining_ms = max(1, timeout_ms - elapsed_ms)
     size = min(length, _MAX_WINDOW_TEXT) + 1
     buffer = ctypes.create_unicode_buffer(size)
-    send_message(hwnd, WM_GETTEXT, size, ctypes.addressof(buffer), timeout_ms)
+    send_message(hwnd, WM_GETTEXT, size, ctypes.addressof(buffer), remaining_ms)
     return buffer.value
 
 
@@ -287,7 +301,7 @@ def child_window_handles(parent_hwnd: int) -> list[int]:
 
 # -- Activation --------------------------------------------------------------
 
-# GetAncestor flags and ShowWindow commands used by NativeWindow.activate.
+# GetAncestor flags and ShowWindowAsync command used by NativeWindow.activate.
 GA_ROOT = 2
 SW_RESTORE = 9
 
@@ -295,8 +309,8 @@ _user32.GetAncestor.argtypes = (wintypes.HWND, wintypes.UINT)
 _user32.GetAncestor.restype = wintypes.HWND
 _user32.IsIconic.argtypes = (wintypes.HWND,)
 _user32.IsIconic.restype = wintypes.BOOL
-_user32.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
-_user32.ShowWindow.restype = wintypes.BOOL
+_user32.ShowWindowAsync.argtypes = (wintypes.HWND, ctypes.c_int)
+_user32.ShowWindowAsync.restype = wintypes.BOOL
 _user32.SetForegroundWindow.argtypes = (wintypes.HWND,)
 _user32.SetForegroundWindow.restype = wintypes.BOOL
 _user32.GetForegroundWindow.argtypes = ()
@@ -304,20 +318,25 @@ _user32.GetForegroundWindow.restype = wintypes.HWND
 
 
 def root_window(hwnd: int) -> int:
+    """Return the root (top-level) ancestor of ``hwnd``, or ``0``."""
     return int(_user32.GetAncestor(hwnd, GA_ROOT) or 0)
 
 
 def is_minimized(hwnd: int) -> bool:
+    """Whether ``hwnd`` is minimized."""
     return bool(_user32.IsIconic(hwnd))
 
 
-def restore_window(hwnd: int) -> None:
-    _user32.ShowWindow(hwnd, SW_RESTORE)
+def restore_window(hwnd: int) -> bool:
+    """Request restoring a minimized window with ``ShowWindowAsync(SW_RESTORE)``."""
+    return bool(_user32.ShowWindowAsync(hwnd, SW_RESTORE))
 
 
 def set_foreground_window(hwnd: int) -> bool:
+    """Ask Windows to make ``hwnd`` the foreground window."""
     return bool(_user32.SetForegroundWindow(hwnd))
 
 
 def get_foreground_window() -> int:
+    """Return the current foreground window handle, or ``0``."""
     return int(_user32.GetForegroundWindow() or 0)

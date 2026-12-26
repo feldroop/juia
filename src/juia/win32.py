@@ -56,6 +56,16 @@ class NativeWindow:
     # -- Common properties ---------------------------------------------------
 
     @property
+    def is_alive(self) -> bool:
+        """Whether the handle still identifies an existing window.
+
+        This is a raw ``IsWindow`` check; HWND reuse cannot be detected.
+        """
+        value = _win32.is_window(self.handle)
+        _log.debug("%r is_alive -> %s", self, value)
+        return value
+
+    @property
     def text(self) -> str:
         """Window caption or control text, read via bounded ``WM_GETTEXT``.
 
@@ -105,7 +115,10 @@ class NativeWindow:
 
     @property
     def rectangle(self) -> Rectangle:
-        """The window rectangle in physical screen coordinates."""
+        """The ``GetWindowRect`` rectangle in physical screen coordinates.
+
+        For top-level windows this can include invisible resize borders.
+        """
         self._require_alive()
         try:
             value = _win32.window_rectangle(self.handle)
@@ -117,7 +130,7 @@ class NativeWindow:
 
     @property
     def is_visible(self) -> bool:
-        """Whether the window has the Win32 ``WS_VISIBLE`` style."""
+        """Whether the window and all its ancestors have the ``WS_VISIBLE`` style."""
         self._require_alive()
         try:
             value = _win32.is_window_visible(self.handle)
@@ -128,7 +141,7 @@ class NativeWindow:
 
     @property
     def is_enabled(self) -> bool:
-        """Whether the window and its ancestors are enabled."""
+        """Whether the window itself is enabled (ancestors are not considered)."""
         self._require_alive()
         try:
             value = _win32.is_window_enabled(self.handle)
@@ -145,7 +158,10 @@ class NativeWindow:
         *,
         offset: Point | tuple[int, int] | None = None,
     ) -> None:
-        """Physically click the window at its rectangle centre or a relative offset."""
+        """Physically click the window at its rectangle centre or a relative offset.
+
+        Raises :class:`ValueError` if ``offset`` is outside the rectangle.
+        """
         point = self._point(offset)
         _log.debug("%r click button=%s offset=%s point=%s", self, button.name, offset, point)
         _mouse.click(button, point)
@@ -170,9 +186,11 @@ class NativeWindow:
     def activate(self) -> None:
         """Bring the window's top-level window to the foreground.
 
-        Restores the window when minimized and verifies that Windows actually
-        made it foreground. Raises :class:`NativeWindowError` if the foreground
-        lock refuses the request; clicking the window remains the fallback.
+        A minimized window is restored asynchronously (``ShowWindowAsync``);
+        that call returns once the restore is queued, and ``SW_RESTORE`` also
+        requests activation. Otherwise Windows is asked to foreground the
+        window and the result is verified; :class:`NativeWindowError` is raised
+        if the foreground lock refuses, with clicking the fallback.
         """
         self._require_alive()
         try:
@@ -180,11 +198,15 @@ class NativeWindow:
         except OSError as exc:
             _raise_native(self, "find its top-level window", exc)
         if not root:
+            self._require_alive()
             raise NativeWindowError(f"{self!r} has no top-level window to activate.")
         _log.debug("%r activate root=0x%X", self, root)
         try:
             if _win32.is_minimized(root):
-                _win32.restore_window(root)
+                if not _win32.restore_window(root):
+                    self._require_alive()
+                    raise NativeWindowError(f"{self!r} could not request restoring its window.")
+                return
             if _win32.get_foreground_window() == root:
                 return
             accepted = _win32.set_foreground_window(root)
@@ -232,7 +254,9 @@ class NativeWindow:
         """Send a message synchronously with a bounded wait and return its result.
 
         This is a raw escape hatch for scalar Win32 messages. Pointer-carrying
-        messages are not supported. ``timeout`` is in seconds.
+        messages are not supported. ``timeout`` is in seconds; it bounds
+        cross-thread sends only (a window owned by the calling thread is called
+        directly).
         """
         timeout_ms = _timeout_ms(timeout)
         self._require_alive()
@@ -269,6 +293,8 @@ class NativeWindow:
 
     def _point(self, offset: Point | tuple[int, int] | None) -> Point:
         rect = self.rectangle
+        if rect.width <= 0 or rect.height <= 0:
+            raise NativeWindowError(f"{self!r} has an empty rectangle {rect!r}.")
         if offset is None:
             return rect.center
         if isinstance(offset, tuple):
@@ -296,6 +322,10 @@ def find_windows(
     descendants of that window. The result is an immediate snapshot in Win32
     enumeration order. Use :func:`juia.timing.poll` to wait for window
     appearance or disappearance.
+
+    ``text`` matches the top-level window caption for top-level searches and
+    control text (bounded ``WM_GETTEXT``) for descendants. A candidate's read
+    timeout propagates as :class:`NativeWindowTimeoutError`.
     """
     if within is None:
         top_level = True
@@ -307,12 +337,11 @@ def find_windows(
         handles = _win32.child_window_handles(within.handle)
         scope = f"descendants of {within!r}"
 
-    windows = [NativeWindow(handle) for handle in handles]
     matches = [
-        window
-        for window in windows
+        NativeWindow(handle)
+        for handle in handles
         if _matches(
-            window,
+            handle,
             top_level=top_level,
             process_id=process_id,
             class_name=class_name,
@@ -332,21 +361,21 @@ def find_windows(
 def _timeout_ms(timeout: float) -> int:
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError(f"timeout must be finite and greater than 0 (got {timeout!r}).")
-    return max(1, int(timeout * 1000))
+    return min(max(1, int(timeout * 1000)), 0xFFFFFFFF)
 
 
 def _raise_native(window: NativeWindow, action: str, exc: OSError) -> NoReturn:
-    if isinstance(exc, TimeoutError):
-        raise NativeWindowTimeoutError(f"{window!r} {action}: {exc}") from exc
     if not _win32.is_window(window.handle):
         raise NativeWindowNotAvailableError(
             f"{window!r} no longer identifies an existing window."
         ) from exc
+    if isinstance(exc, TimeoutError):
+        raise NativeWindowTimeoutError(f"{window!r} {action}: {exc}") from exc
     raise NativeWindowError(f"{window!r} could not {action}: {exc}") from exc
 
 
 def _matches(
-    window: NativeWindow,
+    hwnd: int,
     *,
     top_level: bool,
     process_id: int | None,
@@ -356,24 +385,57 @@ def _matches(
     is_visible: bool | None,
     is_enabled: bool | None,
 ) -> bool:
+    if not _win32.is_window(hwnd):
+        return False  # the window disappeared during enumeration
     try:
-        if process_id is not None and window.process_id != process_id:
-            return False
-        if class_name is not None and not string_matches(window.class_name, class_name):
-            return False
-        if control_id is not None and window.control_id != control_id:
-            return False
-        if is_visible is not None and window.is_visible != is_visible:
-            return False
-        if is_enabled is not None and window.is_enabled != is_enabled:
+        if not _properties_match(
+            hwnd,
+            process_id=process_id,
+            class_name=class_name,
+            control_id=control_id,
+            is_visible=is_visible,
+            is_enabled=is_enabled,
+        ):
             return False
         if text is not None:
-            actual = _win32.window_caption(window.handle) if top_level else window.text
+            if top_level:
+                actual = _win32.window_caption(hwnd)
+            else:
+                actual = _win32.window_text(hwnd, _timeout_ms(_MESSAGE_TIMEOUT))
             if not string_matches(actual, text):
                 return False
-    except NativeWindowNotAvailableError:
-        return False  # the window disappeared during enumeration
+    except OSError as exc:
+        try:
+            _raise_native(NativeWindow(hwnd), "read window properties", exc)
+        except NativeWindowNotAvailableError:
+            return False
     return True
 
 
-__all__ = ["NativeWindow", "find_windows"]
+def _properties_match(
+    hwnd: int,
+    *,
+    process_id: int | None,
+    class_name: StringMatch | None,
+    control_id: int | None,
+    is_visible: bool | None,
+    is_enabled: bool | None,
+) -> bool:
+    if process_id is not None and _win32.window_process_id(hwnd) != process_id:
+        return False
+    if class_name is not None and not string_matches(_win32.window_class_name(hwnd), class_name):
+        return False
+    if control_id is not None and _win32.window_control_id(hwnd) != control_id:
+        return False
+    if is_visible is not None and _win32.is_window_visible(hwnd) != is_visible:
+        return False
+    return is_enabled is None or _win32.is_window_enabled(hwnd) == is_enabled
+
+
+__all__ = [
+    "NativeWindow",
+    "NativeWindowError",
+    "NativeWindowNotAvailableError",
+    "NativeWindowTimeoutError",
+    "find_windows",
+]

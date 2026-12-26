@@ -134,9 +134,10 @@ class FakeWin32:
         self.calls.append(("is_minimized", hwnd))
         return self.windows[hwnd].is_minimized
 
-    def restore_window(self, hwnd: int) -> None:
-        self.calls.append(("restore_window", hwnd))
-        self.windows[hwnd].is_minimized = False
+    def restore_window(self, hwnd: int) -> bool:
+        info = self._info(hwnd, "restore_window")
+        info.is_minimized = False
+        return True
 
     def set_foreground_window(self, hwnd: int) -> bool:
         self.calls.append(("set_foreground_window", hwnd))
@@ -190,6 +191,23 @@ def test_native_window_is_a_validated_handle_value() -> None:
     for invalid in (0, -1, True, "0x10", 1.5):
         with pytest.raises(ValueError, match="positive integer"):
             NativeWindow(invalid)  # ty: ignore[invalid-argument-type]
+
+
+def test_win32_exports_errors_with_the_window_api() -> None:
+    assert win32.__all__ == [
+        "NativeWindow",
+        "NativeWindowError",
+        "NativeWindowNotAvailableError",
+        "NativeWindowTimeoutError",
+        "find_windows",
+    ]
+
+
+def test_is_alive_checks_the_raw_handle(fake: FakeWin32) -> None:
+    window = NativeWindow(0x10)
+    assert window.is_alive is True
+    fake.windows[0x10].alive = False
+    assert window.is_alive is False
 
 
 def test_properties_read_fresh_values(fake: FakeWin32) -> None:
@@ -279,6 +297,28 @@ def test_find_skips_windows_that_disappear_during_filtering(fake: FakeWin32) -> 
     assert [window.handle for window in found] == [0x10, 0x30]
 
 
+def test_find_text_filter_skips_disappeared_top_level_window(fake: FakeWin32) -> None:
+    fake.windows[0x10].caption = ""
+    fake.windows[0x20].caption = ""
+    fake.windows[0x20].alive = False
+    found = win32.find_windows(text="")
+    assert [window.handle for window in found] == [0x10]
+
+
+def test_find_filters_read_low_level_helpers_with_one_liveness_check(fake: FakeWin32) -> None:
+    fake.windows[0x20].class_name = "Button"
+    found = win32.find_windows(class_name="Button", process_id=111, is_enabled=True)
+    assert [window.handle for window in found] == [0x20]
+    assert len([call for call in fake.calls if call == ("is_window", 0x20)]) == 1
+
+
+def test_find_propagates_alive_candidate_timeout(fake: FakeWin32) -> None:
+    fake.children = [0x20]
+    fake.windows[0x20].errors["window_text"] = TimeoutError("hung control")
+    with pytest.raises(NativeWindowTimeoutError, match="hung control"):
+        win32.find_windows(within=NativeWindow(0x10), text="x")
+
+
 def test_find_within_stale_parent_raises(fake: FakeWin32) -> None:
     parent = NativeWindow(0x10)
     fake.windows[0x10].alive = False
@@ -322,6 +362,15 @@ def test_click_double_click_and_hover_use_rectangle_points(
 def test_mouse_action_rejects_offset_outside_rectangle() -> None:
     with pytest.raises(ValueError, match="outside the window rectangle"):
         NativeWindow(0x10).click(offset=(201, 0))
+
+
+@pytest.mark.usefixtures("fake")
+def test_mouse_actions_reject_empty_rectangle(fake: FakeWin32) -> None:
+    fake.windows[0x10].rectangle = (100, 200, 100, 200)
+    window = NativeWindow(0x10)
+    for action in (window.click, window.double_click, window.hover):
+        with pytest.raises(NativeWindowError, match="empty rectangle"):
+            action()
 
 
 # -- Text and messages --------------------------------------------------------
@@ -370,6 +419,23 @@ def test_send_message_validates_timeout(fake: FakeWin32) -> None:
             window.send_message(0, timeout=invalid)
     assert not any(call[0] == "send_message" for call in fake.calls)
 
+    window.send_message(0, timeout=1e10)
+    assert ("send_message", 0x10, 0, 0, 0, 0xFFFFFFFF) in fake.calls
+
+
+def test_timeout_after_window_disappears_is_not_available(
+    fake: FakeWin32, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    window = NativeWindow(0x10)
+
+    def vanish(*_args: object) -> int:
+        fake.windows[0x10].alive = False
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(low_level, "send_message", vanish)
+    with pytest.raises(NativeWindowNotAvailableError):
+        window.send_message(0)
+
 
 def test_post_message_and_close_queue_without_waiting(fake: FakeWin32) -> None:
     window = NativeWindow(0x10)
@@ -386,14 +452,32 @@ def test_post_message_and_close_queue_without_waiting(fake: FakeWin32) -> None:
 # -- Activation ---------------------------------------------------------------
 
 
-def test_activate_restores_minimized_root_and_verifies_foreground(fake: FakeWin32) -> None:
+def test_activate_requests_async_restore_for_minimized_root(fake: FakeWin32) -> None:
     fake.windows[0x10].root = 0x20
     fake.windows[0x20].is_minimized = True
     window = NativeWindow(0x10)
     window.activate()
     assert ("restore_window", 0x20) in fake.calls
+    assert ("set_foreground_window", 0x20) not in fake.calls
+
+
+def test_activate_foregrounds_non_minimized_root(fake: FakeWin32) -> None:
+    fake.windows[0x10].root = 0x20
+    window = NativeWindow(0x10)
+    window.activate()
+    assert ("restore_window", 0x20) not in fake.calls
     assert ("set_foreground_window", 0x20) in fake.calls
     assert fake.foreground == 0x20
+
+
+def test_activate_raises_when_restore_cannot_be_queued(
+    fake: FakeWin32, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake.windows[0x10].root = 0x20
+    fake.windows[0x20].is_minimized = True
+    monkeypatch.setattr(low_level, "restore_window", lambda _hwnd: False)
+    with pytest.raises(NativeWindowError, match="could not request restoring"):
+        NativeWindow(0x10).activate()
 
 
 def test_activate_is_a_no_op_when_already_foreground(fake: FakeWin32) -> None:
@@ -411,4 +495,16 @@ def test_activate_raises_when_windows_refuses_foreground(fake: FakeWin32) -> Non
 def test_activate_rejects_window_without_root(fake: FakeWin32) -> None:
     fake.windows[0x10].root = 0
     with pytest.raises(NativeWindowError, match="no top-level window"):
+        NativeWindow(0x10).activate()
+
+
+def test_activate_root_lookup_after_window_disappears_is_not_available(
+    fake: FakeWin32, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def vanish(_hwnd: int) -> int:
+        fake.windows[0x10].alive = False
+        return 0
+
+    monkeypatch.setattr(low_level, "root_window", vanish)
+    with pytest.raises(NativeWindowNotAvailableError):
         NativeWindow(0x10).activate()
