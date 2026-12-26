@@ -136,12 +136,11 @@ class Criteria:
     control_type: ControlType | None = None
     name: StringMatch | None = None
     automation_id: StringMatch | None = None
-    class_name: str | None = None
+    class_name: StringMatch | None = None
     help_text: StringMatch | None = None
-    aria_role: str | None = None
+    aria_role: StringMatch | None = None
     is_enabled: bool | None = None
     is_offscreen: bool | None = None
-    has_keyboard_focus: bool | None = None
     process_id: int | None = None
     native_window_handle: int | None = None
     found_index: int | None = None
@@ -189,18 +188,11 @@ class Criteria:
 
         :class:`Matches` (regex) is excluded -- it is post-filter only.
         """
-        result: list[tuple[PropertyId, str | Contains | IgnoreCase]] = []
-        for prop, value in self._string_constraints():
-            if not isinstance(value, Matches):
-                result.append((prop, value))
-        # Plain-str-only string properties.
-        for prop, value in (
-            (PropertyId.CLASS_NAME, self.class_name),
-            (PropertyId.ARIA_ROLE, self.aria_role),
-        ):
-            if value is not None:
-                result.append((prop, value))
-        return result
+        return [
+            (prop, value)
+            for prop, value in self._string_constraints()
+            if not isinstance(value, Matches)
+        ]
 
     def _string_constraints(self) -> list[tuple[PropertyId, StringMatch]]:
         """All non-None matchable string properties."""
@@ -208,7 +200,9 @@ class Criteria:
         for prop, value in (
             (PropertyId.NAME, self.name),
             (PropertyId.AUTOMATION_ID, self.automation_id),
+            (PropertyId.CLASS_NAME, self.class_name),
             (PropertyId.HELP_TEXT, self.help_text),
+            (PropertyId.ARIA_ROLE, self.aria_role),
         ):
             if value is not None:
                 result.append((prop, value))
@@ -236,7 +230,6 @@ class Criteria:
         for prop, value in (
             (PropertyId.IS_ENABLED, self.is_enabled),
             (PropertyId.IS_OFFSCREEN, self.is_offscreen),
-            (PropertyId.HAS_KEYBOARD_FOCUS, self.has_keyboard_focus),
         ):
             if value is not None:
                 result.append((prop, value))

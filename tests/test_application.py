@@ -10,7 +10,7 @@ import threading
 
 import pytest
 
-from juia import Application, ControlType, Locator, Window
+from juia import Application, ControlType, Locator, Matches, Window
 from juia._process import ProcessIdentity
 from juia.enums import PropertyId, TreeScope
 from juia.exceptions import (
@@ -96,6 +96,17 @@ def test_find_reads_live_pid_at_resolution(monkeypatch: pytest.MonkeyPatch) -> N
     assert element == {"root": True}
     assert scope is TreeScope.CHILDREN
     assert PropertyId.PROCESS_ID in _condition_properties(condition)
+
+
+def test_window_accepts_string_matcher_criteria(monkeypatch: pytest.MonkeyPatch) -> None:
+    uia = FakeUia(results=[{PropertyId.CLASS_NAME: "Chrome_WidgetWin_1"}])
+    patch_uia(monkeypatch, uia)
+
+    app = Application()
+    app.attach(111)
+    window = app.window(class_name=Matches(r"^Chrome_")).find(wait=WaitConfig(0.0))
+
+    assert window.class_name == "Chrome_WidgetWin_1"
 
 
 def test_reattach_retargets_the_same_locator(monkeypatch: pytest.MonkeyPatch) -> None:

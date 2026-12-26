@@ -177,12 +177,11 @@ class Locator[E: Element]:
         *,
         name: StringMatch | None = ...,
         automation_id: StringMatch | None = ...,
-        class_name: str | None = ...,
+        class_name: StringMatch | None = ...,
         help_text: StringMatch | None = ...,
-        aria_role: str | None = ...,
+        aria_role: StringMatch | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
-        has_keyboard_focus: bool | None = ...,
         process_id: int | None = ...,
         native_window_handle: int | None = ...,
         found_index: int | None = ...,
@@ -196,12 +195,11 @@ class Locator[E: Element]:
         *,
         name: StringMatch | None = ...,
         automation_id: StringMatch | None = ...,
-        class_name: str | None = ...,
+        class_name: StringMatch | None = ...,
         help_text: StringMatch | None = ...,
-        aria_role: str | None = ...,
+        aria_role: StringMatch | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
-        has_keyboard_focus: bool | None = ...,
         process_id: int | None = ...,
         native_window_handle: int | None = ...,
         found_index: int | None = ...,
@@ -215,12 +213,11 @@ class Locator[E: Element]:
         *,
         name: StringMatch | None = ...,
         automation_id: StringMatch | None = ...,
-        class_name: str | None = ...,
+        class_name: StringMatch | None = ...,
         help_text: StringMatch | None = ...,
-        aria_role: str | None = ...,
+        aria_role: StringMatch | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
-        has_keyboard_focus: bool | None = ...,
         process_id: int | None = ...,
         native_window_handle: int | None = ...,
         found_index: int | None = ...,
@@ -234,12 +231,11 @@ class Locator[E: Element]:
         *,
         name: StringMatch | None = ...,
         automation_id: StringMatch | None = ...,
-        class_name: str | None = ...,
+        class_name: StringMatch | None = ...,
         help_text: StringMatch | None = ...,
-        aria_role: str | None = ...,
+        aria_role: StringMatch | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
-        has_keyboard_focus: bool | None = ...,
         process_id: int | None = ...,
         native_window_handle: int | None = ...,
         found_index: int | None = ...,
@@ -253,12 +249,11 @@ class Locator[E: Element]:
         *,
         name: StringMatch | None = ...,
         automation_id: StringMatch | None = ...,
-        class_name: str | None = ...,
+        class_name: StringMatch | None = ...,
         help_text: StringMatch | None = ...,
-        aria_role: str | None = ...,
+        aria_role: StringMatch | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
-        has_keyboard_focus: bool | None = ...,
         process_id: int | None = ...,
         native_window_handle: int | None = ...,
         found_index: int | None = ...,
@@ -272,12 +267,11 @@ class Locator[E: Element]:
         *,
         name: StringMatch | None = ...,
         automation_id: StringMatch | None = ...,
-        class_name: str | None = ...,
+        class_name: StringMatch | None = ...,
         help_text: StringMatch | None = ...,
-        aria_role: str | None = ...,
+        aria_role: StringMatch | None = ...,
         is_enabled: bool | None = ...,
         is_offscreen: bool | None = ...,
-        has_keyboard_focus: bool | None = ...,
         process_id: int | None = ...,
         native_window_handle: int | None = ...,
         found_index: int | None = ...,
@@ -290,12 +284,11 @@ class Locator[E: Element]:
         *,
         name: StringMatch | None = None,
         automation_id: StringMatch | None = None,
-        class_name: str | None = None,
+        class_name: StringMatch | None = None,
         help_text: StringMatch | None = None,
-        aria_role: str | None = None,
+        aria_role: StringMatch | None = None,
         is_enabled: bool | None = None,
         is_offscreen: bool | None = None,
-        has_keyboard_focus: bool | None = None,
         process_id: int | None = None,
         native_window_handle: int | None = None,
         found_index: int | None = None,
@@ -303,14 +296,14 @@ class Locator[E: Element]:
     ) -> Locator[Element]:
         """Return a child :class:`Locator` (a spec; performs no COM work).
 
-        String properties ``name``, ``automation_id``, and ``help_text`` accept a
-        bare ``str`` (exact, native), :class:`Contains` (substring, native on
-        Win10 1809+), :class:`IgnoreCase` (case-insensitive exact, native), or
-        :class:`Matches` (regex, post-filter). ``class_name`` and ``aria_role``
-        accept a bare ``str`` only (exact, native). Boolean and integer properties
-        accept plain values (native exact). ``found_index`` selects a match by
-        Python-style index (negative counts from the end, e.g. ``-1`` is the last)
-        after all property filtering. All constraints are combined with AND.
+        String properties ``name``, ``automation_id``, ``class_name``,
+        ``help_text``, and ``aria_role`` accept a bare ``str`` (exact, native),
+        :class:`Contains` (substring, native on Win10 1809+),
+        :class:`IgnoreCase` (case-insensitive exact, native), or :class:`Matches`
+        (regex, post-filter). Boolean and integer properties accept plain values
+        (native exact). ``found_index`` selects a match by Python-style index
+        (negative counts from the end, e.g. ``-1`` is the last) after all property
+        filtering. All property constraints are combined with AND.
 
         Resolve the returned locator with :meth:`find` / :meth:`find_all`.
         """
@@ -325,7 +318,6 @@ class Locator[E: Element]:
             aria_role=aria_role,
             is_enabled=is_enabled,
             is_offscreen=is_offscreen,
-            has_keyboard_focus=has_keyboard_focus,
             process_id=process_id,
             native_window_handle=native_window_handle,
             found_index=found_index,

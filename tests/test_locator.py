@@ -116,6 +116,24 @@ def test_find_all_applies_automation_id_post_filter() -> None:
     assert [e.automation_id for e in elements] == ["saveBtn"]
 
 
+def test_find_all_applies_class_name_and_aria_role_post_filters() -> None:
+    uia = FakeUia(
+        results=[
+            {PropertyId.CLASS_NAME: "WindowsForms10.BUTTON.app", PropertyId.ARIA_ROLE: "button"},
+            {PropertyId.CLASS_NAME: "WindowsForms10.BUTTON.app", PropertyId.ARIA_ROLE: "link"},
+            {PropertyId.CLASS_NAME: "Button", PropertyId.ARIA_ROLE: "button"},
+        ],
+    )
+    elements = _locator(
+        uia,
+        class_name=Matches(r"^WindowsForms10\."),
+        aria_role=Matches(r"^button$"),
+    ).find_all()
+    assert len(elements) == 1
+    assert elements[0].class_name == "WindowsForms10.BUTTON.app"
+    assert elements[0].aria_role == "button"
+
+
 # -- found_index -------------------------------------------------------------
 
 

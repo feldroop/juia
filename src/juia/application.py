@@ -248,17 +248,16 @@ class Application:
         *,
         name: StringMatch | None = None,
         automation_id: StringMatch | None = None,
-        class_name: str | None = None,
-        help_text: StringMatch | None = None,
-        aria_role: str | None = None,
+        class_name: StringMatch | None = None,
         is_enabled: bool | None = None,
         is_offscreen: bool | None = None,
-        has_keyboard_focus: bool | None = None,
         native_window_handle: int | None = None,
         found_index: int | None = None,
     ) -> Locator[Window]:
         """A locator for one of the app's top-level windows.
 
+        Accepts the window-relevant criteria: string properties take
+        :data:`~juia.conditions.StringMatch`, booleans and the HWND are exact.
         Performs no COM work until resolved. The current pid is ANDed into the
         criteria at every resolution, so re-attaching re-targets it; resolving
         while unattached raises
@@ -269,11 +268,8 @@ class Application:
             name=name,
             automation_id=automation_id,
             class_name=class_name,
-            help_text=help_text,
-            aria_role=aria_role,
             is_enabled=is_enabled,
             is_offscreen=is_offscreen,
-            has_keyboard_focus=has_keyboard_focus,
             native_window_handle=native_window_handle,
             found_index=found_index,
         )

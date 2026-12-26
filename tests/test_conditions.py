@@ -72,8 +72,7 @@ def test_automation_id_accepts_contains_and_ignore_case() -> None:
     ]
 
 
-def test_class_name_is_str_only() -> None:
-    """class_name is str-only."""
+def test_bare_str_class_name_uses_property_condition() -> None:
     uia = FakeUia()
     result = Criteria(class_name="myclass").to_native(uia)
     assert result == ("prop", (PropertyId.CLASS_NAME, "myclass"))
@@ -173,8 +172,7 @@ def test_native_window_handle_is_native() -> None:
     assert (PropertyId.NATIVE_WINDOW_HANDLE, 12345) in uia.property_calls
 
 
-def test_aria_role_is_str_only() -> None:
-    """aria_role accepts a bare str only."""
+def test_bare_str_aria_role_uses_property_condition() -> None:
     uia = FakeUia()
     result = Criteria(aria_role="button").to_native(uia)
     assert result == ("prop", (PropertyId.ARIA_ROLE, "button"))
@@ -258,48 +256,96 @@ def test_string_properties_accept_bare_str() -> None:
         automation_id="A",
         class_name="C",
         help_text="H",
+        aria_role="R",
     )
     criteria.to_native(uia)
     assert (PropertyId.NAME, "N") in uia.property_calls
     assert (PropertyId.AUTOMATION_ID, "A") in uia.property_calls
     assert (PropertyId.CLASS_NAME, "C") in uia.property_calls
     assert (PropertyId.HELP_TEXT, "H") in uia.property_calls
+    assert (PropertyId.ARIA_ROLE, "R") in uia.property_calls
 
 
-def test_matchable_string_properties_accept_contains() -> None:
+def test_string_properties_accept_contains() -> None:
     uia = FakeUia()
     criteria = Criteria(
         name=Contains("N"),
         automation_id=Contains("A"),
+        class_name=Contains("C"),
         help_text=Contains("H"),
+        aria_role=Contains("R"),
     )
     criteria.to_native(uia)
     props_in_ex = [call[0] for call in uia.property_ex_calls]
-    assert PropertyId.NAME in props_in_ex
-    assert PropertyId.AUTOMATION_ID in props_in_ex
-    assert PropertyId.HELP_TEXT in props_in_ex
+    for prop in (
+        PropertyId.NAME,
+        PropertyId.AUTOMATION_ID,
+        PropertyId.CLASS_NAME,
+        PropertyId.HELP_TEXT,
+        PropertyId.ARIA_ROLE,
+    ):
+        assert prop in props_in_ex
 
 
-def test_matchable_string_properties_accept_ignore_case() -> None:
+def test_string_properties_accept_ignore_case() -> None:
     uia = FakeUia()
     criteria = Criteria(
         name=IgnoreCase("N"),
         automation_id=IgnoreCase("A"),
+        class_name=IgnoreCase("C"),
         help_text=IgnoreCase("H"),
+        aria_role=IgnoreCase("R"),
     )
     criteria.to_native(uia)
     for _prop, _value, flags in uia.property_ex_calls:
         assert flags == PropertyConditionFlags.IGNORE_CASE
     props_in_ex = [call[0] for call in uia.property_ex_calls]
-    assert PropertyId.NAME in props_in_ex
-    assert PropertyId.AUTOMATION_ID in props_in_ex
-    assert PropertyId.HELP_TEXT in props_in_ex
+    for prop in (
+        PropertyId.NAME,
+        PropertyId.AUTOMATION_ID,
+        PropertyId.CLASS_NAME,
+        PropertyId.HELP_TEXT,
+        PropertyId.ARIA_ROLE,
+    ):
+        assert prop in props_in_ex
 
 
-def test_matchable_string_properties_accept_matches() -> None:
+def test_string_properties_accept_matches() -> None:
     criteria = Criteria(
         name=Matches("N"),
         automation_id=Matches("A"),
+        class_name=Matches("C"),
         help_text=Matches("H"),
+        aria_role=Matches("R"),
     )
     assert criteria.needs_post_filter is True
+
+
+def test_class_name_and_aria_role_matches_use_post_filter() -> None:
+    criteria = Criteria(
+        class_name=Matches(r"^WindowsForms10\."),
+        aria_role=Matches(r"^menu(?:item)?$"),
+    )
+    reader = _reader(
+        **{
+            str(PropertyId.CLASS_NAME): "WindowsForms10.BUTTON.app",
+            str(PropertyId.ARIA_ROLE): "menuitem",
+        }
+    )
+    assert criteria.matches(reader) is True
+
+    wrong_class = _reader(
+        **{
+            str(PropertyId.CLASS_NAME): "Button",
+            str(PropertyId.ARIA_ROLE): "menuitem",
+        }
+    )
+    assert criteria.matches(wrong_class) is False
+
+    wrong_role = _reader(
+        **{
+            str(PropertyId.CLASS_NAME): "WindowsForms10.BUTTON.app",
+            str(PropertyId.ARIA_ROLE): "button",
+        }
+    )
+    assert criteria.matches(wrong_role) is False
