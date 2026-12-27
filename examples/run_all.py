@@ -3,7 +3,9 @@
 Each example runs in its own process, one at a time: they drive a real Edge
 window and physical input needs that window in the foreground, so running them
 concurrently would make them interfere with each other. One warm Edge host is
-started up front so ``launch_edge`` examples skip the slow cold start.
+started up front; ``launch_edge`` examples load their page as a tab in that
+host's single window, so they skip the slow cold start and no extra Edge window
+appears.
 
 Run it with the project's environment::
 

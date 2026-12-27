@@ -80,8 +80,8 @@ def edge_window(title: str = EDGE_PAGE_TITLE) -> Locator[Window]:
     )
 
 
-def _edge_arguments(page: str, profile: str) -> list[str]:
-    """Command-line arguments for an isolated Edge instance showing ``page``."""
+def _edge_arguments(page: str, profile: str, *, new_window: bool = True) -> list[str]:
+    """Command-line arguments for an Edge instance showing ``page``."""
     return [
         f"--user-data-dir={profile}",
         "--no-first-run",
@@ -93,7 +93,7 @@ def _edge_arguments(page: str, profile: str) -> list[str]:
         # A fully covered window is treated as hidden, hiding its web
         # content from UIA; examples often run behind the terminal.
         "--disable-features=CalculateNativeWinOcclusion",
-        "--new-window",
+        *(["--new-window"] if new_window else []),
         page,
     ]
 
@@ -120,10 +120,15 @@ def _edge_process(
     page: str,
     *,
     prefix: str,
-    title: str,
+    close_title: str | None,
     app: Application | None = None,
 ) -> Generator[tuple[Application, str]]:
-    """Run Edge in a throwaway profile and close it on exit; yield app and profile."""
+    """Run Edge in a throwaway profile and close it on exit; yield app and profile.
+
+    When ``close_title`` is given, the window with that title is closed through
+    the UIA Window pattern first; the application close is always the fallback.
+    Pass ``None`` when the window title is not known (it follows the active tab).
+    """
     with tempfile.TemporaryDirectory(prefix=prefix, ignore_cleanup_errors=True) as profile:
         target = Application() if app is None else app
         target.start(find_edge(), *_edge_arguments(page, profile))
@@ -131,7 +136,8 @@ def _edge_process(
             yield target, profile
         finally:
             try:
-                _close_window(title)
+                if close_title is not None:
+                    _close_window(close_title)
             finally:
                 if target.is_running():
                     target.close(timeout=20.0)
@@ -139,12 +145,14 @@ def _edge_process(
 
 @contextmanager
 def launch_edge(page: str, *, title: str = EDGE_PAGE_TITLE) -> Generator[None]:
-    """Show ``page`` in an isolated Edge window for the duration of the block.
+    """Show ``page`` in an Edge window for the duration of the block.
 
     Standalone runs launch a throwaway Edge instance with its own profile and
     terminate it on exit. Under ``run_all.py``, ``EDGE_WARM_PROFILE_ENV`` points
-    at a warm host instance, so the window opens in the already-running browser;
-    the host (and its windows) close when ``run_all`` finishes.
+    at a warm host instance; ``page`` opens as a new tab in that host's existing
+    window instead of in a separate window, and the host closes everything when
+    ``run_all`` finishes. The page's ``title`` stays distinct: the window title
+    follows the active tab, so matching on it proves the new page is active.
 
     Uses a ``data:`` URL, so it needs no network access and does not touch the
     user's real browser profile. Use in a ``with`` block::
@@ -155,23 +163,28 @@ def launch_edge(page: str, *, title: str = EDGE_PAGE_TITLE) -> Generator[None]:
     """
     warm_profile = os.environ.get(EDGE_WARM_PROFILE_ENV)
     if warm_profile:
-        # The launcher hands the URL to the warm host and exits; it is not the
-        # browser process, so there is no Application handle to retain.
-        subprocess.run([find_edge(), *_edge_arguments(page, warm_profile)], check=False)
-        try:
-            yield
-        finally:
-            _close_window(title)
+        # No --new-window: the launcher hands the URL to the warm host, which
+        # opens it as a tab in the existing window and exits. There is no
+        # browser process to retain and no window to close on exit.
+        subprocess.run(
+            [find_edge(), *_edge_arguments(page, warm_profile, new_window=False)],
+            check=False,
+        )
+        yield
         return
-    with _edge_process(page, prefix="juia-example-", title=title):
+    with _edge_process(page, prefix="juia-example-", close_title=title):
         yield
 
 
 @contextmanager
 def warm_edge_host() -> Generator[str]:
-    """Run one shared Edge instance for the examples; yield its profile path."""
+    """Run one shared Edge instance for the examples; yield its profile path.
+
+    Examples open tabs in its window; the title changes with the active tab, so
+    cleanup closes the application rather than a window matched by title.
+    """
     host_page = f"data:text/html,<title>{EDGE_HOST_TITLE}</title>host"
-    with _edge_process(host_page, prefix="juia-example-host-", title=EDGE_HOST_TITLE) as (
+    with _edge_process(host_page, prefix="juia-example-host-", close_title=None) as (
         _,
         profile,
     ):
@@ -192,7 +205,7 @@ def start_edge_app(
     against ``app`` (such as a POM's class attributes) resolve against this
     launch. The app is closed on exit, escalating to ``kill`` if needed.
     """
-    with _edge_process(page, prefix="juia-edge-app-", title=title, app=app):
+    with _edge_process(page, prefix="juia-edge-app-", close_title=title, app=app):
         yield edge_window(title).find(wait=EDGE_STARTUP_WAIT)
 
 
