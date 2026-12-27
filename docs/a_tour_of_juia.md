@@ -1,4 +1,4 @@
-# Feature Set
+# A Tour of `juia`
 
 A brief tour of `juia` to help discover its features. The API documentation
 covers the details.

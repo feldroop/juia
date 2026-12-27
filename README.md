@@ -7,8 +7,8 @@ It aims to be a modern successor to
 Other inspirations are [`FlaUI`](https://github.com/FlaUI/FlaUI) and 
 [`playwright`](https://playwright.dev/).
 
-Please consult the [feature set](docs/feature_set.md) docs for the current state of the library,
-and the [roadmap](docs/roadmap.md) for upcoming features.
+Please take [a tour of juia](docs/a_tour_of_juia.md) to learn about the library,
+and consult the [roadmap](docs/roadmap.md) for upcoming features.
 
 > [!WARNING]
 > `juia` is currently in an early proof-of-concept stage.
