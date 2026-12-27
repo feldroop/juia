@@ -125,11 +125,11 @@ def make_observable() -> None:
     waits.poll = WaitConfig(timeout=_OBSERVABLE_TIMEOUT)
 
     highlight.enabled = True
-    delays.pre_read = 0.2
-    delays.pre_action = 0.8
-    delays.app_start = 1.0
-    delays.window_open = 0.8
-    delays.window_close = 0.8
+    delays.pre_read = 0.3
+    delays.pre_action = 1.0
+    delays.app_start = 0.5
+    delays.window_open = 1.0
+    delays.window_close = 0.5
 
 
 def reset() -> None:

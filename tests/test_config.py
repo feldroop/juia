@@ -29,11 +29,11 @@ def test_make_observable_sets_highlight_delays_and_ten_second_waits() -> None:
     config.make_observable()
 
     assert config.highlight.enabled is True
-    assert config.delays.pre_read == 0.2
-    assert config.delays.pre_action == 0.8
-    assert config.delays.app_start == 1.0
-    assert config.delays.window_open == 0.8
-    assert config.delays.window_close == 0.8
+    assert config.delays.pre_read == 0.3
+    assert config.delays.pre_action == 1.0
+    assert config.delays.app_start == 0.5
+    assert config.delays.window_open == 1.0
+    assert config.delays.window_close == 0.5
 
     assert config.waits.find == WaitConfig(timeout=10.0)
     assert config.waits.expect == WaitConfig(timeout=10.0)
