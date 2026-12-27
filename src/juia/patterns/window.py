@@ -3,6 +3,7 @@
 import logging
 from typing import TYPE_CHECKING
 
+from juia import _observe, config
 from juia._com.errors import com_call
 
 if TYPE_CHECKING:
@@ -22,7 +23,9 @@ class WindowPattern:
     def close(self) -> None:
         """Close the window."""
         _log.debug("%s close()", self._element)
+        _observe.before_pattern_action(self._element)
         com_call(
             self._native_pattern.Close,
             context=f"while closing {self._element!r}",
         )
+        _observe.pause(config.delays.window_close)

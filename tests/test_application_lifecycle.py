@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, ClassVar
 import pytest
 
 import juia.application as app_module
-from juia import Application
+from juia import Application, _observe, config
 from juia._process import ProcessIdentity, ProcessInfo
 from juia.exceptions import (
     ApplicationNotAttachedError,
@@ -403,6 +403,17 @@ def test_start_launches_and_attaches(backend: FakeProcessBackend) -> None:
     assert app.is_running() is True
     # The retained child answered; the Win32-by-pid fallback was never consulted.
     assert backend.liveness_calls == []
+
+
+@pytest.mark.usefixtures("backend", "fake_popen_cls")
+def test_start_applies_app_start_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    config.delays.app_start = 1.5
+    pauses: list[float] = []
+    monkeypatch.setattr(_observe, "pause", pauses.append)
+
+    Application().start("myapp.exe")
+
+    assert pauses == [1.5]
 
 
 def test_start_wraps_launch_failures(monkeypatch: pytest.MonkeyPatch) -> None:

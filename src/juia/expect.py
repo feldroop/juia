@@ -11,6 +11,7 @@ Failures raise :class:`~juia.exceptions.ExpectationError`, an
 import logging
 from typing import TYPE_CHECKING
 
+from juia import config
 from juia.conditions import StringMatch, string_matches
 from juia.element import Element
 from juia.enums import PropertyId
@@ -21,7 +22,7 @@ from juia.exceptions import (
     ScreenshotExpectationError,
     _raise_with_context,
 )
-from juia.timing import PollResult, WaitConfig, _poll, _resolve_wait_config, defaults
+from juia.timing import PollResult, WaitConfig, _poll, _resolve_wait_config
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -37,7 +38,7 @@ def expect[E: Element](target: E | Locator[E], message: str | None = None) -> El
     """Return an expectation helper for a live element or a locator.
 
     Creating the helper performs no COM work and resolves no locator. A locator
-    is resolved on the first assertion with ``find()`` and ``timing.defaults.find``,
+    is resolved on the first assertion with ``find()`` and ``config.waits.find``,
     then the resolved element is reused for the lifetime of this helper. The
     expectation never resolves the locator again, so a stale element raises
     :class:`~juia.exceptions.ElementNotAvailableError` instead of being replaced.
@@ -50,8 +51,8 @@ class ElementExpectation[E: Element]:
     """Auto-retrying assertions on one live element.
 
     Every assertion takes a keyword-only ``wait``; when omitted, non-screenshot
-    assertions use :attr:`~juia.timing.defaults.expect` and screenshot
-    assertions use :attr:`~juia.timing.defaults.expect_screenshot`. Polling reads the
+    assertions use :attr:`~juia.config.waits.expect` and screenshot
+    assertions use :attr:`~juia.config.waits.expect_screenshot`. Polling reads the
     property live on each attempt, and property-access exceptions propagate
     unchanged. A failed assertion raises :class:`ExpectationError` with the
     expected condition, the last observed value, and the timeout.
@@ -127,8 +128,8 @@ class ElementExpectation[E: Element]:
         actual_label: str,
         wait: WaitConfig | None,
     ) -> None:
-        element, config, result = self._poll_assertion(
-            read, is_satisfied, expected=expected, default=defaults.expect, wait=wait
+        element, wait_config, result = self._poll_assertion(
+            read, is_satisfied, expected=expected, default=config.waits.expect, wait=wait
         )
         if result.satisfied:
             return
@@ -136,7 +137,7 @@ class ElementExpectation[E: Element]:
             self._failure_message(
                 element,
                 expected,
-                config,
+                wait_config,
                 f"; last {actual_label}={result.value!r}.",
             )
         )
@@ -300,11 +301,11 @@ class ElementExpectation[E: Element]:
             matches = _screenshots_match(reference, actual)
             return not matches if negated else matches
 
-        element, config, result = self._poll_assertion(
+        element, wait_config, result = self._poll_assertion(
             capture,
             is_satisfied,
             expected=expected,
-            default=defaults.expect_screenshot,
+            default=config.waits.expect_screenshot,
             wait=wait,
         )
         if result.satisfied:
@@ -317,7 +318,7 @@ class ElementExpectation[E: Element]:
         else:
             detail = "; last screenshot differs from reference."
         raise ScreenshotExpectationError(
-            self._failure_message(element, expected, config, detail),
+            self._failure_message(element, expected, wait_config, detail),
             reference=reference,
             actual=actual,
         )

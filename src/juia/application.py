@@ -14,6 +14,7 @@ import threading
 from contextlib import suppress
 from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 
+from juia import _observe, config
 from juia import _process as _proc
 from juia._com import win32 as _win32
 from juia.conditions import Criteria
@@ -120,6 +121,7 @@ class Application:
                 ) from exc
             self._launched = popen
             self._identity = _proc.identity_after_start(popen.pid)
+        _observe.pause(config.delays.app_start)
         return self
 
     # -- State ---------------------------------------------------------------
@@ -188,6 +190,9 @@ class Application:
 
         No-op if the process is already gone or its pid was reused.
         """
+        self._kill_now()
+
+    def _kill_now(self) -> None:
         identity = self._require_identity()
         launched = self._current_launched()
         _log.debug("Killing process_id=%d", identity.pid)
@@ -225,6 +230,9 @@ class Application:
         Waits up to ``timeout``, then escalates to :meth:`kill` when
         ``kill_if_close_fails``. Returns ``True`` if it exited within the timeout.
         """
+        return self._close_now(timeout=timeout, kill_if_close_fails=kill_if_close_fails)
+
+    def _close_now(self, *, timeout: float, kill_if_close_fails: bool) -> bool:
         identity = self._require_identity()
         _log.debug("Closing process_id=%d", identity.pid)
         for hwnd in _win32.top_level_window_handles(identity.pid):
@@ -238,7 +246,7 @@ class Application:
             return True
         if not kill_if_close_fails:
             return False
-        self.kill()
+        self._kill_now()
         return False
 
     # -- Window scoping ------------------------------------------------------

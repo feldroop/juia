@@ -11,7 +11,7 @@ Run it with the project's environment::
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
 from common.edge_page_inventory import KEYBOARD_PAGE, KEYBOARD_PAGE_TITLE
-from juia import ControlType, Key, KeySequence, expect, keyboard
+from juia import ControlType, Key, KeySequence, config, expect, keyboard
 
 
 def main() -> None:
@@ -44,4 +44,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    config.make_observable()
     main()

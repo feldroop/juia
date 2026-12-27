@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from juia import PollResult, WaitConfig, WaitDefaults, poll, timing
+from juia import PollResult, WaitConfig, WaitDefaults, config, poll, timing
 from juia.timing import _resolve_wait_config
 
 
@@ -95,15 +95,15 @@ def test_wait_defaults_start_with_independent_default_configs() -> None:
     assert len({id(config) for config in configs}) == len(configs)
 
 
-def test_module_defaults_has_one_config_per_operation_family() -> None:
-    assert isinstance(timing.defaults, WaitDefaults)
+def test_config_waits_has_one_config_per_operation_family() -> None:
+    assert isinstance(config.waits, WaitDefaults)
     configs = (
-        timing.defaults.find,
-        timing.defaults.expect,
-        timing.defaults.expect_screenshot,
-        timing.defaults.poll,
+        config.waits.find,
+        config.waits.expect,
+        config.waits.expect_screenshot,
+        config.waits.poll,
     )
-    assert len({id(config) for config in configs}) == len(configs)
+    assert len({id(item) for item in configs}) == len(configs)
 
 
 def test_resolve_wait_config_uses_given_default_and_prefers_override() -> None:
@@ -312,7 +312,7 @@ def test_poll_returns_poll_result(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_poll_uses_defaults_poll_when_wait_is_omitted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "poll", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(config.waits, "poll", WaitConfig(0.0, 0.1))
     attempts = 0
 
     def produce() -> int:
@@ -328,7 +328,7 @@ def test_poll_uses_defaults_poll_when_wait_is_omitted(
 def test_poll_per_call_wait_overrides_defaults_poll(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "poll", WaitConfig(60.0, 0.1))
+    monkeypatch.setattr(config.waits, "poll", WaitConfig(60.0, 0.1))
     _use_clock(monkeypatch)
     values = iter([False, True])
     result = poll(lambda: next(values), bool, wait=WaitConfig(1.0, 0.1))

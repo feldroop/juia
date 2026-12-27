@@ -3,6 +3,7 @@
 import logging
 from typing import TYPE_CHECKING
 
+from juia import _observe
 from juia._com.errors import com_call
 
 if TYPE_CHECKING:
@@ -74,10 +75,12 @@ class RangeValuePattern:
     def set_value(self, value: float) -> None:
         """Set the value synchronously (clamped by the provider to the range)."""
         _log.debug("%s set range value = %r", self._element, value)
+        _observe.before_pattern_action(self._element)
         com_call(
             lambda: self._native_pattern.SetValue(value),
             context=f"while setting the range value of {self._element!r}",
         )
 
     def _read[T](self, func: Callable[[], T], name: str) -> T:
+        _observe.before_read(self._element)
         return com_call(func, context=f"while reading the {name} of {self._element!r}")

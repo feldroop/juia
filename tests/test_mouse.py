@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from juia import mouse
+from juia import config, mouse
 from juia._com import input as win_input
 from juia.geometry import Point
 from juia.mouse import MouseButton, WheelDirection
@@ -55,7 +55,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeInput:
     fake = FakeInput()
     monkeypatch.setattr(mouse, "_input", fake)
     # No real sleeps, and reset the module's per-button click memory each test.
-    monkeypatch.setattr(mouse, "after_input_delay", 0.0)
+    monkeypatch.setattr(config.mouse, "after_input_delay", 0.0)
     monkeypatch.setattr(mouse, "_last_click_time", {})
     monkeypatch.setattr(mouse, "_last_click_pos", {})
     return fake
@@ -84,7 +84,7 @@ def test_move_retries_once_when_cursor_did_not_land(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(fake, "set_cursor_pos", flaky_set)
     monkeypatch.setattr(mouse, "_input", fake)
-    monkeypatch.setattr(mouse, "after_input_delay", 0.0)
+    monkeypatch.setattr(config.mouse, "after_input_delay", 0.0)
 
     mouse.move(Point(5, 6))
     assert fake.set_calls == [(5, 6), (5, 6)]  # exactly one retry
@@ -122,7 +122,7 @@ def test_double_click_sends_four_events_in_one_batch(fake: FakeInput) -> None:
 def test_buttons_swapped_maps_left_to_right(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = FakeInput(swapped=True)
     monkeypatch.setattr(mouse, "_input", fake)
-    monkeypatch.setattr(mouse, "after_input_delay", 0.0)
+    monkeypatch.setattr(config.mouse, "after_input_delay", 0.0)
     monkeypatch.setattr(mouse, "_last_click_time", {})
     monkeypatch.setattr(mouse, "_last_click_pos", {})
 
@@ -191,8 +191,8 @@ def test_hover_travels_in_interpolated_steps(
     fake: FakeInput, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _no_real_sleeps(monkeypatch)
-    monkeypatch.setattr(mouse, "move_pixels_per_step", 10.0)
-    monkeypatch.setattr(mouse, "move_pixels_per_millisecond", 0.5)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_step", 10.0)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_millisecond", 0.5)
 
     fake.cursor = (0, 0)
     mouse.hover(Point(100, 0))
@@ -209,8 +209,8 @@ def test_hover_positions_are_linear_between_start_and_end(
     fake: FakeInput, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _no_real_sleeps(monkeypatch)
-    monkeypatch.setattr(mouse, "move_pixels_per_step", 25.0)
-    monkeypatch.setattr(mouse, "move_pixels_per_millisecond", 1000.0)  # fast
+    monkeypatch.setattr(config.mouse, "move_pixels_per_step", 25.0)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_millisecond", 1000.0)  # fast
 
     fake.cursor = (0, 0)
     mouse.hover(Point(100, 50))
@@ -223,8 +223,8 @@ def test_hover_paces_each_step_by_the_speed_tunable(
     fake: FakeInput, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sleeps = _no_real_sleeps(monkeypatch)
-    monkeypatch.setattr(mouse, "move_pixels_per_step", 10.0)
-    monkeypatch.setattr(mouse, "move_pixels_per_millisecond", 0.5)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_step", 10.0)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_millisecond", 0.5)
 
     fake.cursor = (0, 0)
     mouse.hover(Point(100, 0))
@@ -237,8 +237,8 @@ def test_hover_collapses_to_single_jump_when_speed_disabled(
     fake: FakeInput, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _no_real_sleeps(monkeypatch)
-    monkeypatch.setattr(mouse, "move_pixels_per_step", 10.0)
-    monkeypatch.setattr(mouse, "move_pixels_per_millisecond", 0.0)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_step", 10.0)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_millisecond", 0.0)
 
     fake.cursor = (0, 0)
     mouse.hover(Point(500, 500))
@@ -259,8 +259,8 @@ def test_short_hover_takes_at_least_one_step(
     fake: FakeInput, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _no_real_sleeps(monkeypatch)
-    monkeypatch.setattr(mouse, "move_pixels_per_step", 100.0)
-    monkeypatch.setattr(mouse, "move_pixels_per_millisecond", 0.5)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_step", 100.0)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_millisecond", 0.5)
 
     fake.cursor = (0, 0)
     mouse.hover(Point(5, 0))
@@ -276,8 +276,8 @@ def test_drag_presses_travels_and_releases_in_order(
     fake: FakeInput, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _no_real_sleeps(monkeypatch)
-    monkeypatch.setattr(mouse, "move_pixels_per_step", 20.0)
-    monkeypatch.setattr(mouse, "move_pixels_per_millisecond", 0.5)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_step", 20.0)
+    monkeypatch.setattr(config.mouse, "move_pixels_per_millisecond", 0.5)
 
     fake.cursor = (900, 900)
     mouse.drag(Point(0, 0), Point(60, 0))
@@ -313,7 +313,7 @@ def test_drag_same_point_presses_and_releases_without_moves(
 def test_drag_honours_swapped_buttons(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = FakeInput(swapped=True)
     monkeypatch.setattr(mouse, "_input", fake)
-    monkeypatch.setattr(mouse, "after_input_delay", 0.0)
+    monkeypatch.setattr(config.mouse, "after_input_delay", 0.0)
     monkeypatch.setattr(mouse, "_last_click_time", {})
     monkeypatch.setattr(mouse, "_last_click_pos", {})
     _no_real_sleeps(monkeypatch)

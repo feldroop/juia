@@ -2,7 +2,7 @@
 
 import logging
 
-from juia import draw, keyboard, mouse, win32
+from juia import config, draw, keyboard, mouse, win32
 from juia._com.dpi import enable_process_dpi_awareness
 from juia._properties import (
     collect_properties,
@@ -136,6 +136,7 @@ __all__ = [
     "Window",
     "collect_properties",
     "collect_subtree",
+    "config",
     "draw",
     "expect",
     "format_property_name",

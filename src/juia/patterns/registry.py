@@ -6,6 +6,7 @@ and creates pattern capability objects on demand.
 
 from typing import TYPE_CHECKING
 
+from juia import _observe
 from juia.enums import PatternId
 from juia.exceptions import (
     JuiaError,
@@ -71,6 +72,7 @@ class Patterns:
         Wraps ``IUIAutomation::PollForPotentialSupportedPatterns``. Custom
         pattern ids (not in :class:`~juia.enums.PatternId`) are filtered out.
         """
+        _observe.before_read(self._element)
         try:
             return self._uia.get_supported_patterns(self._native_element)
         except JuiaError as exc:

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
 from common.edge_page_inventory import SCREENSHOT_PAGE, SCREENSHOT_PAGE_TITLE
-from juia import ControlType
+from juia import ControlType, config
 
 OUTPUT_DIR = Path("screenshots")
 
@@ -48,4 +48,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    config.make_observable()
     main()

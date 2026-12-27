@@ -153,13 +153,13 @@ window_element.as_locator().child(ControlType.BUTTON, name="OK").find().invoke()
 ## Waiting and expectations
 
 Polling uses `WaitConfig(timeout, interval, settle)`; `wait=` overrides
-`timing.defaults` (`find`, `expect`, `poll`) for one call.
+`config.waits` (`find`, `expect`, `expect_screenshot`, `poll`) for one call.
 
 ```python
-from juia import WaitConfig, timing
+from juia import WaitConfig, config
 
-timing.defaults.find = WaitConfig(timeout=15)
-timing.defaults.expect = WaitConfig(timeout=3)
+config.waits.find = WaitConfig(timeout=15)
+config.waits.expect = WaitConfig(timeout=3)
 ```
 
 `expect(target, message=None)` polls assertions on a live element or a locator,
@@ -185,9 +185,10 @@ For arbitrary checks, `poll(produce, is_satisfied)` returns
 `details()` dumps one element; `print_subtree()` and `collect_subtree()` inspect
 the live tree. `take_screenshot()` captures an element as a Pillow image, while
 `draw_bounding_rectangle()` and `draw_click_point()` highlight it for debugging.
+`config.make_observable()` enables the watchable highlight-and-pacing preset (`config.reset()` restores the defaults).
 
 ```python
-from juia import Color
+from juia import Color, config
 
 button = window.child(ControlType.BUTTON, name="OK").find()
 print(button.details())
@@ -196,6 +197,7 @@ button.draw_click_point(Color.BLUE)
 
 window.find().print_subtree(max_depth=3)
 window.find().take_screenshot().save("myapp.png")
+config.make_observable()
 ```
 
 ## Native Win32 escape hatch

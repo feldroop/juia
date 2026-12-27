@@ -4,6 +4,7 @@ import logging
 from enum import IntEnum
 from typing import TYPE_CHECKING
 
+from juia import _observe
 from juia._com.errors import com_call
 
 if TYPE_CHECKING:
@@ -30,6 +31,7 @@ class TogglePattern:
 
     @property
     def toggle_state(self) -> ToggleState:
+        _observe.before_read(self._element)
         state = ToggleState(
             int(
                 com_call(
@@ -44,4 +46,5 @@ class TogglePattern:
     def toggle(self) -> None:
         """Cycle the control to its next toggle state."""
         _log.debug("%s toggle()", self._element)
+        _observe.before_pattern_action(self._element)
         com_call(self._native_pattern.Toggle, context=f"while toggling {self._element!r}")

@@ -10,7 +10,7 @@ Run it with the project's environment::
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
 from common.edge_page_inventory import TREE_PAGE, TREE_PAGE_TITLE
-from juia import ControlType
+from juia import ControlType, config
 
 
 def main() -> None:
@@ -31,4 +31,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    config.make_observable()
     main()

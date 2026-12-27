@@ -11,7 +11,7 @@ Run it with the project's environment::
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge
 from common.edge_page_inventory import EXPECT_PAGE, EXPECT_PAGE_TITLE
-from juia import ControlType, WaitConfig, expect
+from juia import ControlType, WaitConfig, config, expect
 
 
 def main() -> None:
@@ -34,4 +34,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    config.make_observable()
     main()

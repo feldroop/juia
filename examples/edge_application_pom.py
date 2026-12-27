@@ -11,7 +11,7 @@ Run it with the project's environment::
 
 from common.edge import edge_window_pattern, start_edge_app, uia_process_ids_visible
 from common.edge_page_inventory import POM_PAGE, POM_PAGE_TITLE
-from juia import Application, Contains, ControlType, expect
+from juia import Application, Contains, ControlType, config, expect
 
 #: The single mutable piece: one handle for the logical Edge application.
 #: Declaring it and the POM performs no COM work.
@@ -67,4 +67,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    config.make_observable()
     main()

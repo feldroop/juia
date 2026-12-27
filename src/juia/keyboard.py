@@ -22,6 +22,7 @@ the full rationale):
   they need to; :meth:`Element.enter` does it for the element-typing case.
 * Two timing knobs: per-keystroke ``pause`` (pacing, default 0.0) and a
   per-call ``after_input_delay`` drain (default 0.05s, mirrors the mouse side).
+  Their process-wide defaults live on :attr:`juia.config.keyboard`.
 """
 
 import logging
@@ -30,6 +31,7 @@ from contextlib import contextmanager
 from enum import IntEnum
 from typing import TYPE_CHECKING
 
+from juia import _observe, config
 from juia._com import input as _input
 
 _log = logging.getLogger(__name__)
@@ -274,24 +276,14 @@ class Key(IntEnum):
     OEM_CLEAR = 0xFE
 
 
-#: Seconds to wait between each keystroke within a sequence (pacing). Default
-#: off (0.0); set higher only when an app genuinely needs slow typing.
-default_pause: float = 0.0
-
-#: Seconds to wait after an action for the OS input queue to be processed.
-#: Mirrors the mouse side's ``after_input_delay`` and FlaUI's
-#: ``Wait.UntilInputIsProcessed``. Bounded and adjustable; set to ``0.0`` to
-#: disable.
-after_input_delay: float = 0.05
-
 #: Surrogate-range start; chars at/above this use the ``KEYEVENTF_UNICODE``
 #: path unconditionally (VkKeyScan cannot translate them).
 _UNICODE_FALLBACK_FLOOR = 0xFE
 
 
 def _settle() -> None:
-    if after_input_delay > 0:
-        time.sleep(after_input_delay)
+    if config.keyboard.after_input_delay > 0:
+        time.sleep(config.keyboard.after_input_delay)
 
 
 def _pace(pause: float) -> None:
@@ -299,34 +291,43 @@ def _pace(pause: float) -> None:
         time.sleep(pause)
 
 
+def _effective_pause(pause: float | None) -> float:
+    return config.keyboard.default_pause if pause is None else pause
+
+
 # -- Single-key primitives ---------------------------------------------------
 
 
 def press(key: Key) -> None:
     """Press (and hold) ``key``. No focus, no drain (mid-sequence primitive)."""
+    _observe.before_physical_action()
     _input.send_keyboard_events([_input._keyboard_input(int(key))])
 
 
 def release(key: Key) -> None:
     """Release ``key``. No focus, no drain (mid-sequence primitive)."""
+    _observe.before_physical_action()
     _input.send_keyboard_events([_input._keyboard_input(int(key), flags=_input.KEYEVENTF_KEYUP)])
 
 
-def tap(key: Key, *, pause: float = default_pause) -> None:
+def tap(key: Key, *, pause: float | None = None) -> None:
     """Press and release ``key`` once, as one atomic batch, then drain.
 
     ``pause`` here is not used for pacing (a tap is a single keystroke) but is
-    accepted for API symmetry; it is applied *before* the drain.
+    accepted for API symmetry; it is applied *before* the drain. When omitted,
+    ``config.keyboard.default_pause`` is used.
     """
+    effective_pause = _effective_pause(pause)
     vk = int(key)
-    _log.debug("keyboard tap key=%s pause=%s", key.name, pause)
+    _log.debug("keyboard tap key=%s pause=%s", key.name, effective_pause)
+    _observe.before_physical_action()
     _input.send_keyboard_events(
         [
             _input._keyboard_input(vk),
             _input._keyboard_input(vk, flags=_input.KEYEVENTF_KEYUP),
         ]
     )
-    _pace(pause)
+    _pace(effective_pause)
     _settle()
 
 
@@ -351,18 +352,21 @@ def holding(*keys: Key) -> Generator[None]:
 # -- Chords ------------------------------------------------------------------
 
 
-def hotkey(*keys: Key, pause: float = default_pause) -> None:
+def hotkey(*keys: Key, pause: float | None = None) -> None:
     """Send a chord (e.g. ``hotkey(Key.CONTROL, Key.KEY_C)``) as one atomic batch.
 
     All keys are pressed in order, the last key is tapped, then all keys are
     released in reverse order -- all within a single ``SendInput`` call so the
     OS cannot interleave other input between the modifier-down and the key-up.
+    When ``pause`` is omitted, ``config.keyboard.default_pause`` is used.
     """
     if not keys:
         return
+    effective_pause = _effective_pause(pause)
     vks = [int(k) for k in keys]
     chord = "+".join(Key(vk).name for vk in vks)
-    _log.debug("keyboard hotkey %s (one atomic batch, pause=%s)", chord, pause)
+    _log.debug("keyboard hotkey %s (one atomic batch, pause=%s)", chord, effective_pause)
+    _observe.before_physical_action()
     events = [_input._keyboard_input(vk) for vk in vks]
     last = vks[-1]
     events.append(_input._keyboard_input(last, flags=_input.KEYEVENTF_KEYUP))
@@ -370,7 +374,7 @@ def hotkey(*keys: Key, pause: float = default_pause) -> None:
         _input._keyboard_input(vk, flags=_input.KEYEVENTF_KEYUP) for vk in reversed(vks[:-1])
     )
     _input.send_keyboard_events(events)
-    _pace(pause)
+    _pace(effective_pause)
     _settle()
 
 
@@ -413,19 +417,27 @@ def _char_events(character: str) -> list[_input._INPUT]:
     ]
 
 
-def type(text: str, *, pause: float = default_pause) -> None:
+def type(text: str, *, pause: float | None = None) -> None:
     """Type ``text``, one character at a time, into whatever has keyboard focus.
 
     Each character's down/up pair is sent as one atomic ``SendInput`` batch.
     ``\\n`` in the text becomes a :attr:`Key.RETURN` tap; ``\\r\\n`` is normalized
-    to ``\\n`` first. ``pause`` is applied between each keystroke.
+    to ``\\n`` first. ``pause`` is applied between each keystroke; when omitted,
+    ``config.keyboard.default_pause`` is used.
     """
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    _log.debug("keyboard type %d char(s) pause=%s text=%r", len(normalized), pause, normalized)
+    effective_pause = _effective_pause(pause)
+    _log.debug(
+        "keyboard type %d char(s) pause=%s text=%r",
+        len(normalized),
+        effective_pause,
+        normalized,
+    )
+    _observe.before_physical_action()
     first = True
     for character in normalized:
-        if not first and pause > 0:
-            time.sleep(pause)
+        if not first and effective_pause > 0:
+            time.sleep(effective_pause)
         first = False
         if character == "\n":
             vk = int(Key.RETURN)

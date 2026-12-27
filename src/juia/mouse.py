@@ -14,9 +14,9 @@ Design notes:
 * :func:`move` is an instant jump; :func:`hover` and the travel inside
   :func:`drag` are *stepped* (linearly interpolated ``SetCursorPos`` calls, so
   the target receives intermediate ``WM_MOUSEMOVE`` events -- needed for
-  hover-reveals and drag detection). The stepping is governed by two module
-  tunables, :data:`move_pixels_per_step` and
-  :data:`move_pixels_per_millisecond` (FlaUI's model); a
+  hover-reveals and drag detection). The stepping is governed by the
+  :attr:`juia.config.mouse.move_pixels_per_step` and
+  :attr:`juia.config.mouse.move_pixels_per_millisecond` knobs (FlaUI's model); a
   ``move_pixels_per_millisecond`` of ``0`` disables stepping.
 * Double-click avoidance is *conditional and bounded*: a click only waits when it
   lands on the same spot as this module's previous click of the same button and
@@ -24,8 +24,9 @@ Design notes:
   of that window. We never poll the global ``GetLastInputInfo`` timer (pywinauto's
   hang source).
 * No implicit focus. Callers focus explicitly if they need to.
-* After each action a small, *bounded* delay (:data:`after_input_delay`) lets the
-  OS hardware input queue drain before control returns.
+* After each action a small, *bounded* delay
+  (:attr:`juia.config.mouse.after_input_delay`) lets the OS hardware input
+  queue drain before control returns.
 
 This module keeps process-wide cursor state, so its functions are module-level
 (there is a single system cursor).
@@ -37,24 +38,11 @@ import threading
 import time
 from enum import Enum
 
+from juia import _observe, config
 from juia._com import input as _input
 from juia.geometry import Point
 
 _log = logging.getLogger(__name__)
-
-#: Seconds to wait after an action for the OS input queue to be processed. Mirrors
-#: FlaUI's ``Wait.UntilInputIsProcessed``. Bounded and adjustable; set to ``0.0``
-#: to disable.
-after_input_delay: float = 0.05
-
-#: How far the cursor travels per interpolation step when moving stepped
-#: (:func:`hover`, :func:`drag`). Distance-based (FlaUI's model), so call sites
-#: need no per-call parameters.
-move_pixels_per_step: float = 10.0
-
-#: Stepped-travel speed in pixels per millisecond (FlaUI's model). ``0`` (or any
-#: non-positive value) disables interpolation: stepped moves become single jumps.
-move_pixels_per_millisecond: float = 0.5
 
 
 class MouseButton(Enum):
@@ -124,8 +112,8 @@ def _swap(button: MouseButton) -> MouseButton:
 
 
 def _settle() -> None:
-    if after_input_delay > 0:
-        time.sleep(after_input_delay)
+    if config.mouse.after_input_delay > 0:
+        time.sleep(config.mouse.after_input_delay)
 
 
 def get_position() -> Point:
@@ -147,6 +135,19 @@ def _set_position(point: Point) -> None:
         _input.set_cursor_pos(point.x, point.y)
 
 
+def _move(point: Point) -> None:
+    _log.debug("mouse move -> (%d, %d)", point.x, point.y)
+    _set_position(point)
+    _settle()
+
+
+def _cursor_points() -> tuple[Point, ...]:
+    """Current cursor position for pointer dots, only when they will be drawn."""
+    if not (config.highlight.enabled and config.highlight.pointer_dot):
+        return ()
+    return (get_position(),)
+
+
 def move(point: Point) -> None:
     """Move the cursor to ``point`` instantly.
 
@@ -154,29 +155,29 @@ def move(point: Point) -> None:
     bug), re-issues it exactly once. For a stepped, interpolated move (which
     generates intermediate ``WM_MOUSEMOVE`` events) see :func:`hover`.
     """
-    _log.debug("mouse move -> (%d, %d)", point.x, point.y)
-    _set_position(point)
-    _settle()
+    _observe.before_physical_action(point)
+    _move(point)
 
 
 def _stepped_move(target: Point) -> None:
     """Move the cursor to ``target`` in interpolated steps (FlaUI's ``MoveTo``).
 
     Linear interpolation only, straight-line path, no easing. The step count
-    comes from :data:`move_pixels_per_step` and the pacing from
-    :data:`move_pixels_per_millisecond`; a non-positive speed collapses the
-    whole travel into a single jump. Each intermediate position is set via
-    :func:`_set_position` (so it inherits the bounded multi-monitor re-try).
+    comes from :attr:`juia.config.mouse.move_pixels_per_step` and the pacing from
+    :attr:`juia.config.mouse.move_pixels_per_millisecond`; a non-positive speed
+    collapses the whole travel into a single jump. Each intermediate position is
+    set via :func:`_set_position` (so it inherits the bounded multi-monitor
+    re-try).
     """
     start = get_position()
     if start == target:
         return
-    if move_pixels_per_millisecond <= 0 or move_pixels_per_step <= 0:
+    if config.mouse.move_pixels_per_millisecond <= 0 or config.mouse.move_pixels_per_step <= 0:
         _set_position(target)
         return
     distance = math.hypot(target.x - start.x, target.y - start.y)
-    steps = max(int(distance / move_pixels_per_step), 1)
-    interval = distance / move_pixels_per_millisecond / 1000.0 / steps
+    steps = max(int(distance / config.mouse.move_pixels_per_step), 1)
+    interval = distance / config.mouse.move_pixels_per_millisecond / 1000.0 / steps
     _log.debug(
         "stepped move (%d, %d) -> (%d, %d): %d step(s), %.1fms interval",
         start.x,
@@ -198,17 +199,48 @@ def _stepped_move(target: Point) -> None:
         )
 
 
+def _hover(point: Point) -> None:
+    _log.debug("mouse hover -> (%d, %d)", point.x, point.y)
+    _stepped_move(point)
+    _settle()
+
+
 def hover(point: Point) -> None:
     """Move the cursor to ``point`` with a stepped, interpolated motion.
 
     The cursor is left hovering at ``point`` (no click). The intermediate
     positions make the travel visible to hover-tracking UIs (tooltips,
     hover-revealed menus, drag detection); the pacing is governed by
-    :data:`move_pixels_per_step` / :data:`move_pixels_per_millisecond`.
+    :attr:`juia.config.mouse.move_pixels_per_step` /
+    :attr:`juia.config.mouse.move_pixels_per_millisecond`.
     """
-    _log.debug("mouse hover -> (%d, %d)", point.x, point.y)
-    _stepped_move(point)
+    _observe.before_physical_action(point)
+    _hover(point)
+
+
+def _press(button: MouseButton) -> None:
+    _input.send_mouse_events([(_DOWN_FLAGS[_swap(button)], 0)])
     _settle()
+
+
+def _release(button: MouseButton) -> None:
+    _input.send_mouse_events([(_UP_FLAGS[_swap(button)], 0)])
+    _settle()
+
+
+def _drag(start: Point, end: Point, button: MouseButton) -> None:
+    _move(start)
+    _log.debug(
+        "mouse drag button=%s (%d, %d) -> (%d, %d)",
+        button.name.lower(),
+        start.x,
+        start.y,
+        end.x,
+        end.y,
+    )
+    _press(button)
+    _stepped_move(end)
+    _release(button)
 
 
 def drag(start: Point, end: Point, button: MouseButton = MouseButton.LEFT) -> None:
@@ -218,32 +250,22 @@ def drag(start: Point, end: Point, button: MouseButton = MouseButton.LEFT) -> No
     the drop point (the interpolated positions double as the intermediate
     ``WM_MOUSEMOVE``s most drag implementations need), button up. No extra
     "shake" moves and no unbounded waits; the button down/up each drain via
-    :data:`after_input_delay` like every other action.
+    :attr:`juia.config.mouse.after_input_delay` like every other action.
     """
-    move(start)
-    _log.debug(
-        "mouse drag button=%s (%d, %d) -> (%d, %d)",
-        button.name.lower(),
-        start.x,
-        start.y,
-        end.x,
-        end.y,
-    )
-    press(button)
-    _stepped_move(end)
-    release(button)
+    _observe.before_physical_action(start, end)
+    _drag(start, end, button)
 
 
 def press(button: MouseButton = MouseButton.LEFT) -> None:
     """Press (and hold) ``button`` at the current cursor position."""
-    _input.send_mouse_events([(_DOWN_FLAGS[_swap(button)], 0)])
-    _settle()
+    _observe.before_physical_action(*_cursor_points())
+    _press(button)
 
 
 def release(button: MouseButton = MouseButton.LEFT) -> None:
     """Release ``button`` at the current cursor position."""
-    _input.send_mouse_events([(_UP_FLAGS[_swap(button)], 0)])
-    _settle()
+    _observe.before_physical_action(*_cursor_points())
+    _release(button)
 
 
 def _avoid_accidental_double_click(button: MouseButton, at: Point) -> None:
@@ -262,17 +284,10 @@ def _avoid_accidental_double_click(button: MouseButton, at: Point) -> None:
         time.sleep(sleep_for)
 
 
-def click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) -> None:
-    """Click ``button`` (optionally moving to ``point`` first).
-
-    A single press+release, sent as one atomic batch. If this lands on the same
-    spot as the previous click of the same button within the system double-click
-    window, it first waits out the remainder of that window so two deliberate
-    single clicks are not misread as a double click.
-    """
+def _click(button: MouseButton, point: Point | None) -> None:
     with _click_state_lock:
         if point is not None:
-            move(point)
+            _move(point)
         at = get_position()
         _avoid_accidental_double_click(button, at)
         swapped = _swap(button)
@@ -289,15 +304,23 @@ def click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) ->
         _settle()
 
 
-def double_click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) -> None:
-    """Double-click ``button`` (optionally moving to ``point`` first).
+def click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) -> None:
+    """Click ``button`` (optionally moving to ``point`` first).
 
-    Sends down/up/down/up as one atomic batch, so the OS reliably reads it as a
-    double click regardless of timing.
+    A single press+release, sent as one atomic batch. If this lands on the same
+    spot as the previous click of the same button within the system double-click
+    window, it first waits out the remainder of that window so two deliberate
+    single clicks are not misread as a double click.
     """
+    points = (point,) if point is not None else _cursor_points()
+    _observe.before_physical_action(*points)
+    _click(button, point)
+
+
+def _double_click(button: MouseButton, point: Point | None) -> None:
     with _click_state_lock:
         if point is not None:
-            move(point)
+            _move(point)
         swapped = _swap(button)
         down, up = _DOWN_FLAGS[swapped], _UP_FLAGS[swapped]
         _log.debug("mouse double_click button=%s (one atomic 4-event batch)", swapped.name.lower())
@@ -306,6 +329,17 @@ def double_click(button: MouseButton = MouseButton.LEFT, point: Point | None = N
         _last_click_time[button] = time.perf_counter()
         _last_click_pos[button] = at
         _settle()
+
+
+def double_click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) -> None:
+    """Double-click ``button`` (optionally moving to ``point`` first).
+
+    Sends down/up/down/up as one atomic batch, so the OS reliably reads it as a
+    double click regardless of timing.
+    """
+    points = (point,) if point is not None else _cursor_points()
+    _observe.before_physical_action(*points)
+    _double_click(button, point)
 
 
 def right_click(point: Point | None = None) -> None:
@@ -340,8 +374,19 @@ def scroll(
             f"lines must be a non-negative magnitude (got {lines}); "
             "the WheelDirection member determines the sign."
         )
+    points = (point,) if point is not None else _cursor_points()
+    _observe.before_physical_action(*points)
+    _scroll(direction, lines, point=point)
+
+
+def _scroll(
+    direction: WheelDirection,
+    lines: float,
+    *,
+    point: Point | None,
+) -> None:
     if point is not None:
-        move(point)
+        _move(point)
     flags, sign = _WHEEL_SPECS[direction]
     data = int(lines * _input.WHEEL_DELTA * sign) & 0xFFFFFFFF
     _log.debug(

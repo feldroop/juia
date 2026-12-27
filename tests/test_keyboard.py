@@ -7,7 +7,7 @@ events would be sent to ``SendInput``.
 
 import pytest
 
-from juia import keyboard
+from juia import config, keyboard
 from juia._com import input as win_input
 from juia.keyboard import Key
 
@@ -47,8 +47,8 @@ def _sent_vk_flags(fake: FakeInput) -> list[list[tuple[int, int, int]]]:
 def fake(monkeypatch: pytest.MonkeyPatch) -> FakeInput:
     fake = FakeInput()
     monkeypatch.setattr(keyboard, "_input", fake)
-    monkeypatch.setattr(keyboard, "after_input_delay", 0.0)
-    monkeypatch.setattr(keyboard, "default_pause", 0.0)
+    monkeypatch.setattr(config.keyboard, "after_input_delay", 0.0)
+    monkeypatch.setattr(config.keyboard, "default_pause", 0.0)
     return fake
 
 
@@ -200,9 +200,23 @@ def test_type_normalizes_crlf(fake: FakeInput) -> None:
 def test_pause_between_keystrokes(fake: FakeInput, monkeypatch: pytest.MonkeyPatch) -> None:
     sleeps: list[float] = []
     monkeypatch.setattr(keyboard.time, "sleep", lambda s: sleeps.append(s))
-    monkeypatch.setattr(keyboard, "after_input_delay", 0.0)
+    monkeypatch.setattr(config.keyboard, "after_input_delay", 0.0)
     fake._vk_scan = int(Key.KEY_A)
 
     keyboard.type("ab", pause=0.02)
     # One pause between the two chars; no drain (after_input_delay=0).
     assert sleeps == [0.02]
+
+
+def test_type_reads_default_pause_from_config_at_call_time(
+    fake: FakeInput, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sleeps: list[float] = []
+    monkeypatch.setattr(keyboard.time, "sleep", lambda s: sleeps.append(s))
+    monkeypatch.setattr(config.keyboard, "after_input_delay", 0.0)
+    config.keyboard.default_pause = 0.03
+    fake._vk_scan = int(Key.KEY_A)
+
+    keyboard.type("ab")
+
+    assert sleeps == [0.03]

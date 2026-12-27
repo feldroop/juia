@@ -3,6 +3,7 @@
 import logging
 from typing import TYPE_CHECKING
 
+from juia import _observe
 from juia._com.errors import com_call
 
 if TYPE_CHECKING:
@@ -22,6 +23,7 @@ class InvokePattern:
     def invoke(self) -> None:
         """Invoke the control (e.g. click a button)."""
         _log.debug("%s invoke()", self._element)
+        _observe.before_pattern_action(self._element)
         com_call(
             self._native_pattern.Invoke,
             context=f"while invoking {self._element!r}",

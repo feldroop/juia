@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Self
 
 from PIL import ImageGrab
 
-from juia import draw, keyboard, mouse
+from juia import _observe, config, draw, keyboard, mouse
 from juia._com.win32 import SMTO_NORMAL, WM_NULL, send_message_timeout
 from juia._properties import collect_properties
 from juia.conditions import Criteria
@@ -331,6 +331,7 @@ class Element:
             offset,
             point,
         )
+        _observe.highlight_physical(self)
         mouse.click(button, point)
 
     def double_click(
@@ -348,6 +349,7 @@ class Element:
             offset,
             point,
         )
+        _observe.highlight_physical(self)
         mouse.double_click(button, point)
 
     def right_click(self, *, offset: Point | tuple[int, int] | None = None) -> None:
@@ -359,6 +361,7 @@ class Element:
             offset,
             point,
         )
+        _observe.highlight_physical(self)
         mouse.right_click(point)
 
     def hover(self, *, offset: Point | tuple[int, int] | None = None) -> None:
@@ -375,6 +378,7 @@ class Element:
         """
         point = self._click_point(offset)
         _log.debug("%s hover offset=%s point=%s", self, offset, point)
+        _observe.highlight_physical(self)
         mouse.hover(point)
 
     def scroll(
@@ -404,6 +408,7 @@ class Element:
             offset,
             point,
         )
+        _observe.highlight_physical(self)
         mouse.scroll(direction, lines, point=point)
 
     def drag_to(
@@ -446,6 +451,7 @@ class Element:
             start,
             end,
         )
+        _observe.highlight_physical(self)
         mouse.drag(start, end, button)
 
     # -- Debugging visuals ----------------------------------------------------
@@ -520,6 +526,7 @@ class Element:
         and :meth:`enter_text` focus for you.
         """
         _log.debug("%s focus()", self)
+        _observe.before_pattern_action(self)
         try:
             self._uia.set_focus(self._native_element)
         except JuiaError as exc:
@@ -540,7 +547,8 @@ class Element:
            setting the value to ``""``, waits until it reads ``""`` before
            sending keys, so async providers cannot apply the clear late.
         3. Resolve the sequence into ``SendInput`` batches, with ``pause``
-           between each keystroke (default: :data:`keyboard.default_pause`).
+           between each keystroke (default:
+           :attr:`juia.config.keyboard.default_pause`).
 
         ``clear_before``:
 
@@ -560,7 +568,7 @@ class Element:
         self.focus()
         self._maybe_clear(clear_before=clear_before)
 
-        effective_pause = keyboard.default_pause if pause is None else pause
+        effective_pause = config.keyboard.default_pause if pause is None else pause
         for step in sequence.steps:
             if isinstance(step, _ChordStep):
                 keyboard.hotkey(*step.keys, pause=effective_pause)
@@ -803,6 +811,8 @@ class Element:
         from "supported with a value", so accessors can raise on genuine
         non-support.
         """
+        if property_id != PropertyId.BOUNDING_RECTANGLE:
+            _observe.before_read(self)
         try:
             raw = self._uia.get_property_or_none(self._native_element, property_id)
         except NotSupportedError as exc:
@@ -1319,8 +1329,11 @@ class Element:
         like ``LABELED_BY``) or for debugging and inspection. The raw VARIANT
         value is returned with no type conversion. Unlike the typed accessors,
         this does not raise :class:`PropertyNotSupportedError`; it returns the
-        UIA-documented default value for unsupported properties.
+        UIA-documented default value for unsupported properties. Bounding-rectangle
+        reads are excluded from observation highlighting and pacing.
         """
+        if property_id != PropertyId.BOUNDING_RECTANGLE:
+            _observe.before_read(self)
         try:
             return self._uia.get_property(self._native_element, property_id)
         except JuiaError as exc:
@@ -1333,6 +1346,7 @@ class Element:
         property ids registered by third-party providers (not in
         :class:`~juia.enums.PropertyId`) are filtered out.
         """
+        _observe.before_read(self)
         try:
             return self._uia.get_supported_properties(self._native_element)
         except JuiaError as exc:

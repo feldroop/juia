@@ -6,7 +6,6 @@ from unittest.mock import patch
 import pytest
 from PIL import Image
 
-import juia.timing as timing
 from juia import (
     Contains,
     ElementExpectation,
@@ -18,6 +17,7 @@ from juia import (
     ScreenshotExpectationError,
     StringMatch,
     WaitConfig,
+    config,
     expect,
 )
 from juia.conditions import Criteria
@@ -479,8 +479,8 @@ def test_screenshot_expectation_warns_once_when_polling(
 def test_screenshot_expectation_uses_defaults_screenshot_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "expect", WaitConfig(0.05, 0.005))
-    monkeypatch.setattr(timing.defaults, "expect_screenshot", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(config.waits, "expect", WaitConfig(0.05, 0.005))
+    monkeypatch.setattr(config.waits, "expect_screenshot", WaitConfig(0.0, 0.1))
     reference = Image.new("RGB", (2, 2), "red")
     wrong = Image.new("RGB", (2, 2), "blue")
     element = _ScreenshotElement([wrong])
@@ -494,7 +494,7 @@ def test_screenshot_expectation_uses_defaults_screenshot_wait(
 def test_screenshot_expectation_per_call_wait_overrides_defaults_screenshot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "expect_screenshot", WaitConfig(0.05, 0.005))
+    monkeypatch.setattr(config.waits, "expect_screenshot", WaitConfig(0.05, 0.005))
     reference = Image.new("RGB", (2, 2), "red")
     element = _ScreenshotElement([reference.copy()])
 
@@ -507,9 +507,9 @@ def test_screenshot_expectation_per_call_wait_overrides_defaults_screenshot(
 def test_expectation_uses_defaults_expect_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "find", WaitConfig(60.0, 0.1))
-    monkeypatch.setattr(timing.defaults, "expect", WaitConfig(0.0, 0.1))
-    monkeypatch.setattr(timing.defaults, "expect_screenshot", WaitConfig(0.05, 0.005))
+    monkeypatch.setattr(config.waits, "find", WaitConfig(60.0, 0.1))
+    monkeypatch.setattr(config.waits, "expect", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(config.waits, "expect_screenshot", WaitConfig(0.05, 0.005))
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
 
@@ -522,7 +522,7 @@ def test_expectation_uses_defaults_expect_wait(
 def test_expectation_per_call_wait_overrides_defaults_expect(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "expect", WaitConfig(60.0, 0.1))
+    monkeypatch.setattr(config.waits, "expect", WaitConfig(60.0, 0.1))
     state: dict[object, object] = {PropertyId.IS_ENABLED: False}
     element = _element(state)
 
@@ -594,7 +594,7 @@ def test_expect_locator_is_lazy_and_resolves_only_once() -> None:
 def test_expect_locator_resolution_uses_defaults_find(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "find", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(config.waits, "find", WaitConfig(0.0, 0.1))
     uia = FakeUia(results=[])
 
     with pytest.raises(ElementNotFoundError):
@@ -712,7 +712,7 @@ def test_to_be_gone_with_locator_resolves_once_then_waits_for_staleness() -> Non
 def test_to_be_gone_with_locator_fails_if_already_gone(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "find", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(config.waits, "find", WaitConfig(0.0, 0.1))
     uia = FakeUia(results=[])
 
     with pytest.raises(ElementNotFoundError):

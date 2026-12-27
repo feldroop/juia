@@ -17,7 +17,7 @@ and consult the [roadmap](docs/roadmap.md) for upcoming features.
 
 - **Ease-of-Use**: Strongly typed, simple, modern Python API. 🏝️
 - **Scalability**: The target use-case is testing large applications and writing static [page object models](https://playwright.dev/docs/pom). 📈
-- **Debuggability**: Provide context about UI state on errors, helpful messages, good logging, and a dedicated debug mode. 🔬
+- **Debuggability**: Provide context about UI state on errors, helpful messages, good logging, and an observation mode. 🔬
 - **Robustness**: Built-in, configurable library behavior to prevent test flakiness. 🪵
 - **Performance**: Do not make test execution slower than it has to be. 🏎️
 - **No Abstraction Loss**: Deliberately single-platform, single-backend ([Microsoft UI Automation](https://learn.microsoft.com/en-us/windows/win32/winauto/entry-uiauto-win32)). 🪟

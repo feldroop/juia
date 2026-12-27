@@ -21,6 +21,7 @@ import logging
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Literal, cast, overload
 
+from juia import _observe, config
 from juia.conditions import Criteria, PropertyReader, StringMatch
 from juia.element import Element
 from juia.enums import ControlType, PropertyId, TreeScope
@@ -32,7 +33,7 @@ from juia.exceptions import (
     WaitTimeoutError,
     _raise_with_context,
 )
-from juia.timing import WaitConfig, _poll, _resolve_wait_config, defaults
+from juia.timing import WaitConfig, _poll, _resolve_wait_config
 
 _log = logging.getLogger(__name__)
 
@@ -344,7 +345,7 @@ class Locator[E: Element]:
         single-element semantics: zero matches return ``False`` and more than
         one match raises :class:`ElementAmbiguousError` (like :meth:`find`).
 
-        Polls using ``wait``, or ``timing.defaults.find`` when omitted.
+        Polls using ``wait``, or ``config.waits.find`` when omitted.
         Staleness and COM failures propagate -- only an actual absence of
         matches is reported as ``False``.
         """
@@ -354,26 +355,29 @@ class Locator[E: Element]:
                 return True
             except ElementNotFoundError:
                 return False
-        config = _resolve_wait_config(wait=wait, default=defaults.find)
-        _, satisfied = self._wait_for_matches(wait=config)
+        resolved = _resolve_wait_config(wait=wait, default=config.waits.find)
+        _, satisfied = self._wait_for_matches(wait=resolved)
         return satisfied
 
     def find(self, *, wait: WaitConfig | None = None) -> E:
         """Resolve to exactly one live :class:`Element`.
 
-        Polls using ``wait``, or ``timing.defaults.find`` when omitted, until
+        Polls using ``wait``, or ``config.waits.find`` when omitted, until
         at least one match appears. Raises
         :class:`ElementNotFoundError` if none is found, or
-        :class:`ElementAmbiguousError` if more than one matches.
+        :class:`ElementAmbiguousError` if more than one matches. Resolving a
+        :class:`~juia.controls.window.Window` applies ``config.delays.window_open``.
         """
-        config = _resolve_wait_config(wait=wait, default=defaults.find)
-        matches, satisfied = self._wait_for_matches(wait=config)
+        resolved = _resolve_wait_config(wait=wait, default=config.waits.find)
+        matches, satisfied = self._wait_for_matches(wait=resolved)
         if not satisfied:
             matches = []
         _log.debug("find %s -> %d match(es)", self, len(matches))
         uia = self._acquire_uia()
-        native_element = self._strict_single(matches, wait=config)
-        return self._element_cls(uia, native_element, criteria=self._effective_criteria())
+        native_element = self._strict_single(matches, wait=resolved)
+        element = self._element_cls(uia, native_element, criteria=self._effective_criteria())
+        self._observe_window_resolved([element])
+        return element
 
     def find_all(
         self,
@@ -396,7 +400,9 @@ class Locator[E: Element]:
         :class:`ElementCountError` (an :class:`ElementNotFoundError`) carrying the
         observed ``matches``, while :class:`WaitTimeoutError` means the range was
         reached but did not remain satisfied for the full ``settle`` window.
-        Polls use ``wait``, or ``timing.defaults.find`` when omitted.
+        Polls use ``wait``, or ``config.waits.find`` when omitted. When any
+        resolved element is a :class:`~juia.controls.window.Window`,
+        ``config.delays.window_open`` is applied once after resolution.
         """
         if isinstance(min_count, bool) or not isinstance(min_count, int) or min_count < 0:
             raise ValueError("min_count must be a non-negative integer")
@@ -405,14 +411,15 @@ class Locator[E: Element]:
                 raise ValueError("max_count must be a non-negative integer or None")
             if max_count < min_count:
                 raise ValueError("max_count must be greater than or equal to min_count")
-        config = _resolve_wait_config(wait=wait, default=defaults.find)
+        resolved = _resolve_wait_config(wait=wait, default=config.waits.find)
         native_elements, satisfied = self._wait_for_matches(
-            wait=config, min_count=min_count, max_count=max_count
+            wait=resolved, min_count=min_count, max_count=max_count
         )
         elements = self._wrap_elements(native_elements)
         if not satisfied:
-            raise self._match_requirement_error(elements, min_count, max_count, config)
+            raise self._match_requirement_error(elements, min_count, max_count, resolved)
         _log.debug("find_all %s -> %d match(es)", self, len(elements))
+        self._observe_window_resolved(elements)
         return elements
 
     def _wrap_elements(self, native_elements: list[NativeElement]) -> list[E]:
@@ -421,6 +428,14 @@ class Locator[E: Element]:
             self._element_cls(uia, native_element, criteria=self._effective_criteria())
             for native_element in native_elements
         ]
+
+    def _observe_window_resolved(self, elements: list[E]) -> None:
+        """Apply the window-open delay when a resolved element is a Window."""
+        from juia.controls.window import Window
+
+        windows = [element for element in elements if isinstance(element, Window)]
+        if windows:
+            _observe.window_opened(windows)
 
     def _match_requirement_error(
         self,

@@ -6,8 +6,7 @@ resolution happens only on ``find`` / ``find_all``.
 
 import pytest
 
-import juia.timing as timing
-from juia import Button, Element, Locator
+from juia import Button, Element, Locator, config
 from juia.conditions import Criteria, Matches
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import (
@@ -372,7 +371,7 @@ def test_find_timeout_zero_tries_once_without_wait_suffix() -> None:
 
 
 def test_find_uses_defaults_find_wait(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(timing.defaults, "find", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(config.waits, "find", WaitConfig(0.0, 0.1))
     uia = FakeUia(results=[])
     with pytest.raises(ElementNotFoundError):
         _locator(uia, name="nope").find()
@@ -382,7 +381,7 @@ def test_find_uses_defaults_find_wait(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_find_all_default_uses_defaults_find_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "find", WaitConfig(0.0, 0.1))
+    monkeypatch.setattr(config.waits, "find", WaitConfig(0.0, 0.1))
     uia = FakeUia(results=[])
     assert _locator(uia, name="nope").find_all() == []
     assert uia.find_all_calls == 1
@@ -391,7 +390,7 @@ def test_find_all_default_uses_defaults_find_wait(
 def test_find_all_default_is_immediate_snapshot_despite_default_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "find", WaitConfig(1.0, 0.001))
+    monkeypatch.setattr(config.waits, "find", WaitConfig(1.0, 0.001))
     uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
     assert _locator(uia, name="late").find_all() == []
     assert uia.find_all_calls == 1
@@ -400,7 +399,7 @@ def test_find_all_default_is_immediate_snapshot_despite_default_wait(
 def test_find_all_min_count_uses_defaults_find_wait(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "find", WaitConfig(1.0, 0.001))
+    monkeypatch.setattr(config.waits, "find", WaitConfig(1.0, 0.001))
     uia = _AppearingUia([{PropertyId.NAME: "late"}], appear_after=3)
     elements = _locator(uia, name="late").find_all(min_count=1)
     assert [element.name for element in elements] == ["late"]

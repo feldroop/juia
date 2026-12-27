@@ -18,7 +18,7 @@ from common.win32_dialog import (
     WINDOW_TITLE,
     NativeDialog,
 )
-from juia import WaitConfig, poll, win32
+from juia import WaitConfig, config, poll, win32
 
 _BM_GETCHECK = 0x00F0
 _BST_CHECKED = 1
@@ -76,4 +76,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    config.make_observable()
     main()

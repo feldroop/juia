@@ -3,9 +3,9 @@
 Finders, expectations, and :func:`poll` poll until a result satisfies them or
 the configured timeout elapses. Their timing is controlled by a
 :class:`WaitConfig` passed per call (``wait=...``) or by the process-wide
-:data:`defaults` object, which has one config per operation family.
+:attr:`juia.config.waits` defaults, which has one config per operation family.
 
-Input pacing (mouse/keyboard delays) is separate and lives in those modules.
+Global knobs, including delays and input pacing, live in :mod:`juia.config`.
 """
 
 import math
@@ -72,10 +72,6 @@ class WaitDefaults:
     poll: WaitConfig = field(default_factory=WaitConfig)
 
 
-#: Process-wide wait defaults. Read at call time.
-defaults: WaitDefaults = WaitDefaults()
-
-
 def _resolve_wait_config(*, wait: WaitConfig | None, default: WaitConfig) -> WaitConfig:
     return default if wait is None else wait
 
@@ -98,15 +94,17 @@ def poll[T](
 
     The first attempt happens immediately. After each attempt the call sleeps
     until the next attempt or settle confirmation is due, clamped so it never
-    sleeps past the deadline. Timing uses ``wait``, or :attr:`defaults.poll`
-    when omitted.
+    sleeps past the deadline. Timing uses ``wait``, or
+    :attr:`juia.config.waits.poll` when omitted.
 
     Returns the last produced value and whether it satisfied the wait. A timeout
     is reported as ``PollResult(satisfied=False)`` rather than raised; exceptions
     from ``produce`` or ``is_satisfied`` propagate unchanged.
     """
-    config = _resolve_wait_config(wait=wait, default=defaults.poll)
-    return _poll(produce, is_satisfied, wait=config)
+    from juia import config
+
+    resolved = _resolve_wait_config(wait=wait, default=config.waits.poll)
+    return _poll(produce, is_satisfied, wait=resolved)
 
 
 def _poll[T](

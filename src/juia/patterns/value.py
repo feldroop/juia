@@ -3,6 +3,7 @@
 import logging
 from typing import TYPE_CHECKING
 
+from juia import _observe
 from juia._com.errors import com_call
 
 if TYPE_CHECKING:
@@ -22,6 +23,7 @@ class ValuePattern:
     @property
     def value(self) -> str:
         """The current value as a string."""
+        _observe.before_read(self._element)
         result = str(
             com_call(
                 lambda: self._native_pattern.CurrentValue,
@@ -33,6 +35,7 @@ class ValuePattern:
 
     @property
     def is_read_only(self) -> bool:
+        _observe.before_read(self._element)
         result = bool(
             com_call(
                 lambda: self._native_pattern.CurrentIsReadOnly,
@@ -44,6 +47,7 @@ class ValuePattern:
 
     def set_value(self, value: str) -> None:
         _log.debug("%s set_value text=%r", self._element, value)
+        _observe.before_pattern_action(self._element)
         com_call(
             lambda: self._native_pattern.SetValue(value),
             context=f"while setting the value of {self._element!r}",

@@ -3,11 +3,8 @@
 ## Highest Priority (Small Features)
 
 - Initialize Documentation and agents.md
-- Debug mode (slow timings + draw outlines and points)
 - A function like "is_displayed" - just one clickable point, or with sample points?
 - Actionability checks before interactions. Can be deactivated. (also available/implemented as expectations). Possible features: onscreen, enabled, clickable, actionable, editable, etc. Needs own default wait knob.
-- Convenience APIs for menus (not built into UIA)
-  - Need to research how/if this can be done in a generalized manner
 - Provide more context on errors. Possibly also polling info.
 
 ## Road to 1.0 (Large Improvements)

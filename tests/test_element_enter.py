@@ -6,8 +6,7 @@ injected; asserts the focus/clear/type delegation is correct.
 
 import pytest
 
-import juia.timing as timing
-from juia import ExpectationError, WaitConfig, keyboard
+from juia import ExpectationError, WaitConfig, config, keyboard
 from juia.element import Element
 from juia.enums import PatternId
 from juia.exceptions import PatternNotSupportedError
@@ -109,7 +108,7 @@ def _make_enterable(
         "tap",
         lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005
     )
-    monkeypatch.setattr(keyboard, "default_pause", 0.0)
+    monkeypatch.setattr(config.keyboard, "default_pause", 0.0)
     return element, type_calls, hotkey_calls
 
 
@@ -209,7 +208,7 @@ def test_enter_clear_before_true_clears_with_value(
 def test_enter_waits_for_async_clear_before_typing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "expect", WaitConfig(1.0, 0.001))
+    monkeypatch.setattr(config.waits, "expect", WaitConfig(1.0, 0.001))
     element, _, _ = _make_enterable(monkeypatch, supports_value=True, clear_after_reads=1)
     observed: list[tuple[str, str]] = []
     monkeypatch.setattr(
@@ -226,7 +225,7 @@ def test_enter_waits_for_async_clear_before_typing(
 def test_enter_raises_if_clear_never_becomes_observable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(timing.defaults, "expect", WaitConfig(0.0, 0.001))
+    monkeypatch.setattr(config.waits, "expect", WaitConfig(0.0, 0.001))
     element, type_calls, _ = _make_enterable(
         monkeypatch, supports_value=True, clear_after_reads=None
     )
