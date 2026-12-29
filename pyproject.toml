@@ -10,8 +10,18 @@ readme = "README.md"
 requires-python = ">=3.14"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "Felix Leander Droop" }]
-keywords = ["juia", "uia", "ui-automation", "windows", "gui", "automation", "testing"]
+authors = [
+    { name = "Felix Leander Droop" }
+]
+keywords = [
+    "juia",
+    "uia",
+    "ui-automation",
+    "windows",
+    "gui",
+    "automation",
+    "testing"
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Operating System :: Microsoft :: Windows",
@@ -22,10 +32,19 @@ classifiers = [
     "Programming Language :: Python :: 3 :: Implementation :: CPython",
     "Typing :: Typed",
 ]
-dependencies = ["comtypes>=1.5", "Pillow>=13.0", "psutil>=7.2"]
+dependencies = [
+    "comtypes>=1.5",
+    "Pillow>=13.0",
+    "psutil>=7.2"
+]
 
 [dependency-groups]
-dev = ["pytest>=9.2", "ruff>=0.17.5", "ty>=0.0.104", "types-psutil>=7.2.2.20261111"]
+dev = [
+    "pytest>=9.2",
+    "ruff>=0.17.5",
+    "ty>=0.0.104",
+    "types-psutil>=7.2.2.20261111"
+]
 
 [tool.pytest]
 addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not e2e"]
