@@ -20,6 +20,7 @@
 - Review: Documentation and coding guideline recommendations, for humans and for AI agents. Clean up API docs.
 - Review/Clean up slop tests, add more real E2E tests. Also other than Edge.
 - Add GitHub contribution infra (issue templates, PR templates, contribution guidelines, repo config, etc.)
+- Release process (what about Python 3.14/3.15)
 
 ## Post 1.0, Maybe Never
 

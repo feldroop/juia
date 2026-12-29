@@ -1,5 +1,5 @@
 [build-system]
-requires = ["uv_build>=0.13,<0.14"]
+requires = ["uv_build >= 0.13, < 0.14"]
 build-backend = "uv_build"
 
 [project]
@@ -7,43 +7,53 @@ name = "juia"
 version = "0.0.1"
 description = "juia (Just UIA) — a modern, statically-typed GUI automation library for Windows built on Microsoft UI Automation."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">= 3.14"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [
-    { name = "Felix Leander Droop" }
-]
+authors = [{ name = "Felix Leander Droop" }]
 keywords = [
-    "juia",
+    "gui-automation",
+    "test-automation",
+    "testing",
     "uia",
+    "uiautomation",
     "ui-automation",
     "windows",
-    "gui",
-    "automation",
-    "testing"
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: Developers",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: Microsoft :: Windows :: Windows 10",
     "Operating System :: Microsoft :: Windows :: Windows 11",
+    "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.14",
-    "Programming Language :: Python :: 3 :: Implementation :: CPython",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+    "Topic :: Software Development :: User Interfaces",
     "Typing :: Typed",
 ]
 dependencies = [
-    "comtypes>=1.5",
-    "Pillow>=13.0",
-    "psutil>=7.2"
+    "comtypes >= 1.5",
+    "Pillow >= 13.0",
+    "psutil >= 7.2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/feldroop/juia"
+Repository = "https://github.com/feldroop/juia"
+Issues = "https://github.com/feldroop/juia/issues"
 
 [dependency-groups]
 dev = [
-    "pytest>=9.2",
-    "ruff>=0.17.5",
-    "ty>=0.0.104",
-    "types-psutil>=7.2.2.20261111"
+    "pytest >= 9.2",
+    "ruff >= 0.17.5",
+    "ty >= 0.0.104",
+    "types-psutil >= 7.2.2.20261111",
 ]
 
 [tool.pytest]
