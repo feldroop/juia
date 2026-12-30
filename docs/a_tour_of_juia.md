@@ -72,18 +72,18 @@ and `exit_code`.
 
 ## Typed controls and patterns
 
-`Button`, `TextBox`, `CheckBox`, `Window`, and `Slider` add control-specific
+`Button`, `Edit`, `CheckBox`, `Window`, and `Slider` add control-specific
 methods and properties; other control types stay generic `Element`s. UIA
 patterns are available through `element.patterns` (`invoke`, `value`, `toggle`,
 `range_value`, `window`), with `supported()` and `supports(PatternId)`.
 
 ```python
-from juia import Button, CheckBox, ControlType, Slider, TextBox
+from juia import Button, CheckBox, ControlType, Edit, Slider
 
 button: Button = window.child(ControlType.BUTTON, name="OK").find()
 button.invoke()
 
-name: TextBox = window.child(ControlType.EDIT, automation_id="name").find()
+name: Edit = window.child(ControlType.EDIT, automation_id="name").find()
 name.set_value("alice")
 
 remember: CheckBox = window.child(ControlType.CHECK_BOX, name="Remember").find()

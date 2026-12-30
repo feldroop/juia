@@ -8,15 +8,15 @@ signatures on `Locator.child`.
 
 from juia.controls.button import Button
 from juia.controls.check_box import CheckBox
+from juia.controls.edit import Edit
 from juia.controls.slider import Slider
-from juia.controls.text_box import TextBox
 from juia.controls.window import Window
 from juia.element import Element
 from juia.enums import ControlType
 
 _CONTROL_CLASSES: dict[ControlType, type[Element]] = {
     ControlType.BUTTON: Button,
-    ControlType.EDIT: TextBox,
+    ControlType.EDIT: Edit,
     ControlType.CHECK_BOX: CheckBox,
     ControlType.SLIDER: Slider,
     ControlType.WINDOW: Window,

@@ -1,6 +1,6 @@
-"""Unit tests for the TextBox control and the Value pattern wiring."""
+"""Unit tests for the Edit control and the Value pattern wiring."""
 
-from juia.controls.text_box import TextBox
+from juia.controls.edit import Edit
 from juia.enums import PatternId
 
 
@@ -31,28 +31,28 @@ class FakeUia:
         return native_pattern
 
 
-def _text_box(native_pattern: FakeValueNative) -> TextBox:
-    return TextBox(FakeUia(native_pattern), {"fake": True})  # ty: ignore[invalid-argument-type]
+def _edit(native_pattern: FakeValueNative) -> Edit:
+    return Edit(FakeUia(native_pattern), {"fake": True})  # ty: ignore[invalid-argument-type]
 
 
-def test_text_box_value_reads_value_pattern() -> None:
-    text_box = _text_box(FakeValueNative())
+def test_edit_value_reads_value_pattern() -> None:
+    edit = _edit(FakeValueNative())
 
-    assert text_box.value == "initial"
-    assert text_box.is_read_only is False
+    assert edit.value == "initial"
+    assert edit.is_read_only is False
 
 
-def test_text_box_set_value_writes_value_pattern() -> None:
+def test_edit_set_value_writes_value_pattern() -> None:
     native_pattern = FakeValueNative()
-    text_box = _text_box(native_pattern)
+    edit = _edit(native_pattern)
 
-    text_box.set_value("alice")
+    edit.set_value("alice")
 
     assert native_pattern.set_value_calls == ["alice"]
-    assert text_box.value == "alice"
+    assert edit.value == "alice"
 
 
-def test_text_box_value_is_read_only() -> None:
-    value_property = TextBox.value
+def test_edit_value_is_read_only() -> None:
+    value_property = Edit.value
     assert isinstance(value_property, property)
     assert value_property.fset is None

@@ -42,8 +42,8 @@ if TYPE_CHECKING:
     from juia.application import Application
     from juia.controls.button import Button
     from juia.controls.check_box import CheckBox
+    from juia.controls.edit import Edit
     from juia.controls.slider import Slider
-    from juia.controls.text_box import TextBox
     from juia.controls.window import Window
 
 
@@ -205,7 +205,7 @@ class Locator[E: Element]:
         native_window_handle: int | None = ...,
         found_index: int | None = ...,
         scope: TreeScope = ...,
-    ) -> Locator[TextBox]: ...
+    ) -> Locator[Edit]: ...
 
     @overload
     def child(

@@ -1,10 +1,10 @@
-"""TextBox (Edit) control."""
+"""Edit control."""
 
 from juia.element import Element
 
 
-class TextBox(Element):
-    """An editable text box. Exposes the Value pattern."""
+class Edit(Element):
+    """An edit control (text box). Exposes the Value pattern."""
 
     @property
     def value(self) -> str:

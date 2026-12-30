@@ -11,7 +11,7 @@ from juia._properties import (
 )
 from juia.application import Application
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
-from juia.controls import Button, CheckBox, Slider, TextBox, Window
+from juia.controls import Button, CheckBox, Edit, Slider, Window
 from juia.draw import Color
 from juia.element import Element
 from juia.enums import (
@@ -85,6 +85,7 @@ __all__ = [
     "ComCallError",
     "Contains",
     "ControlType",
+    "Edit",
     "Element",
     "ElementAmbiguousError",
     "ElementCountError",
@@ -123,7 +124,6 @@ __all__ = [
     "ScreenshotExpectationError",
     "Slider",
     "StringMatch",
-    "TextBox",
     "ToggleState",
     "TreeNode",
     "TreeScope",

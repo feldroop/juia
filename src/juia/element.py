@@ -5,7 +5,7 @@ native COM element. You obtain one by calling `Locator.find` (or
 `Locator.find_all`) on a `juia.locator.Locator` spec.
 
 `Element` exposes the common live surface (properties, `patterns`) and is the
-base class for the typed controls (`Button`, `TextBox`, ...), which
+base class for the typed controls (`Button`, `Edit`, ...), which
 add control-specific capabilities. Property reads always hit COM live; nothing is
 memoized, so values reflect the current UI state.
 """
