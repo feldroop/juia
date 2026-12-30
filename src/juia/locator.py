@@ -541,11 +541,6 @@ class Locator[E: Element]:
         return description
 
     def _resolve_all(self, uia: Uia | None = None) -> list[NativeElement]:
-        # An identity locator *is* its element: _PinnedRoot resolves to an
-        # already-live element, _DesktopRoot to the freshly fetched desktop root.
-        # A child() locator (_ParentRoot) searches beneath its parent's resolved
-        # element; an app-scoped locator (_ApplicationRoot) searches the desktop
-        # for its handle's *current* process id.
         if uia is None:
             uia = self._acquire_uia()
         try:

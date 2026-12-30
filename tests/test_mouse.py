@@ -87,13 +87,12 @@ def test_move_retries_once_when_cursor_did_not_land(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(config.mouse, "after_input_delay", 0.0)
 
     mouse.move(Point(5, 6))
-    assert fake.set_calls == [(5, 6), (5, 6)]  # exactly one retry
+    assert fake.set_calls == [(5, 6), (5, 6)]
     assert fake.cursor == (5, 6)
 
 
 def test_click_sends_single_down_up_batch(fake: FakeInput) -> None:
     mouse.click(MouseButton.LEFT, Point(10, 20))
-    # One move, then one atomic batch containing exactly down + up.
     assert fake.cursor == (10, 20)
     assert fake.sent == [
         [
@@ -175,7 +174,7 @@ def test_scroll_moves_cursor_first_when_point_given(fake: FakeInput) -> None:
 def test_scroll_rejects_negative_lines(fake: FakeInput) -> None:
     with pytest.raises(ValueError, match="non-negative"):
         mouse.scroll(WheelDirection.DOWN, -1)
-    assert fake.sent == []  # nothing was injected
+    assert fake.sent == []
 
 
 # -- stepped moves (hover) ---------------------------------------------------
@@ -351,7 +350,7 @@ def test_click_does_not_wait_on_different_spot(
     mouse.click(MouseButton.LEFT, Point(300, 300))  # different spot -> no wait
 
     assert sleeps == []
-    assert len(fake.sent) == 2  # both clicks still happened
+    assert len(fake.sent) == 2
 
 
 def test_concurrent_clicks_to_the_same_spot_complete_safely(

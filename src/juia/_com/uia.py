@@ -43,7 +43,7 @@ class Uia(Protocol):
     """The UI Automation collaborator surface used throughout the library.
 
     This Protocol captures every method the library calls on a `Uia` instance.
-    The concrete `_ConcreteUia` below implements it against the real COM
+    The concrete `_Uia` below implements it against the real COM
     stack; test fakes can implement it structurally (no inheritance needed).
     """
 

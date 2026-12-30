@@ -169,7 +169,6 @@ def test_found_index_applies_after_post_filter() -> None:
             {PropertyId.NAME: "foo2"},
         ],
     )
-    # Post-filter keeps only "foo*" matches, then found_index=1 picks the 2nd.
     element = _locator(uia, name=Matches(r"foo\d"), found_index=1).find(wait=WaitConfig(0.0))
     assert element.name == "foo2"
 
@@ -197,7 +196,6 @@ def test_negative_found_index_applies_after_post_filter() -> None:
             {PropertyId.NAME: "foo2"},
         ],
     )
-    # Post-filter keeps only "foo*" matches, then found_index=-1 picks the last.
     element = _locator(uia, name=Matches(r"foo\d"), found_index=-1).find(wait=WaitConfig(0.0))
     assert element.name == "foo2"
 
@@ -250,9 +248,6 @@ def test_as_locator_child_searches_beneath_the_element() -> None:
     # The search ran (under the anchor); the desktop root was never consulted.
     assert uia.find_all_calls == 1
     assert uia.root_calls == 0
-
-
-# -- Desktop entry point -----------------------------------------------------
 
 
 # -- exists ------------------------------------------------------------------

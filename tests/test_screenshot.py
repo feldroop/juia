@@ -90,7 +90,7 @@ def test_screenshot_all_screens_always_true() -> None:
 
 def test_screenshot_raises_on_empty_rectangle() -> None:
     """An empty bounding rectangle (zero width) raises ValueError."""
-    element = _element(rect=(50, 50, 0, 100))  # width = 0
+    element = _element(rect=(50, 50, 0, 100))
 
     with pytest.raises(ValueError, match="empty bounding rectangle"):
         element.take_screenshot()
@@ -98,7 +98,7 @@ def test_screenshot_raises_on_empty_rectangle() -> None:
 
 def test_screenshot_raises_on_negative_width() -> None:
     """A rectangle with negative width raises ValueError."""
-    element = _element(rect=(100, 50, -50, 100))  # width = -50
+    element = _element(rect=(100, 50, -50, 100))
 
     with pytest.raises(ValueError, match="empty bounding rectangle"):
         element.take_screenshot()
@@ -106,7 +106,7 @@ def test_screenshot_raises_on_negative_width() -> None:
 
 def test_screenshot_raises_on_empty_height() -> None:
     """An empty bounding rectangle (zero height) raises ValueError."""
-    element = _element(rect=(0, 50, 100, 0))  # height = 0
+    element = _element(rect=(0, 50, 100, 0))
 
     with pytest.raises(ValueError, match="empty bounding rectangle"):
         element.take_screenshot()

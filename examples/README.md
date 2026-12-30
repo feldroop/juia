@@ -29,5 +29,5 @@ output, and exits non-zero if any example fails:
 uv run python examples/run_all.py
 ```
 
-See [`docs/development.md`](../docs/development.md) for the Windows
-Sandbox limitation and the notes on WebView/Chromium content.
+See [`docs/usage_guide.md`](../docs/usage_guide.md) for notes on WebView/Chromium
+content and occluded windows.

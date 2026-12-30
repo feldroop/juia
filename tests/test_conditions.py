@@ -218,7 +218,6 @@ def test_matches_mixed_with_native_kwargs() -> None:
         control_type=ControlType.WINDOW,
         name=Matches(r".*Edge"),
     )
-    # control_type is native; name=Matches is not.
     result = criteria.to_native(uia)
     assert result == ("prop", (PropertyId.CONTROL_TYPE, int(ControlType.WINDOW)))
     assert criteria.needs_post_filter is True
@@ -232,14 +231,12 @@ def test_contains_mixed_with_matches() -> None:
         help_text=Contains("Button"),
         name=Matches(r"Save"),
     )
-    # help_text=Contains contributes a native condition.
     result = criteria.to_native(uia)
     assert result == (
         "propex",
         (PropertyId.HELP_TEXT, "Button"),
         PropertyConditionFlags.MATCH_SUBSTRING,
     )
-    # name=Matches requires post-filtering.
     assert criteria.needs_post_filter is True
     assert criteria.matches(
         _reader(**{str(PropertyId.NAME): "Save me", str(PropertyId.HELP_TEXT): "x"})

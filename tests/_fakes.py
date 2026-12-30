@@ -114,7 +114,6 @@ class FakeUia:
         return element.get(property_id)
 
     def get_supported_properties(self, element: dict[object, object]) -> list[PropertyId]:
-        # Return the property ids present on this fake element (for inspection tests).
         return [pid for pid in PropertyId if pid in element]
 
     def get_supported_patterns(self, element: dict[object, object]) -> list[PatternId]:

@@ -41,10 +41,9 @@ class _TextStep:
 
 @dataclass(frozen=True, slots=True)
 class _KeysStep:
-    keys: tuple[Key, ...]  # sequential taps (press+release each, no holding)
+    keys: tuple[Key, ...]
 
 
-# A single step in a sequence. Discriminated union of the three step types.
 Step = _ChordStep | _TextStep | _KeysStep
 
 

@@ -189,7 +189,6 @@ def test_collect_properties_ascii_only_escapes() -> None:
     element: dict[object, object] = {PropertyId.NAME: "Caf\u00e9"}
     uia = _PropsUia(element, [PropertyId.NAME])
     result = collect_properties(uia, object(), ascii_only=True)
-    # All values must be ASCII.
     for _, value in result:
         assert value.isascii()
 

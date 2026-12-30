@@ -119,7 +119,6 @@ def test_offset_bypasses_uia_clickable_point(monkeypatch: pytest.MonkeyPatch) ->
     calls: list[Point] = []
     monkeypatch.setattr(mouse, "click", lambda _button, point: calls.append(point))
 
-    # A fake that raises if its clickable-point is consulted.
     class RaisingFakeUia(FakeUia):
         def get_clickable_point(self, _element: object) -> tuple[int, int] | None:
             raise AssertionError("offset must bypass GetClickablePoint")

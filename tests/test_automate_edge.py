@@ -139,7 +139,6 @@ def test_edge_document_and_content_are_reachable() -> None:
         document = window_locator.child(ControlType.DOCUMENT).find(wait=WAIT)
         assert document.control_type is ControlType.DOCUMENT
 
-        # The <h1> heading text should be present as TEXT elements in the tree.
         texts = window_locator.child(ControlType.TEXT).find_all()
         assert any("juia edge smoke test" in t.name for t in texts)
 
@@ -169,7 +168,6 @@ def test_edge_locator_element_roundtrip_finds_same_element() -> None:
         document_via_element = window.as_locator().child(ControlType.DOCUMENT).find()
 
         assert document_direct == document_via_element
-        # And the round-tripped window locator resolves back to the same window.
         assert window.as_locator().find() == window
 
 
@@ -201,7 +199,6 @@ def test_edge_physical_click_activates_a_web_button() -> None:
         button = window.child(ControlType.BUTTON, name="Click me").find(wait=WAIT)
         button.click()
 
-        # The click must have relabeled the button.
         clicked = window.child(ControlType.BUTTON, name="Clicked!").find()
         assert clicked.name == "Clicked!"
 
@@ -490,7 +487,6 @@ def test_edge_drag_moves_a_slider() -> None:
         assert isinstance(slider, Slider)
         initial_value = slider.value
 
-        # Drag toward the right end of the slider's own track.
         rect = slider.bounding_rectangle
         target = Point(int(rect.right) - 10, rect.center.y)
         slider.drag_to(target)

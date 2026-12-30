@@ -798,8 +798,6 @@ class Element:
         runtime_id = self._uia.get_property(self._native_element, PropertyId.RUNTIME_ID)
         return hash(tuple(runtime_id)) if runtime_id is not None else 0
 
-    # -- Properties ----------------------------------------------------------
-
     # -- Internal helper ------------------------------------------------------
 
     def _require(self, property_id: PropertyId) -> NativeValue:

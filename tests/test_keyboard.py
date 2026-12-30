@@ -72,7 +72,6 @@ def test_hotkey_sends_chord_as_one_batch(fake: FakeInput) -> None:
     keyboard.hotkey(Key.CONTROL, Key.KEY_C)
     ctrl, c = int(Key.CONTROL), int(Key.KEY_C)
     up = win_input.KEYEVENTF_KEYUP
-    # Ctrl down, C down, C up, Ctrl up -- all in one batch.
     assert _sent_vk_flags(fake) == [[(ctrl, 0, 0), (c, 0, 0), (c, 0, up), (ctrl, 0, up)]]
 
 
@@ -109,7 +108,6 @@ def test_holding_presses_and_releases_in_reverse(fake: FakeInput) -> None:
         pass
     ctrl, shift = int(Key.CONTROL), int(Key.SHIFT)
     up = win_input.KEYEVENTF_KEYUP
-    # Pressed in order, released in reverse.
     assert _sent_vk_flags(fake) == [
         [(ctrl, 0, 0)],
         [(shift, 0, 0)],
@@ -123,7 +121,6 @@ def test_holding_releases_even_on_exception(fake: FakeInput) -> None:
         raise RuntimeError("boom")
     ctrl = int(Key.CONTROL)
     up = win_input.KEYEVENTF_KEYUP
-    # Must have released the key despite the exception.
     assert (ctrl, 0, up) in _sent_vk_flags(fake)[-1]
 
 
@@ -133,7 +130,6 @@ def test_type_ascii_uses_vk_key_scan(fake: FakeInput) -> None:
     keyboard.type("a")
     vk = int(Key.KEY_A)
     up = win_input.KEYEVENTF_KEYUP
-    # Down + up as one batch, no modifiers.
     assert _sent_vk_flags(fake) == [[(vk, 0, 0), (vk, 0, up)]]
 
 
@@ -144,7 +140,6 @@ def test_type_ascii_with_shift(fake: FakeInput) -> None:
     vk = int(Key.KEY_A)
     shift = int(Key.LSHIFT)
     up = win_input.KEYEVENTF_KEYUP
-    # Shift down, A down, A up, Shift up -- all in one batch.
     assert _sent_vk_flags(fake) == [[(shift, 0, 0), (vk, 0, 0), (vk, 0, up), (shift, 0, up)]]
 
 

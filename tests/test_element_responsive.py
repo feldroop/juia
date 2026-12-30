@@ -129,7 +129,6 @@ def test_raises_value_error_when_no_ancestor_has_hwnd(
     with pytest.raises(ValueError, match="no native window handle"):
         element.wait_until_responsive()
 
-    # SendMessageTimeout was never called.
     assert uia.smt_calls == []
 
 
@@ -154,6 +153,5 @@ def test_returns_normally_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
     element = Element(uia, _NativeElement(hwnd=7))  # ty: ignore[invalid-argument-type]
     _patch_smt(monkeypatch, uia, return_value=1)
 
-    # Should not raise.
     result = element.wait_until_responsive()
     assert result is None

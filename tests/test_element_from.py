@@ -45,7 +45,6 @@ def test_from_point_wraps_typed_control_class(monkeypatch: pytest.MonkeyPatch) -
     uia = FakeUia()
     _patch_uia(monkeypatch, uia)
 
-    # Make the fake's element report a BUTTON control type.
     monkeypatch.setattr(
         uia,
         "element_from_point",

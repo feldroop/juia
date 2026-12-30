@@ -276,8 +276,8 @@ class Key(IntEnum):
     OEM_CLEAR = 0xFE
 
 
-#: Surrogate-range start; chars at/above this use the `KEYEVENTF_UNICODE`
-#: path unconditionally (VkKeyScan cannot translate them).
+#: Highest character code whose `VkKeyScan` result is used; higher chars always
+#: use the `KEYEVENTF_UNICODE` fallback.
 _UNICODE_FALLBACK_FLOOR = 0xFE
 
 
@@ -409,7 +409,6 @@ def _char_events(character: str) -> list[_input._INPUT]:
             _input._keyboard_input(vk, flags=_input.KEYEVENTF_KEYUP) for vk in reversed(mod_vks)
         )
         return events
-    # Unicode fallback: VK_PACKET via KEYEVENTF_UNICODE.
     scan = ord(character)
     return [
         _input._keyboard_input(0, scan=scan, flags=_input.KEYEVENTF_UNICODE),

@@ -73,7 +73,6 @@ class FakeValuePattern:
 def _element(*, supports_value: bool = False, clear_after_reads: int | None = 0) -> Element:
     uia = FakeUia(supports_value=supports_value)
     element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
-    # Replace the real Patterns accessor with a fake (no COM needed).
     element._patterns = FakePatterns(  # ty: ignore[invalid-assignment]
         supports_value=supports_value,
         clear_after_reads=clear_after_reads,
@@ -89,7 +88,6 @@ def _make_enterable(
 ) -> tuple[Element, list[str], list[list[int]]]:
     """Return (element, type_calls, hotkey_calls) with keyboard monkeypatched."""
     element = _element(supports_value=supports_value, clear_after_reads=clear_after_reads)
-    # Monkeypatch keyboard functions to record calls.
     type_calls: list[str] = []
     hotkey_calls: list[list[int]] = []
     tap_calls: list[int] = []
@@ -133,7 +131,6 @@ def test_enter_chord_calls_keyboard_hotkey(monkeypatch: pytest.MonkeyPatch) -> N
 def test_enter_keys_calls_keyboard_tap(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, _ = _make_enterable(monkeypatch)
     tap_calls: list[int] = []
-    # Re-patch tap to capture calls.
     monkeypatch.setattr(
         keyboard,
         "tap",

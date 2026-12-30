@@ -35,7 +35,6 @@ def format_property_name(property_id: PropertyId) -> str:
     """
     name = property_id.name
     if name.startswith("IS_") and name.endswith("_PATTERN_AVAILABLE"):
-        # IS_INVOKE_PATTERN_AVAILABLE -> "invoke pattern"
         core = name[len("IS_") : -len("_PATTERN_AVAILABLE")]
         return core.lower().replace("_", " ") + " pattern"
     return name.lower()
@@ -62,13 +61,9 @@ def format_property_value(
         so the result is guaranteed pure ASCII (matches `render_subtree`'s
         `ascii_only` mode).
     """
-    # Element-reference properties: the raw value is an opaque COM pointer
-    # (a single IUIAutomationElement or an IUIAutomationElementArray) that
-    # cannot be meaningfully displayed without wrapping. Skip them.
     if property_id in _ELEMENT_REF_PROPERTIES:
         return None
 
-    # None -> skip (UIA returns it for some unsupported string props).
     if value is None:
         return None
 
@@ -91,8 +86,6 @@ def format_property_value(
     if isinstance(value, (tuple, list)):
         return _format_sequence(property_id, value)
 
-    # Unknown type (e.g. a COM pointer we didn't recognize): show its repr so the
-    # value isn't silently dropped, but don't try to interpret it.
     return repr(value)
 
 
@@ -168,8 +161,8 @@ _ELEMENT_REF_PROPERTIES = frozenset(
     }
 )
 
-#: Properties where `0` / `0.0` / an empty tuple is a meaningful value that
-#: should be shown rather than treated as the default. Int properties whose
+#: Properties where `0` / `0.0` is a meaningful value that should be shown
+#: rather than treated as the default. Int properties whose
 #: `0` is a documented "none"/"default" sentinel (`FILL_TYPE`,
 #: `LANDMARK_TYPE`, `HEADING_LEVEL`, `ORIENTATION`, `VISUAL_EFFECTS`,
 #: `LIVE_SETTING`, `LEVEL`, `POSITION_IN_SET`, `SIZE_OF_SET`,
