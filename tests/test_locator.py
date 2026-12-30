@@ -1,7 +1,7 @@
 """Unit tests for the lazy Locator specification (with a fake Uia).
 
 These verify the spec-vs-live split: building locators does no COM work, and
-resolution happens only on ``find`` / ``find_all``.
+resolution happens only on `find` / `find_all`.
 """
 
 import pytest
@@ -26,8 +26,8 @@ def _locator(
     """Build a *searching* locator anchored beneath a pinned root element.
 
     A pinned locator resolves to its element itself; to exercise the search path we
-    build a child-style locator (``_ParentRoot`` beneath a parent pinned to a fake
-    root element), which is exactly what ``Locator.child`` produces.
+    build a child-style locator (`_ParentRoot` beneath a parent pinned to a fake
+    root element), which is exactly what `Locator.child` produces.
     """
     from juia.locator import _ParentRoot, _PinnedRoot
 
@@ -334,7 +334,7 @@ def test_desktop_child_spec_builds_without_com(monkeypatch: pytest.MonkeyPatch) 
 
 
 class _AppearingUia(FakeUia):
-    """Returns no results until ``appear_after`` find_all calls have happened."""
+    """Returns no results until `appear_after` find_all calls have happened."""
 
     def __init__(
         self,
@@ -569,7 +569,7 @@ def test_find_all_rejects_max_count_below_min_count() -> None:
 
 
 class _TogglingUia(FakeUia):
-    """Returns ``results`` on odd ``find_all`` calls and nothing on even calls."""
+    """Returns `results` on odd `find_all` calls and nothing on even calls."""
 
     def __init__(self, results: list[dict[object, object]]) -> None:
         super().__init__(results=results)

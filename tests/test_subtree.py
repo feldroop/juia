@@ -1,6 +1,6 @@
 """Unit tests for subtree collection and rendering.
 
-The renderer is a pure function tested on hand-built :class:`TreeNode` trees; the
+The renderer is a pure function tested on hand-built `TreeNode` trees; the
 collector is tested against a fake Uia so no real GUI is required.
 """
 

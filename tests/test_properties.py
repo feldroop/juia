@@ -1,7 +1,7 @@
-"""Unit tests for property formatting, discovery, and the ``details()`` dump.
+"""Unit tests for property formatting, discovery, and the `details()` dump.
 
 The formatters are pure functions tested on hand-built values; the discovery
-and ``details()`` tests use a fake ``Uia`` so no COM is involved.
+and `details()` tests use a fake `Uia` so no COM is involved.
 """
 
 import pytest
@@ -344,7 +344,7 @@ def test_supported_base_property_returns_value() -> None:
 
 
 def test_element_has_no_public_properties_object() -> None:
-    """Properties are read directly from Element; no ``element.properties`` escape."""
+    """Properties are read directly from Element; no `element.properties` escape."""
     element: dict[object, object] = {}
     el = Element(_PropsUia(element, []), element)
     assert not hasattr(el, "properties")

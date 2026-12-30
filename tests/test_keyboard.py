@@ -1,8 +1,8 @@
 """Unit tests for the synthesized-keyboard module.
 
-The low-level Win32 primitives in ``juia._com.input`` are monkeypatched so
+The low-level Win32 primitives in `juia._com.input` are monkeypatched so
 these tests run anywhere (no real input injection) and can assert exactly which
-events would be sent to ``SendInput``.
+events would be sent to `SendInput`.
 """
 
 import pytest
@@ -39,7 +39,7 @@ class FakeInput:
 
 
 def _sent_vk_flags(fake: FakeInput) -> list[list[tuple[int, int, int]]]:
-    """Extract ``(vk, scan, flags)`` tuples from each recorded batch."""
+    """Extract `(vk, scan, flags)` tuples from each recorded batch."""
     return [[(e.ki.wVk, e.ki.wScan, e.ki.dwFlags) for e in batch] for batch in fake.sent]
 
 

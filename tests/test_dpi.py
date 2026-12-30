@@ -10,7 +10,7 @@ from juia._com import dpi
 
 
 def _fresh(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Allow ``enable_process_dpi_awareness`` to run again in this process."""
+    """Allow `enable_process_dpi_awareness` to run again in this process."""
     monkeypatch.setattr(dpi, "_enabled", False)
 
 

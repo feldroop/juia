@@ -1,6 +1,6 @@
 """Unit tests for the draw module.
 
-The low-level GDI primitives in ``juia._com.gdi`` are monkeypatched so these
+The low-level GDI primitives in `juia._com.gdi` are monkeypatched so these
 tests run anywhere (no real screen drawing) and can assert exactly which
 coordinates/colors/thicknesses would be drawn.
 """

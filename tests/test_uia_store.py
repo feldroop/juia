@@ -1,8 +1,8 @@
-"""Unit tests for the per-thread ``Uia`` connection store.
+"""Unit tests for the per-thread `Uia` connection store.
 
-``get_uia`` returns one connection per thread -- the single source used by both
-entry points (the desktop and ``Application``) -- created on first use and reused
-thereafter. These tests install a fake ``_Uia`` factory and a fresh per-thread
+`get_uia` returns one connection per thread -- the single source used by both
+entry points (the desktop and `Application`) -- created on first use and reused
+thereafter. These tests install a fake `_Uia` factory and a fresh per-thread
 cache, so no COM stack is involved.
 """
 

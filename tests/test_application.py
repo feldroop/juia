@@ -1,9 +1,9 @@
 """Unit tests for Application-scoped locators (mutable pid handle + fake Uia).
 
-These verify the core contract of :class:`juia.Application`: locators built from
+These verify the core contract of `juia.Application`: locators built from
 a handle read the handle's *current* process id at resolution time, so
 re-attaching the handle (after a restart) re-targets every existing locator
-without rebuilding it. All resolution goes through :class:`FakeUia`.
+without rebuilding it. All resolution goes through `FakeUia`.
 """
 
 import threading
@@ -134,7 +134,7 @@ def test_unattached_resolution_raises(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 class _FakeProcess:
-    """Structural stand-in for ``subprocess.Popen`` (only ``pid`` is used)."""
+    """Structural stand-in for `subprocess.Popen` (only `pid` is used)."""
 
     pid: int = 333
 

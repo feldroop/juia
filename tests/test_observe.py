@@ -67,7 +67,7 @@ class RecordingUia(FakeUia):
 
 
 class FakeValueNative:
-    """Duck-typed ``IUIAutomationValuePattern`` that records its COM calls."""
+    """Duck-typed `IUIAutomationValuePattern` that records its COM calls."""
 
     def __init__(self, events: list[object]) -> None:
         self.events = events

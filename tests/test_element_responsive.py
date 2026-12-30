@@ -1,6 +1,6 @@
 """Unit tests for Element.wait_until_responsive.
 
-Uses a fake Uia (so no real COM) and monkeypatches ``send_message_timeout`` (so
+Uses a fake Uia (so no real COM) and monkeypatches `send_message_timeout` (so
 no real Win32 call). Asserts the HWND-walk logic, the SendMessageTimeout
 argument forwarding, and the raise/return contract.
 """
@@ -23,8 +23,8 @@ class _NativeElement:
 class FakeUia:
     """Fake Uia: reads HWND via get_property, walks parents via get_parent.
 
-    Records each ``send_message_timeout`` call (patched in via ``_patch_smt``)
-    on ``smt_calls`` so tests can assert on the forwarded arguments.
+    Records each `send_message_timeout` call (patched in via `_patch_smt`)
+    on `smt_calls` so tests can assert on the forwarded arguments.
     """
 
     def __init__(self) -> None:

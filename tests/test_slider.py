@@ -9,7 +9,7 @@ from juia.enums import ControlType, PatternId
 
 
 class FakeRangeValueNative:
-    """Duck-typed stand-in for ``IUIAutomationRangeValuePattern``."""
+    """Duck-typed stand-in for `IUIAutomationRangeValuePattern`."""
 
     CurrentValue = 42.0
     CurrentIsReadOnly = False

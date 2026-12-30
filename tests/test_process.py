@@ -61,7 +61,7 @@ def test_pid_reuse_identity_mismatch_is_treated_as_gone() -> None:
 
 
 def test_find_processes_by_image_path_and_name() -> None:
-    # The venv's ``python.exe`` is a launcher; the real image path is the base
+    # The venv's `python.exe` is a launcher; the real image path is the base
     # interpreter, so ask the OS for the path of the running process.
     executable = psutil.Process(os.getpid()).exe()
     by_path = find_processes_by_image(executable)

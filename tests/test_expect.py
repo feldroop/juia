@@ -48,7 +48,7 @@ class StateUia:
 
 
 class TogglingUia(StateUia):
-    """Fake Uia that flips ``IS_ENABLED`` after every property read."""
+    """Fake Uia that flips `IS_ENABLED` after every property read."""
 
     def __init__(self) -> None:
         super().__init__({PropertyId.IS_ENABLED: True})

@@ -1,8 +1,8 @@
 """Unit tests for the synthesized-mouse module.
 
-The low-level Win32 primitives in ``juia._com.input`` are monkeypatched so
+The low-level Win32 primitives in `juia._com.input` are monkeypatched so
 these tests run anywhere (no real cursor movement or input injection) and can
-assert exactly which events would be sent to ``SendInput``.
+assert exactly which events would be sent to `SendInput`.
 """
 
 import threading

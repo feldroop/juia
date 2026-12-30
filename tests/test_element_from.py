@@ -1,14 +1,14 @@
 """Unit tests for the Element-from-X classmethods.
 
-``Element.from_point`` / ``from_handle`` / ``focused`` resolve a live element
+`Element.from_point` / `from_handle` / `focused` resolve a live element
 from an external source (screen point, HWND, current focus) and wrap it in the
-appropriate typed control class. These tests use a fake ``_Uia`` (monkeypatched
+appropriate typed control class. These tests use a fake `_Uia` (monkeypatched
 in for the real one) so no COM is involved; they assert:
 
-* the underlying ``Uia`` method is called with the right args;
-* the returned :class:`Element` wraps the native handle the fake returned;
+* the underlying `Uia` method is called with the right args;
+* the returned `Element` wraps the native handle the fake returned;
 * the typed control class is selected from the element's ControlType;
-* ``Locator.desktop()`` is now the entry-point classmethod (no module function).
+* `Locator.desktop()` is now the entry-point classmethod (no module function).
 """
 
 import pytest
@@ -20,7 +20,7 @@ from tests._fakes import FakeUia
 
 
 def _patch_uia(monkeypatch: pytest.MonkeyPatch, uia: FakeUia) -> None:
-    """Replace ``juia._com.uia.get_uia`` with a callable returning ``uia``."""
+    """Replace `juia._com.uia.get_uia` with a callable returning `uia`."""
     import juia._com.uia as uia_mod
 
     monkeypatch.setattr(uia_mod, "get_uia", lambda: uia)
@@ -210,7 +210,7 @@ def test_desktop_is_a_classmethod_returning_locator(monkeypatch: pytest.MonkeyPa
 
 
 def test_desktop_has_no_module_function() -> None:
-    """The old ``juia.desktop`` module-level function must be gone."""
+    """The old `juia.desktop` module-level function must be gone."""
     import juia
 
     assert not hasattr(juia, "desktop"), "juia.desktop should be removed; use Locator.desktop()"

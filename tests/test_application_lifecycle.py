@@ -1,7 +1,7 @@
 """Unit tests for the Application process lifecycle (start/kill/close/...).
 
-The process layer (``juia._process`` / ``juia._com.win32``) and
-``subprocess.Popen`` are faked, so these run without touching a single real
+The process layer (`juia._process` / `juia._com.win32`) and
+`subprocess.Popen` are faked, so these run without touching a single real
 process. What is verified instead is the *contract*: every method reads the
 handle's current process identity at call time (the handle is the logical
 application, not one process lifetime), the graceful-close escalation works, and
@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 
 class FakeProcessBackend:
-    """Answers and records every ``_process`` / ``_com.win32`` call."""
+    """Answers and records every `_process` / `_com.win32` call."""
 
     def __init__(self) -> None:
         self.running_pids: set[int] = {111}
@@ -90,7 +90,7 @@ class FakeProcessBackend:
 
 
 class FakePopen:
-    """Stand-in for ``subprocess.Popen`` (pid, poll/wait/kill, returncode)."""
+    """Stand-in for `subprocess.Popen` (pid, poll/wait/kill, returncode)."""
 
     _next_pid = 5000
     created: ClassVar[list[FakePopen]] = []

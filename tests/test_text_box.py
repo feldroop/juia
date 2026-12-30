@@ -5,7 +5,7 @@ from juia.enums import PatternId
 
 
 class FakeValueNative:
-    """Duck-typed stand-in for ``IUIAutomationValuePattern``."""
+    """Duck-typed stand-in for `IUIAutomationValuePattern`."""
 
     CurrentValue = "initial"
     CurrentIsReadOnly = False

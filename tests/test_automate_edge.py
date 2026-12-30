@@ -28,7 +28,7 @@ pytestmark = pytest.mark.e2e
 
 
 def _find_edge() -> str | None:
-    """Locate ``msedge.exe`` via the standard install locations."""
+    """Locate `msedge.exe` via the standard install locations."""
 
     candidates = [
         Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
@@ -52,18 +52,20 @@ _DEFAULT_PAGE = "data:text/html,<title>juia-edge-test</title><h1>juia edge smoke
 def edge(page: str = _DEFAULT_PAGE) -> Generator[subprocess.Popen[bytes]]:
     """Launch a dedicated, isolated Edge instance and terminate it afterwards.
 
-    Uses a throwaway user-data dir and a ``data:`` URL so the test needs no
+    Uses a throwaway user-data dir and a `data:` URL so the test needs no
     network access and does not disturb the user's real browser profile. Use it
-    in a ``with`` block::
+    in a `with` block:
 
-        with edge() as proc:
-            ...
+    ```
+    with edge() as proc:
+        ...
+    ```
     """
     msedge = _find_edge()
     if msedge is None:
         pytest.skip("msedge.exe is not available on this system")
 
-    # ``ignore_cleanup_errors``: Edge may still hold file handles in the profile
+    # `ignore_cleanup_errors`: Edge may still hold file handles in the profile
     # dir for a moment after it is terminated, so best-effort cleanup avoids a
     # spurious PermissionError on Windows.
     with tempfile.TemporaryDirectory(prefix="juia-edge-", ignore_cleanup_errors=True) as profile:
@@ -101,7 +103,7 @@ def _edge_window_locator() -> Locator[Window]:
     """Return a *locator* (spec) for the Edge top-level window.
 
     Building the locator performs no COM work; the caller resolves it with
-    ``.find()``. The full window title varies across Edge versions/locales, so we
+    `.find()`. The full window title varies across Edge versions/locales, so we
     match it with a regex matcher.
     """
     from juia import ControlType, Matches, TreeScope
@@ -146,7 +148,7 @@ def test_edge_locator_element_roundtrip_finds_same_element() -> None:
     """Hopping locator -> element -> locator resolves to the same live element.
 
     Verifies the spec/live round-trip end-to-end: resolving a window, taking its
-    ``as_locator()``, and searching *beneath that pinned element* for the DOCUMENT
+    `as_locator()`, and searching *beneath that pinned element* for the DOCUMENT
     must yield the same element as searching for the DOCUMENT straight from the
     window locator. Element equality is by UIA RuntimeId, so this confirms both
     paths land on the exact same node.
@@ -174,7 +176,7 @@ def test_edge_locator_element_roundtrip_finds_same_element() -> None:
 #: A page whose only button relabels itself from "Click me" to "Clicked!" when
 #: activated. UIA exposes a button's visible text as its Name, so a physical click
 #: is observable purely through the UIA tree (no screenshot needed). Keeps the same
-#: <title> as the default page so ``_edge_window_locator`` still matches the window.
+#: <title> as the default page so `_edge_window_locator` still matches the window.
 _CLICK_PAGE = (
     f"data:text/html,<title>{_PAGE_TITLE}</title>"
     "<button onclick=\"this.textContent='Clicked!'\">Click me</button>"
@@ -358,11 +360,11 @@ def test_edge_window_is_responsive() -> None:
 def test_edge_parent_navigation_walks_up_the_control_view() -> None:
     """Element.parent() climbs the real ControlView tree of a live Edge page.
 
-    Resolves the page's BUTTON, then repeatedly climbs via ``parent()`` until
+    Resolves the page's BUTTON, then repeatedly climbs via `parent()` until
     the top-level window is reached: the ancestor chain must pass through the
     page's DOCUMENT element. The window's own parent must be the desktop root,
-    whose ``parent()`` raise terminates any walk (chained climbs are finite and
-    loud, never ``None``-propagating). Equality is by UIA RuntimeId.
+    whose `parent()` raise terminates any walk (chained climbs are finite and
+    loud, never `None`-propagating). Equality is by UIA RuntimeId.
     """
     from juia import ControlType, Element, ElementNotFoundError
     from juia._com.uia import _Uia
@@ -397,7 +399,7 @@ def test_edge_parent_navigation_walks_up_the_control_view() -> None:
 
 # -- Physical mouse: hover / scroll / drag ------------------------------------
 
-#: A page whose button reveals a marker on ``mouseenter`` (no braces in the JS so
+#: A page whose button reveals a marker on `mouseenter` (no braces in the JS so
 #: the data: URL stays plain-string friendly). The reaction is observable through
 #: the UIA tree as a new TEXT element.
 _HOVER_PAGE = (
@@ -504,7 +506,7 @@ def test_edge_drag_moves_a_slider() -> None:
 
 
 def _win32_process_id(hwnd: int) -> int:
-    """The real (Win32) pid owning ``hwnd``, independent of UIA."""
+    """The real (Win32) pid owning `hwnd`, independent of UIA."""
     pid = ctypes.c_ulong()
     ctypes.windll.user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
     return pid.value
@@ -513,7 +515,7 @@ def _win32_process_id(hwnd: int) -> int:
 def test_edge_application_scoped_locator_follows_restarts() -> None:
     """An Application-scoped locator follows the app across a restart.
 
-    One ``Application`` handle and one stored window locator are aimed at a
+    One `Application` handle and one stored window locator are aimed at a
     first Edge process; after that instance is terminated and a new one starts,
     re-attaching the handle makes the *same* locator resolve against the new
     process -- the pid is read at resolution time, nothing is rebuilt.
@@ -550,8 +552,8 @@ def test_application_lifecycle_kills_a_windowless_process() -> None:
     """start -> is_running -> close (escalates) -> wait_for_exit, on a real process.
 
     The sleeper is a console process with no top-level window, so the graceful
-    ``WM_CLOSE`` request has nothing to reach and :meth:`close` escalates to
-    ``kill`` -- the full escalation path against a real process.
+    `WM_CLOSE` request has nothing to reach and `close` escalates to
+    `kill` -- the full escalation path against a real process.
     """
     from juia import Application
 

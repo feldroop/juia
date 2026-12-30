@@ -1,9 +1,9 @@
 """Unit tests for Element.parent().
 
 Uses a fake Uia (so no real COM). Asserts the delegation to
-``Uia.get_parent``, the raise-at-desktop-root contract, and that the returned
-element is wrapped in its typed control class (dynamic) / generic ``Element``
-(unknown control type) via ``Element._wrap``.
+`Uia.get_parent`, the raise-at-desktop-root contract, and that the returned
+element is wrapped in its typed control class (dynamic) / generic `Element`
+(unknown control type) via `Element._wrap`.
 """
 
 import pytest
