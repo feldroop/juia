@@ -38,7 +38,7 @@ def _element(
     clickable: tuple[int, int] | None = (42, 99),
     rect: tuple[float, float, float, float] = (0, 0, 100, 50),
 ) -> Element:
-    return Element(FakeUia(clickable=clickable, rect=rect), {"fake": True})  # ty: ignore[invalid-argument-type]
+    return Element(FakeUia(clickable=clickable, rect=rect), {"fake": True})  # ty: ignore[invalid-argument-type] - fake native element
 
 
 def test_draw_point_uses_clickable_point(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -80,7 +80,7 @@ def test_draw_point_offset_relative_to_rect(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(
         draw,
         "draw_point",
-        lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005
+        lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005 - unused radius arg
     )
     # rect: left=100, top=200, width=100, height=50
     # offset (25, 10) -> screen (125, 210)
@@ -95,7 +95,7 @@ def test_draw_point_offset_accepts_tuple(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(
         draw,
         "draw_point",
-        lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005
+        lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005 - unused radius arg
     )
     element = _element(clickable=(7, 8), rect=(100, 200, 100, 50))
     element.draw_click_point(offset=(25, 10))
@@ -109,14 +109,14 @@ def test_draw_point_offset_bypasses_clickable_point(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(
         draw,
         "draw_point",
-        lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005
+        lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005 - unused radius arg
     )
 
     class RaisingFakeUia(FakeUia):
         def get_clickable_point(self, _element: object) -> tuple[int, int] | None:
             raise AssertionError("offset must bypass GetClickablePoint")
 
-    element = Element(RaisingFakeUia(clickable=None, rect=(100, 200, 100, 50)), {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(RaisingFakeUia(clickable=None, rect=(100, 200, 100, 50)), {"fake": True})  # ty: ignore[invalid-argument-type] - fake native element
     element.draw_click_point(offset=Point(50, 25))
 
     assert calls == [Point(150, 225)]
@@ -135,7 +135,7 @@ def test_draw_point_offset_none_uses_clickable_point(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(
         draw,
         "draw_point",
-        lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005
+        lambda point, _color, *, radius: calls.append(point),  # noqa: ARG005 - unused radius arg
     )
     element = _element(clickable=(42, 99))
     element.draw_click_point(offset=None)

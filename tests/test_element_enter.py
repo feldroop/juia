@@ -72,8 +72,8 @@ class FakeValuePattern:
 
 def _element(*, supports_value: bool = False, clear_after_reads: int | None = 0) -> Element:
     uia = FakeUia(supports_value=supports_value)
-    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
-    element._patterns = FakePatterns(  # ty: ignore[invalid-assignment]
+    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type] - fake native element
+    element._patterns = FakePatterns(  # ty: ignore[invalid-assignment] - partial Patterns test double
         supports_value=supports_value,
         clear_after_reads=clear_after_reads,
     )
@@ -94,17 +94,17 @@ def _make_enterable(
     monkeypatch.setattr(
         keyboard,
         "type",
-        lambda text, *, pause=0.0: type_calls.append(text),  # noqa: ARG005
+        lambda text, *, pause=0.0: type_calls.append(text),  # noqa: ARG005 - unused pause arg
     )
     monkeypatch.setattr(
         keyboard,
         "hotkey",
-        lambda *keys, pause=0.0: hotkey_calls.append(list(keys)),  # noqa: ARG005
+        lambda *keys, pause=0.0: hotkey_calls.append(list(keys)),  # noqa: ARG005 - unused pause arg
     )
     monkeypatch.setattr(
         keyboard,
         "tap",
-        lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005
+        lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005 - unused pause arg
     )
     monkeypatch.setattr(config.keyboard, "default_pause", 0.0)
     return element, type_calls, hotkey_calls
@@ -113,7 +113,7 @@ def _make_enterable(
 def test_enter_focuses_first(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, _ = _make_enterable(monkeypatch)
     element.enter(KeySequence().text("hi"))
-    assert len(element._uia.focus_calls) == 1  # ty: ignore[missing-attribute]
+    assert len(element._uia.focus_calls) == 1  # ty: ignore[missing-attribute] - attribute on test fake
 
 
 def test_enter_text_calls_keyboard_type(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -134,7 +134,7 @@ def test_enter_keys_calls_keyboard_tap(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         keyboard,
         "tap",
-        lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005
+        lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005 - unused pause arg
     )
     element.enter(KeySequence().keys(keyboard.Key.ENTER, keyboard.Key.TAB))
     assert tap_calls == [int(keyboard.Key.ENTER), int(keyboard.Key.TAB)]
@@ -146,7 +146,7 @@ def test_enter_mixed_sequence(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         keyboard,
         "tap",
-        lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005
+        lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005 - unused pause arg
     )
 
     element.enter(
@@ -164,7 +164,7 @@ def test_enter_clear_before_none_clears_if_value_supported(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute] - attribute on test fake
     element.enter_text("hello", clear_before=None)
     assert set_value_calls == [""]
 
@@ -173,14 +173,14 @@ def test_enter_clear_before_none_skips_clear_if_no_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=False)
-    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute] - attribute on test fake
     element.enter_text("hello", clear_before=None)
     assert set_value_calls == []
 
 
 def test_enter_clear_before_false_never_clears(monkeypatch: pytest.MonkeyPatch) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute] - attribute on test fake
     element.enter_text("hello", clear_before=False)
     assert set_value_calls == []
 
@@ -197,7 +197,7 @@ def test_enter_clear_before_true_clears_with_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     element, _, _ = _make_enterable(monkeypatch, supports_value=True)
-    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute]
+    set_value_calls: list[str] = element._patterns.set_value_calls  # ty: ignore[missing-attribute] - attribute on test fake
     element.enter_text("hello", clear_before=True)
     assert set_value_calls == [""]
 
@@ -211,7 +211,7 @@ def test_enter_waits_for_async_clear_before_typing(
     monkeypatch.setattr(
         keyboard,
         "type",
-        lambda text, *, pause=0.0: observed.append((text, element.patterns.value.value)),  # noqa: ARG005
+        lambda text, *, pause=0.0: observed.append((text, element.patterns.value.value)),  # noqa: ARG005 - unused pause arg
     )
 
     element.enter_text("hello")
@@ -236,4 +236,4 @@ def test_enter_raises_if_clear_never_becomes_observable(
 def test_focus_calls_uia_set_focus() -> None:
     element = _element()
     element.focus()
-    assert len(element._uia.focus_calls) == 1  # ty: ignore[missing-attribute]
+    assert len(element._uia.focus_calls) == 1  # ty: ignore[missing-attribute] - attribute on test fake

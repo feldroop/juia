@@ -13,7 +13,7 @@ class FakeValueNative:
     def __init__(self) -> None:
         self.set_value_calls: list[str] = []
 
-    def SetValue(self, value: str) -> None:  # noqa: N802 -- mirrors the COM method name
+    def SetValue(self, value: str) -> None:  # noqa: N802 - mirrors the COM method name
         self.set_value_calls.append(value)
         self.CurrentValue = value
 
@@ -32,7 +32,7 @@ class FakeUia:
 
 
 def _edit(native_pattern: FakeValueNative) -> Edit:
-    return Edit(FakeUia(native_pattern), {"fake": True})  # ty: ignore[invalid-argument-type]
+    return Edit(FakeUia(native_pattern), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
 
 def test_edit_value_reads_value_pattern() -> None:

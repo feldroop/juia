@@ -70,7 +70,7 @@ def _patch_smt(
 
 def test_uses_own_hwnd_directly(monkeypatch: pytest.MonkeyPatch) -> None:
     uia = FakeUia()
-    element = Element(uia, _NativeElement(hwnd=12345))  # ty: ignore[invalid-argument-type]
+    element = Element(uia, _NativeElement(hwnd=12345))  # ty: ignore[invalid-argument-type] - fake native element
     _patch_smt(monkeypatch, uia, return_value=1)
 
     element.wait_until_responsive(timeout=2.0)
@@ -87,7 +87,7 @@ def test_uses_own_hwnd_directly(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_default_timeout_is_one_second(monkeypatch: pytest.MonkeyPatch) -> None:
     uia = FakeUia()
-    element = Element(uia, _NativeElement(hwnd=1))  # ty: ignore[invalid-argument-type]
+    element = Element(uia, _NativeElement(hwnd=1))  # ty: ignore[invalid-argument-type] - fake native element
     _patch_smt(monkeypatch, uia, return_value=1)
 
     element.wait_until_responsive()
@@ -105,7 +105,7 @@ def test_walks_up_to_ancestor_with_hwnd(monkeypatch: pytest.MonkeyPatch) -> None
     pane = _NativeElement(parent=window)
     button = _NativeElement(parent=pane)
     uia = FakeUia()
-    element = Element(uia, button)  # ty: ignore[invalid-argument-type]
+    element = Element(uia, button)  # ty: ignore[invalid-argument-type] - fake native element
     _patch_smt(monkeypatch, uia, return_value=1)
 
     element.wait_until_responsive()
@@ -123,7 +123,7 @@ def test_raises_value_error_when_no_ancestor_has_hwnd(
     root = _NativeElement()
     child = _NativeElement(parent=root)
     uia = FakeUia()
-    element = Element(uia, child)  # ty: ignore[invalid-argument-type]
+    element = Element(uia, child)  # ty: ignore[invalid-argument-type] - fake native element
     _patch_smt(monkeypatch, uia, return_value=1)
 
     with pytest.raises(ValueError, match="no native window handle"):
@@ -139,7 +139,7 @@ def test_raises_wait_timeout_error_on_zero_return(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     uia = FakeUia()
-    element = Element(uia, _NativeElement(hwnd=42))  # ty: ignore[invalid-argument-type]
+    element = Element(uia, _NativeElement(hwnd=42))  # ty: ignore[invalid-argument-type] - fake native element
     _patch_smt(monkeypatch, uia, return_value=0)
 
     with pytest.raises(WaitTimeoutError, match="not responsive"):
@@ -150,7 +150,7 @@ def test_raises_wait_timeout_error_on_zero_return(
 
 def test_returns_normally_on_success(monkeypatch: pytest.MonkeyPatch) -> None:
     uia = FakeUia()
-    element = Element(uia, _NativeElement(hwnd=7))  # ty: ignore[invalid-argument-type]
+    element = Element(uia, _NativeElement(hwnd=7))  # ty: ignore[invalid-argument-type] - fake native element
     _patch_smt(monkeypatch, uia, return_value=1)
 
     result = element.wait_until_responsive()

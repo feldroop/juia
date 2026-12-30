@@ -67,11 +67,11 @@ def test_format_value_string_ascii_only_escapes() -> None:
 
 
 def test_format_value_false_bool_returns_none() -> None:
-    assert format_property_value(PropertyId.IS_ENABLED, False) is None  # noqa: FBT003
+    assert format_property_value(PropertyId.IS_ENABLED, False) is None  # noqa: FBT003 - boolean value under test
 
 
 def test_format_value_true_bool_returns_true() -> None:
-    assert format_property_value(PropertyId.IS_ENABLED, True) == "True"  # noqa: FBT003
+    assert format_property_value(PropertyId.IS_ENABLED, True) == "True"  # noqa: FBT003 - boolean value under test
 
 
 def test_format_value_int_zero_skipped_for_non_meaningful() -> None:
@@ -136,13 +136,13 @@ class _PropsUia(FakeUia):
         self._element = element
         self._supported = supported
 
-    def get_supported_properties(self, element: object) -> list[PropertyId]:  # noqa: ARG002
+    def get_supported_properties(self, element: object) -> list[PropertyId]:  # noqa: ARG002 - required by Uia Protocol
         return self._supported
 
-    def get_property(self, element: object, property_id: PropertyId) -> object:  # noqa: ARG002
+    def get_property(self, element: object, property_id: PropertyId) -> object:  # noqa: ARG002 - required by Uia Protocol
         return self._element.get(property_id)
 
-    def get_supported_patterns(self, element: object) -> list[PatternId]:  # noqa: ARG002
+    def get_supported_patterns(self, element: object) -> list[PatternId]:  # noqa: ARG002 - required by Uia Protocol
         return []
 
 
@@ -218,7 +218,7 @@ def test_supported_patterns_delegates_to_uia() -> None:
             super().__init__(element, [])
             self._patterns = patterns
 
-        def get_supported_patterns(self, element: object) -> list[PatternId]:  # noqa: ARG002
+        def get_supported_patterns(self, element: object) -> list[PatternId]:  # noqa: ARG002 - required by Uia Protocol
             return self._patterns
 
     element: dict[object, object] = {}
@@ -281,7 +281,7 @@ def test_details_includes_supported_patterns() -> None:
             super().__init__(element, [])
             self._patterns = patterns
 
-        def get_supported_patterns(self, element: object) -> list[PatternId]:  # noqa: ARG002
+        def get_supported_patterns(self, element: object) -> list[PatternId]:  # noqa: ARG002 - required by Uia Protocol
             return self._patterns
 
     element: dict[object, object] = {PropertyId.CONTROL_TYPE: int(ControlType.BUTTON)}

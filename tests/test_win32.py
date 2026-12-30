@@ -190,7 +190,7 @@ def test_native_window_is_a_validated_handle_value() -> None:
 
     for invalid in (0, -1, True, "0x10", 1.5):
         with pytest.raises(ValueError, match="positive integer"):
-            NativeWindow(invalid)  # ty: ignore[invalid-argument-type]
+            NativeWindow(invalid)  # ty: ignore[invalid-argument-type] - tests invalid input
 
 
 def test_win32_exports_errors_with_the_window_api() -> None:

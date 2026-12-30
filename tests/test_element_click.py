@@ -37,7 +37,7 @@ class FakeUia:
 def _element(
     *, clickable: tuple[int, int] | None, rect: tuple[float, float, float, float]
 ) -> Element:
-    return Element(FakeUia(clickable=clickable, rect=rect), {"fake": True})  # ty: ignore[invalid-argument-type]
+    return Element(FakeUia(clickable=clickable, rect=rect), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
 
 def test_clickable_point_prefers_uia_point() -> None:
@@ -61,7 +61,7 @@ def test_clickable_point_hr_can_fall_back_to_rect_center() -> None:
         def get_clickable_point(self, _element: object) -> tuple[int, int] | None:
             raise NoClickablePointError("UIA has no clickable point")
 
-    element = Element(NoPointUia(clickable=None, rect=(0, 0, 100, 40)), {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(NoPointUia(clickable=None, rect=(0, 0, 100, 40)), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
     assert element.clickable_point() == Point(50, 20)
 
 
@@ -123,7 +123,7 @@ def test_offset_bypasses_uia_clickable_point(monkeypatch: pytest.MonkeyPatch) ->
         def get_clickable_point(self, _element: object) -> tuple[int, int] | None:
             raise AssertionError("offset must bypass GetClickablePoint")
 
-    element = Element(RaisingFakeUia(clickable=None, rect=(100, 200, 100, 40)), {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(RaisingFakeUia(clickable=None, rect=(100, 200, 100, 40)), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
     element.click(offset=Point(50, 20))
 
     assert calls == [Point(150, 220)]

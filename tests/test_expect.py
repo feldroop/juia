@@ -81,7 +81,7 @@ class ChangingUia(StateUia):
 
 
 def _element(state: dict[object, object]) -> Element:
-    return Element(StateUia(state), {"fake": True})  # ty: ignore[invalid-argument-type]
+    return Element(StateUia(state), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
 
 _STRING_MATCH_CASES: list[tuple[StringMatch, str, str]] = [
@@ -99,7 +99,7 @@ _STRING_MATCH_CASES: list[tuple[StringMatch, str, str]] = [
 def test_expect_returns_element_expectation_without_reading_com() -> None:
     state: dict[object, object] = {PropertyId.IS_ENABLED: True}
     uia = StateUia(state)
-    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
     expectation = expect(element)
 
@@ -170,7 +170,7 @@ def test_expectation_polls_until_property_changes() -> None:
         after_calls=1,
         updates={PropertyId.NAME: "Done"},
     )
-    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
     expect(element).to_have_name("Done", wait=WaitConfig(1.0, 0.001))
 
@@ -185,7 +185,7 @@ def test_negated_expectation_polls_until_property_changes() -> None:
         after_calls=1,
         updates={PropertyId.IS_ENABLED: False},
     )
-    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
     expect(element).not_to_be_enabled(wait=WaitConfig(1.0, 0.001))
 
@@ -199,7 +199,7 @@ def test_expectation_waits_for_settle_before_passing() -> None:
 
     expect(element).to_be_enabled(wait=WaitConfig(1.0, 0.01, 0.02))
 
-    assert element._uia.get_property_calls >= 2  # ty: ignore[missing-attribute]
+    assert element._uia.get_property_calls >= 2  # ty: ignore[missing-attribute] - attribute on test fake
 
 
 # -- Failures -----------------------------------------------------------------
@@ -245,7 +245,7 @@ def test_custom_message_prefixes_expectation_failure() -> None:
 
 
 def test_failed_settle_expectation_mentions_stability_and_last_value() -> None:
-    element = Element(TogglingUia(), {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(TogglingUia(), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
     with pytest.raises(ExpectationError) as exc_info:
         expect(element).to_be_enabled(wait=WaitConfig(0.05, 0.005, settle=0.02))
@@ -284,7 +284,7 @@ class _FakePatterns:
 
 def _value_element(current: str, *, updated: str | None = None, updates_after: int = 1) -> Element:
     element = _element({})
-    element._patterns = _FakePatterns(  # ty: ignore[invalid-assignment]
+    element._patterns = _FakePatterns(  # ty: ignore[invalid-assignment] - partial Patterns test double
         current=current,
         updated=updated,
         updates_after=updates_after,
@@ -304,7 +304,7 @@ def test_value_expectation_polls_until_value_changes() -> None:
 
     expect(element).to_have_value("Done", wait=WaitConfig(1.0, 0.001))
 
-    assert element._patterns.reads >= 2  # ty: ignore[missing-attribute]
+    assert element._patterns.reads >= 2  # ty: ignore[missing-attribute] - attribute on test fake
 
 
 def test_failed_value_expectation_reports_last_value() -> None:
@@ -342,7 +342,7 @@ def test_matcher_value_expectation_polls_until_value_matches() -> None:
 
     expect(element).to_have_value(Matches(r"^Saved$"), wait=WaitConfig(1.0, 0.001))
 
-    assert element._patterns.reads >= 2  # ty: ignore[missing-attribute]
+    assert element._patterns.reads >= 2  # ty: ignore[missing-attribute] - attribute on test fake
 
 
 def test_failed_matcher_expectation_reports_matcher_and_last_value() -> None:
@@ -363,7 +363,7 @@ class _ScreenshotElement(Element):
     """Element whose screenshots come from a fixed sequence of images."""
 
     def __init__(self, images: list[Image.Image]) -> None:
-        super().__init__(StateUia({}), {"fake": True})  # ty: ignore[invalid-argument-type]
+        super().__init__(StateUia({}), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
         self._images = images
         self.screenshot_calls = 0
 
@@ -516,7 +516,7 @@ def test_expectation_uses_defaults_expect_wait(
     with pytest.raises(ExpectationError, match=r"within 0\.0s"):
         expect(element).to_be_enabled()
 
-    assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute]
+    assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute] - attribute on test fake
 
 
 def test_expectation_per_call_wait_overrides_defaults_expect(
@@ -529,7 +529,7 @@ def test_expectation_per_call_wait_overrides_defaults_expect(
     with pytest.raises(ExpectationError, match=r"within 0\.0s"):
         expect(element).to_be_enabled(wait=WaitConfig(0.0))
 
-    assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute]
+    assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute] - attribute on test fake
 
 
 def test_expectation_propagates_property_read_exceptions() -> None:
@@ -539,7 +539,7 @@ def test_expectation_propagates_property_read_exceptions() -> None:
     with pytest.raises(PropertyNotSupportedError):
         expect(element).to_be_enabled(wait=WaitConfig(1.0, 0.01))
 
-    assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute]
+    assert element._uia.get_property_calls == 1  # ty: ignore[missing-attribute] - attribute on test fake
 
 
 # -- Locator input ------------------------------------------------------------
@@ -659,7 +659,7 @@ class _RuntimeIdUia:
 
 
 def _runtime_element(uia: _RuntimeIdUia) -> Element:
-    return Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
+    return Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
 
 def test_to_be_gone_succeeds_when_element_becomes_stale() -> None:
@@ -684,7 +684,7 @@ def test_to_be_gone_propagates_unexpected_errors() -> None:
         def get_property(self, _element: object, _property_id: PropertyId) -> object:
             raise RuntimeError("unexpected COM failure")
 
-    element = Element(ExplodingUia(), {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(ExplodingUia(), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
     with pytest.raises(RuntimeError, match="unexpected COM failure"):
         expect(element).to_be_gone(wait=WaitConfig(1.0, 0.01))
 
@@ -729,7 +729,7 @@ def test_to_satisfy_passes_and_polls_until_true() -> None:
         after_calls=1,
         updates={PropertyId.NAME: "Done"},
     )
-    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type]
+    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
     calls = 0
 
     def is_done(target: Element) -> bool:

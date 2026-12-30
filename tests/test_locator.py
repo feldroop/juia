@@ -45,7 +45,7 @@ def _locator(
         uia,
         element_cls,
         root=_ParentRoot(root_locator),
-        criteria=Criteria(**criteria_kwargs),  # ty: ignore[invalid-argument-type]
+        criteria=Criteria(**criteria_kwargs),  # ty: ignore[invalid-argument-type] - dynamic kwargs in test helper
         scope=TreeScope.DESCENDANTS,
     )
     return locator

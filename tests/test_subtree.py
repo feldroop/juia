@@ -186,7 +186,7 @@ def test_collect_captures_identifiers_and_nesting() -> None:
             FakeNativeElement(name="B", control_type=ControlType.EDIT, class_name="Edit"),
         ],
     )
-    node = collect_subtree(FakeUia(), root)  # ty: ignore[invalid-argument-type]
+    node = collect_subtree(FakeUia(), root)  # ty: ignore[invalid-argument-type] - partial Uia test double
     assert node.name == "Win"
     assert node.control_type is ControlType.WINDOW
     assert [c.name for c in node.children] == ["A", "B"]
@@ -200,7 +200,7 @@ def test_collect_respects_max_depth_and_marks_truncated() -> None:
         control_type=ControlType.PANE,
         children=[FakeNativeElement(name="child", control_type=ControlType.BUTTON)],
     )
-    node = collect_subtree(FakeUia(), root, max_depth=0)  # ty: ignore[invalid-argument-type]
+    node = collect_subtree(FakeUia(), root, max_depth=0)  # ty: ignore[invalid-argument-type] - partial Uia test double
     # Depth 0 means the root itself is captured but not descended into.
     assert node.children == ()
     assert node.truncated is True
@@ -208,7 +208,7 @@ def test_collect_respects_max_depth_and_marks_truncated() -> None:
 
 def test_collect_leaf_is_not_truncated_at_limit() -> None:
     root = FakeNativeElement(name="leaf", control_type=ControlType.BUTTON, children=[])
-    node = collect_subtree(FakeUia(), root, max_depth=0)  # ty: ignore[invalid-argument-type]
+    node = collect_subtree(FakeUia(), root, max_depth=0)  # ty: ignore[invalid-argument-type] - partial Uia test double
     assert node.truncated is False
 
 
@@ -225,7 +225,7 @@ def test_collect_unlimited_depth_captures_whole_tree() -> None:
             )
         ],
     )
-    node = collect_subtree(FakeUia(), root)  # ty: ignore[invalid-argument-type]
+    node = collect_subtree(FakeUia(), root)  # ty: ignore[invalid-argument-type] - partial Uia test double
     assert node.children[0].name == "mid"
     assert node.children[0].children[0].name == "leaf"
     assert node.truncated is False

@@ -74,13 +74,13 @@ class FakeValueNative:
         self._value = "old"
 
     @property
-    def CurrentValue(self) -> str:  # noqa: N802 -- mirrors the COM property name
+    def CurrentValue(self) -> str:  # noqa: N802 - mirrors the COM property name
         self.events.append(("native_read_value", self._value))
         return self._value
 
     CurrentIsReadOnly = False
 
-    def SetValue(self, value: str) -> None:  # noqa: N802 -- mirrors the COM method name
+    def SetValue(self, value: str) -> None:  # noqa: N802 - mirrors the COM method name
         self.events.append(("native_set_value", value))
         self._value = value
 
@@ -89,7 +89,7 @@ class FakeCloseNative:
     def __init__(self, events: list[object]) -> None:
         self.events = events
 
-    def Close(self) -> None:  # noqa: N802 -- mirrors the COM method name
+    def Close(self) -> None:  # noqa: N802 - mirrors the COM method name
         self.events.append("close")
 
 

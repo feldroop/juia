@@ -8,7 +8,7 @@ class FakeNativePattern:
     def __init__(self) -> None:
         self.close_calls = 0
 
-    def Close(self) -> None:  # noqa: N802
+    def Close(self) -> None:  # noqa: N802 - mirrors COM method name
         self.close_calls += 1
 
 
@@ -27,14 +27,14 @@ class FakePatterns:
 
 def test_window_pattern_close_calls_native_close() -> None:
     native = FakeNativePattern()
-    pattern = WindowPattern(native, object())  # ty: ignore[invalid-argument-type]
+    pattern = WindowPattern(native, object())  # ty: ignore[invalid-argument-type] - fake native element
     pattern.close()
     assert native.close_calls == 1
 
 
 def test_window_close_delegates_to_window_pattern() -> None:
-    window = Window(object(), {"fake": True})  # ty: ignore[invalid-argument-type]
+    window = Window(object(), {"fake": True})  # ty: ignore[invalid-argument-type] - fake native element
     patterns = FakePatterns()
-    window._patterns = patterns  # ty: ignore[invalid-assignment]
+    window._patterns = patterns  # ty: ignore[invalid-assignment] - partial Patterns test double
     window.close()
     assert patterns.window.closed

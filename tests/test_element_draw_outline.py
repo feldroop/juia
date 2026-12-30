@@ -25,7 +25,7 @@ class FakeUia:
 
 
 def _element(rect: tuple[float, float, float, float]) -> Element:
-    return Element(FakeUia(rect), {"fake": True})  # ty: ignore[invalid-argument-type]
+    return Element(FakeUia(rect), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
 
 def test_draw_outline_passes_bounding_rect(monkeypatch: pytest.MonkeyPatch) -> None:
