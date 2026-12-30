@@ -15,7 +15,7 @@ _log = logging.getLogger(__name__)
 
 
 class ToggleState(IntEnum):
-    """State of a toggleable control (``ToggleState_*``)."""
+    """State of a toggleable control (`ToggleState_*`)."""
 
     OFF = 0
     ON = 1
@@ -23,7 +23,7 @@ class ToggleState(IntEnum):
 
 
 class TogglePattern:
-    """Wraps ``IUIAutomationTogglePattern``."""
+    """Wraps `IUIAutomationTogglePattern`."""
 
     def __init__(self, native_pattern: NativeElement, element: Element) -> None:
         self._native_pattern = native_pattern

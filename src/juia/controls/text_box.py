@@ -12,7 +12,7 @@ class TextBox(Element):
         return self.patterns.value.value
 
     def set_value(self, text: str) -> None:
-        """Set the value synchronously via ``ValuePattern.SetValue``."""
+        """Set the value synchronously via `ValuePattern.SetValue`."""
         self.patterns.value.set_value(text)
 
     @property

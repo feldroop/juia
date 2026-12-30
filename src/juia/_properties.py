@@ -1,8 +1,8 @@
 """Property formatting helpers.
 
-Pure formatting helpers used by :meth:`~juia.element.Element.details`:
-:func:`format_property_name`, :func:`format_property_value`, and
-:func:`collect_properties`.
+Pure formatting helpers used by `juia.element.Element.details`:
+`format_property_name`, `format_property_value`, and
+`collect_properties`.
 """
 
 from typing import TYPE_CHECKING, Any
@@ -28,10 +28,10 @@ if TYPE_CHECKING:
 def format_property_name(property_id: PropertyId) -> str:
     """Return a snake_case display name for a property id.
 
-    Strips the ``IS_`` / ``_AVAILABLE`` noise from pattern-availability flags so
-    they read as pattern names (e.g. ``IS_INVOKE_PATTERN_AVAILABLE`` -> ``invoke
-    pattern``); other properties are lowercased and the enum member name is used
-    verbatim (``IS_ENABLED`` -> ``is_enabled``).
+    Strips the `IS_` / `_AVAILABLE` noise from pattern-availability flags so
+    they read as pattern names (e.g. `IS_INVOKE_PATTERN_AVAILABLE` ->
+    `invoke pattern`); other properties are lowercased and the enum member name
+    is used verbatim (`IS_ENABLED` -> `is_enabled`).
     """
     name = property_id.name
     if name.startswith("IS_") and name.endswith("_PATTERN_AVAILABLE"):
@@ -44,23 +44,23 @@ def format_property_name(property_id: PropertyId) -> str:
 def format_property_value(
     property_id: PropertyId, value: object, *, ascii_only: bool = False
 ) -> str | None:
-    """Format a raw property value for display, or ``None`` to skip it.
+    """Format a raw property value for display, or `None` to skip it.
 
-    Returns ``None`` for values that add no information to a debug dump:
+    Returns `None` for values that add no information to a debug dump:
 
-    * ``None`` (UIA sometimes returns it instead of the documented default).
+    * `None` (UIA sometimes returns it instead of the documented default).
     * Empty strings (the default for most string properties).
-    * ``False`` booleans (the default for all boolean properties).
-    * Zero / empty-array numeric defaults, *except* for properties where ``0`` is
-      meaningful (``PROCESS_ID``, ``NATIVE_WINDOW_HANDLE``, ...).
+    * `False` booleans (the default for all boolean properties).
+    * Zero / empty-array numeric defaults, *except* for properties where `0` is
+      meaningful (`PROCESS_ID`, `NATIVE_WINDOW_HANDLE`, ...).
 
-    Element-reference properties (``LABELED_BY``, ``CONTROLLER_FOR``,
-    ``DESCRIBED_BY``, ``FLOWS_TO``, ``FLOWS_FROM``) return opaque COM pointers
+    Element-reference properties (`LABELED_BY`, `CONTROLLER_FOR`,
+    `DESCRIBED_BY`, `FLOWS_TO`, `FLOWS_FROM`) return opaque COM pointers
     that cannot be meaningfully displayed without wrapping, so they are skipped.
 
-    :param ascii_only: When ``True``, string values are escaped via :func:`ascii`
-        so the result is guaranteed pure ASCII (matches ``render_subtree``'s
-        ``ascii_only`` mode).
+    - `ascii_only`: When `True`, string values are escaped via `ascii`
+        so the result is guaranteed pure ASCII (matches `render_subtree`'s
+        `ascii_only` mode).
     """
     # Element-reference properties: the raw value is an opaque COM pointer
     # (a single IUIAutomationElement or an IUIAutomationElementArray) that
@@ -156,7 +156,7 @@ _SEQUENCE_FORMATTERS: dict[PropertyId, Callable[[Sequence[Any]], str]] = {
 
 #: Properties whose raw value is one or more element references (opaque COM
 #: pointers) -- not useful in a text dump. Includes both single-element refs
-#: (``LABELED_BY``) and element-array refs (``CONTROLLER_FOR``, ...).
+#: (`LABELED_BY`) and element-array refs (`CONTROLLER_FOR`, ...).
 _ELEMENT_REF_PROPERTIES = frozenset(
     {
         PropertyId.LABELED_BY,
@@ -168,12 +168,12 @@ _ELEMENT_REF_PROPERTIES = frozenset(
     }
 )
 
-#: Properties where ``0`` / ``0.0`` / an empty tuple is a meaningful value that
+#: Properties where `0` / `0.0` / an empty tuple is a meaningful value that
 #: should be shown rather than treated as the default. Int properties whose
-#: ``0`` is a documented "none"/"default" sentinel (``FILL_TYPE``,
-#: ``LANDMARK_TYPE``, ``HEADING_LEVEL``, ``ORIENTATION``, ``VISUAL_EFFECTS``,
-#: ``LIVE_SETTING``, ``LEVEL``, ``POSITION_IN_SET``, ``SIZE_OF_SET``,
-#: ``ROTATION``, ``FILL_COLOR``) are deliberately *not* included -- their zero
+#: `0` is a documented "none"/"default" sentinel (`FILL_TYPE`,
+#: `LANDMARK_TYPE`, `HEADING_LEVEL`, `ORIENTATION`, `VISUAL_EFFECTS`,
+#: `LIVE_SETTING`, `LEVEL`, `POSITION_IN_SET`, `SIZE_OF_SET`,
+#: `ROTATION`, `FILL_COLOR`) are deliberately *not* included -- their zero
 #: is the default and would just add noise.
 _MEANINGFUL_ZERO_PROPERTIES = frozenset(
     {
@@ -186,7 +186,7 @@ _MEANINGFUL_ZERO_PROPERTIES = frozenset(
 )
 
 #: Mapping from int-valued properties to their corresponding enum, so that
-#: :func:`format_property_value` can display ``"HORIZONTAL"`` instead of ``"1"``.
+#: `format_property_value` can display `"HORIZONTAL"` instead of `"1"`.
 _INT_ENUM_PROPERTIES: dict[PropertyId, type[IntEnum]] = {
     PropertyId.CONTROL_TYPE: ControlType,
     PropertyId.ORIENTATION: OrientationType,
@@ -205,16 +205,16 @@ def collect_properties(
 ) -> tuple[tuple[str, str], ...]:
     """Read and format every supported, non-default property of an element.
 
-    Calls ``PollForPotentialSupportedProperties`` to discover what the element
+    Calls `PollForPotentialSupportedProperties` to discover what the element
     reports as potentially supported, then reads each value. Base properties
     (ids 30000-30026, documented as always supported) are read via
-    ``GetCurrentPropertyValue``; newer properties (ids 30100+) are read via
-    ``GetCurrentPropertyValueEx(ignoreDefault=True)`` + ``CheckNotSupported``,
-    returning ``None`` when not actually supported. The formatted results are
-    returned as ``(name, formatted_value)`` pairs, sorted by name.
+    `GetCurrentPropertyValue`; newer properties (ids 30100+) are read via
+    `GetCurrentPropertyValueEx(ignoreDefault=True)` + `CheckNotSupported`,
+    returning `None` when not actually supported. The formatted results are
+    returned as `(name, formatted_value)` pairs, sorted by name.
 
-    Pattern-availability booleans are included as ``"<pattern> pattern"`` names
-    but only when ``True`` (a ``False`` availability is the default and omitted).
+    Pattern-availability booleans are included as `"<pattern> pattern"` names
+    but only when `True` (a `False` availability is the default and omitted).
     """
     supported = uia.get_supported_properties(native_element)
     pairs: list[tuple[str, str]] = []

@@ -1,7 +1,7 @@
 """The inventory of self-contained pages driven by the example scripts.
 
 Keeping the markup here leaves each example focused on the juia API it
-demonstrates. Every page is a ``data:`` URL, so no network access is needed.
+demonstrates. Every page is a `data:` URL, so no network access is needed.
 """
 
 TREE_PAGE_TITLE = "juia-example-tree"
@@ -12,7 +12,7 @@ SCREENSHOT_PAGE_TITLE = "juia-example-screenshot"
 
 
 def data_page(body: str, *, title: str) -> str:
-    """Wrap ``body`` in a self-contained ``data:`` page with a distinctive title."""
+    """Wrap `body` in a self-contained `data:` page with a distinctive title."""
     return f"data:text/html,<title>{title}</title>{body}"
 
 

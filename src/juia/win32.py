@@ -2,14 +2,14 @@
 
 This is an explicit escape hatch for UI that cannot be driven through UIA. It
 does not participate in juia's UIA model: there are no locators, patterns,
-expectations or fallback from :class:`~juia.element.Element`. A
-:class:`NativeWindow` is a live raw handle and its properties are one-shot
+expectations or fallback from `juia.element.Element`. A
+`NativeWindow` is a live raw handle and its properties are one-shot
 reads.
 
 The module only knows HWND-level windows. It cannot see custom-drawn content or
 controls without their own HWND. Finding is immediate; use
-:func:`juia.timing.poll` to wait for a window. Mouse and keyboard input stay in
-:mod:`juia.mouse` and :mod:`juia.keyboard`.
+`juia.timing.poll` to wait for a window. Mouse and keyboard input stay in
+`juia.mouse` and `juia.keyboard`.
 """
 
 import logging
@@ -39,9 +39,9 @@ class NativeWindow:
     """A live raw HWND.
 
     Construct directly from an existing handle or obtain one from
-    :func:`find_windows`. Handles are not durable identities: a closed HWND can
+    `find_windows`. Handles are not durable identities: a closed HWND can
     later be reused by Windows, so resolve again instead of storing a
-    ``NativeWindow`` across an application restart.
+    `NativeWindow` across an application restart.
     """
 
     handle: int
@@ -59,7 +59,7 @@ class NativeWindow:
     def is_alive(self) -> bool:
         """Whether the handle still identifies an existing window.
 
-        This is a raw ``IsWindow`` check; HWND reuse cannot be detected.
+        This is a raw `IsWindow` check; HWND reuse cannot be detected.
         """
         value = _win32.is_window(self.handle)
         _log.debug("%r is_alive -> %s", self, value)
@@ -67,7 +67,7 @@ class NativeWindow:
 
     @property
     def text(self) -> str:
-        """Window caption or control text, read via bounded ``WM_GETTEXT``.
+        """Window caption or control text, read via bounded `WM_GETTEXT`.
 
         Only cooperative windows/controls answer this message. Long text is
         capped at one million characters.
@@ -93,7 +93,7 @@ class NativeWindow:
 
     @property
     def control_id(self) -> int:
-        """The dialog control identifier (``0`` if it has none)."""
+        """The dialog control identifier (`0` if it has none)."""
         self._require_alive()
         try:
             value = _win32.window_control_id(self.handle)
@@ -115,7 +115,7 @@ class NativeWindow:
 
     @property
     def rectangle(self) -> Rectangle:
-        """The ``GetWindowRect`` rectangle in physical screen coordinates.
+        """The `GetWindowRect` rectangle in physical screen coordinates.
 
         For top-level windows this can include invisible resize borders.
         """
@@ -130,7 +130,7 @@ class NativeWindow:
 
     @property
     def is_visible(self) -> bool:
-        """Whether the window and all its ancestors have the ``WS_VISIBLE`` style."""
+        """Whether the window and all its ancestors have the `WS_VISIBLE` style."""
         self._require_alive()
         try:
             value = _win32.is_window_visible(self.handle)
@@ -160,7 +160,7 @@ class NativeWindow:
     ) -> None:
         """Physically click the window at its rectangle centre or a relative offset.
 
-        Raises :class:`ValueError` if ``offset`` is outside the rectangle.
+        Raises `ValueError` if `offset` is outside the rectangle.
         """
         point = self._point(offset)
         _log.debug("%r click button=%s offset=%s point=%s", self, button.name, offset, point)
@@ -186,10 +186,10 @@ class NativeWindow:
     def activate(self) -> None:
         """Bring the window's top-level window to the foreground.
 
-        A minimized window is restored asynchronously (``ShowWindowAsync``);
-        that call returns once the restore is queued, and ``SW_RESTORE`` also
+        A minimized window is restored asynchronously (`ShowWindowAsync`);
+        that call returns once the restore is queued, and `SW_RESTORE` also
         requests activation. Otherwise Windows is asked to foreground the
-        window and the result is verified; :class:`NativeWindowError` is raised
+        window and the result is verified; `NativeWindowError` is raised
         if the foreground lock refuses, with clicking the fallback.
         """
         self._require_alive()
@@ -218,7 +218,7 @@ class NativeWindow:
             _raise_native(self, "activate", exc)
 
     def set_text(self, text: str) -> None:
-        """Write caption/control text via bounded ``WM_SETTEXT``.
+        """Write caption/control text via bounded `WM_SETTEXT`.
 
         Only cooperative windows/controls apply the message; this does not type
         the text and does not verify the resulting value.
@@ -231,7 +231,7 @@ class NativeWindow:
         _log.debug("%r set_text %r", self, text)
 
     def close(self) -> None:
-        """Request a graceful close by posting ``WM_CLOSE``.
+        """Request a graceful close by posting `WM_CLOSE`.
 
         Returns once the request is queued. It neither waits for the window to
         disappear nor confirms the application accepted the request.
@@ -254,7 +254,7 @@ class NativeWindow:
         """Send a message synchronously with a bounded wait and return its result.
 
         This is a raw escape hatch for scalar Win32 messages. Pointer-carrying
-        messages are not supported. ``timeout`` is in seconds; it bounds
+        messages are not supported. `timeout` is in seconds; it bounds
         cross-thread sends only (a window owned by the calling thread is called
         directly).
         """
@@ -318,14 +318,14 @@ def find_windows(
 ) -> list[NativeWindow]:
     """Return native windows matching all supplied criteria.
 
-    Without ``within`` this enumerates top-level windows; with it, all native
+    Without `within` this enumerates top-level windows; with it, all native
     descendants of that window. The result is an immediate snapshot in Win32
-    enumeration order. Use :func:`juia.timing.poll` to wait for window
+    enumeration order. Use `juia.timing.poll` to wait for window
     appearance or disappearance.
 
-    ``text`` matches the top-level window caption for top-level searches and
-    control text (bounded ``WM_GETTEXT``) for descendants. A candidate's read
-    timeout propagates as :class:`NativeWindowTimeoutError`.
+    `text` matches the top-level window caption for top-level searches and
+    control text (bounded `WM_GETTEXT`) for descendants. A candidate's read
+    timeout propagates as `NativeWindowTimeoutError`.
     """
     if within is None:
         top_level = True

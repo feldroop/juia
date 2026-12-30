@@ -1,6 +1,6 @@
 """Observation hooks: highlighting and pacing for reads and actions.
 
-The public knobs live in :mod:`juia.config`; this private module is the single
+The public knobs live in `juia.config`; this private module is the single
 place that applies them. Reads are outlined in the read color, UIA pattern
 actions in the pattern color, and physical input in the physical color (with
 pointer dots for mouse actions). Highlighting is best effort and must never
@@ -22,7 +22,7 @@ _log = logging.getLogger(__name__)
 
 
 def pause(seconds: float) -> None:
-    """Sleep for ``seconds`` when positive."""
+    """Sleep for `seconds` when positive."""
     if seconds > 0:
         time.sleep(seconds)
 
@@ -72,28 +72,28 @@ def highlight_physical(element: Element) -> None:
 
 
 def before_read(element: Element | None = None) -> None:
-    """Highlight ``element`` in the read color and pause ``delays.pre_read``."""
+    """Highlight `element` in the read color and pause `delays.pre_read`."""
     if element is not None:
         _outline(element, config.highlight.read_color)
     pause(config.delays.pre_read)
 
 
 def before_pattern_action(element: Element | None = None) -> None:
-    """Highlight ``element`` in the pattern color and pause ``delays.pre_action``."""
+    """Highlight `element` in the pattern color and pause `delays.pre_action`."""
     if element is not None:
         _outline(element, config.highlight.pattern_color)
     pause(config.delays.pre_action)
 
 
 def before_physical_action(*points: Point) -> None:
-    """Draw physical pointer dots, then pause ``delays.pre_action``."""
+    """Draw physical pointer dots, then pause `delays.pre_action`."""
     for point in points:
         _dot(point, config.highlight.physical_color)
     pause(config.delays.pre_action)
 
 
 def window_opened[E: Element](elements: list[E]) -> None:
-    """Outline resolved windows in the read color, then pause ``window_open``."""
+    """Outline resolved windows in the read color, then pause `window_open`."""
     for element in elements:
         _outline(element, config.highlight.read_color)
     pause(config.delays.window_open)

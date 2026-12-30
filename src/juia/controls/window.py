@@ -6,7 +6,7 @@ from juia.element import Element
 class Window(Element):
     """A top-level or child window.
 
-    Its title is exposed via :attr:`title` (the UIA Name property).
+    Its title is exposed via `title` (the UIA Name property).
     """
 
     @property

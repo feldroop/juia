@@ -1,4 +1,4 @@
-"""A tiny native Win32 window used by the ``win32_native_dialog`` example.
+"""A tiny native Win32 window used by the `win32_native_dialog` example.
 
 It creates a normal top-level window with three standard child controls (an
 Edit, a check box and a Static label) on a background message-pump thread, so
@@ -89,7 +89,7 @@ _kernel32.GetModuleHandleW.restype = wintypes.HMODULE
 
 
 class NativeDialog:
-    """Context manager hosting the demo window until its ``with`` block ends."""
+    """Context manager hosting the demo window until its `with` block ends."""
 
     def __init__(self) -> None:
         self._ready = threading.Event()

@@ -1,19 +1,19 @@
 """Shared test fakes.
 
-A single :class:`FakeUia` that satisfies the :class:`juia._com.uia.Uia` Protocol
+A single `FakeUia` that satisfies the `juia._com.uia.Uia` Protocol
 structurally, used by the unit tests that need to exercise the spec/resolution
 layers without a real COM stack.
 
 It combines two roles the previous per-test fakes played:
 
-* **Condition recording** — ``property_condition`` / ``and_conditions`` /
-  ``true_condition`` record their calls and return tuple stand-ins (so tests can
+* **Condition recording** — `property_condition` / `and_conditions` /
+  `true_condition` record their calls and return tuple stand-ins (so tests can
   assert on which conditions were built).
-* **Canned query results** — ``find_all`` returns a pre-set list of native
-  "elements" (plain dicts keyed by :class:`PropertyId`), and ``get_property``
-  reads back from those dicts. ``find_all_calls`` / ``root_calls`` count
-  invocations, and ``find_all_args`` records each call's
-  ``(element, scope, condition)`` for condition inspection.
+* **Canned query results** — `find_all` returns a pre-set list of native
+  "elements" (plain dicts keyed by `PropertyId`), and `get_property`
+  reads back from those dicts. `find_all_calls` / `root_calls` count
+  invocations, and `find_all_args` records each call's
+  `(element, scope, condition)` for condition inspection.
 """
 
 from typing import TYPE_CHECKING
@@ -27,11 +27,11 @@ if TYPE_CHECKING:
 
 
 class FakeUia:
-    """A fake ``Uia`` for unit tests. Satisfies the ``Uia`` Protocol.
+    """A fake `Uia` for unit tests. Satisfies the `Uia` Protocol.
 
-    Pass ``results`` to control what ``find_all`` returns; inspect
-    ``property_calls`` / ``property_ex_calls`` / ``and_calls`` / ``true_calls`` /
-    ``find_all_calls`` / ``root_calls`` afterwards.
+    Pass `results` to control what `find_all` returns; inspect
+    `property_calls` / `property_ex_calls` / `and_calls` / `true_calls` /
+    `find_all_calls` / `root_calls` afterwards.
     """
 
     def __init__(self, results: list[dict[object, object]] | None = None) -> None:
@@ -139,9 +139,9 @@ class FakeUia:
 
 
 def patch_uia(monkeypatch: pytest.MonkeyPatch, uia: FakeUia) -> None:
-    """Replace ``juia._com.uia.get_uia`` with a callable returning ``uia``.
+    """Replace `juia._com.uia.get_uia` with a callable returning `uia`.
 
-    Patching the getter (not the ``_Uia`` class) bypasses the per-thread
+    Patching the getter (not the `_Uia` class) bypasses the per-thread
     connection cache, so the fake is returned on every call regardless of what a
     previous test cached on this thread.
     """

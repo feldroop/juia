@@ -66,7 +66,7 @@ from juia.timing import PollResult, WaitConfig, WaitDefaults, poll
 # Process-wide DPI awareness is a one-shot setting that Windows requires before
 # any window is created; importing juia is the earliest point we control.
 # Without it, UIA, mouse input and GDI use virtualized coordinates on scaled
-# multi-monitor setups. See ``juia._com.dpi``.
+# multi-monitor setups. See `juia._com.dpi`.
 enable_process_dpi_awareness()
 
 # Satisfy the stdlib's "no valid handler" guidance for

@@ -1,7 +1,7 @@
 """Typed exceptions for juia.
 
-Native COM ``HRESULT`` failures are translated into these by the COM layer so
-call sites never deal with raw :class:`comtypes.COMError`.
+Native COM `HRESULT` failures are translated into these by the COM layer so
+call sites never deal with raw `comtypes.COMError`.
 
 The hierarchy separates the failure layers:
 
@@ -34,7 +34,7 @@ class ApplicationStillRunningError(JuiaError):
 
 
 class ApplicationStartError(JuiaError):
-    """Launching an executable for :meth:`Application.start` failed."""
+    """Launching an executable for `Application.start` failed."""
 
 
 class ProcessNotFoundError(JuiaError):
@@ -46,7 +46,7 @@ class ProcessAccessDeniedError(JuiaError):
 
 
 class NativeWindowError(JuiaError):
-    """A native Win32 window operation failed (``juia.win32``)."""
+    """A native Win32 window operation failed (`juia.win32`)."""
 
 
 class NativeWindowNotAvailableError(NativeWindowError):
@@ -58,22 +58,22 @@ class NativeWindowTimeoutError(NativeWindowError):
 
 
 class ElementNotFoundError(JuiaError):
-    """A search (``find`` / ``find_all``) produced no matching element.
+    """A search (`find` / `find_all`) produced no matching element.
 
     This is a *resolution* failure: the criteria were not satisfied in the
     current tree. The element may appear later, so retrying or widening the
-    wait/criteria can help. Use :class:`ElementNotAvailableError` when an
+    wait/criteria can help. Use `ElementNotAvailableError` when an
     already-resolved live handle went stale.
     """
 
 
 class ElementCountError(ElementNotFoundError):
-    """A ``find_all`` search did not meet its count bounds in time.
+    """A `find_all` search did not meet its count bounds in time.
 
-    Subclasses :class:`ElementNotFoundError` so existing not-found handlers keep
-    working. ``min_count`` and ``max_count`` are the inclusive bounds
-    (``max_count=None`` means unbounded), ``found`` is the number present at the
-    last attempt, and ``matches`` holds those elements.
+    Subclasses `ElementNotFoundError` so existing not-found handlers keep
+    working. `min_count` and `max_count` are the inclusive bounds
+    (`max_count=None` means unbounded), `found` is the number present at the
+    last attempt, and `matches` holds those elements.
     """
 
     def __init__(
@@ -99,10 +99,10 @@ class ElementAmbiguousError(JuiaError):
 class NotSupportedError(JuiaError):
     """A UIA operation/property/pattern is not supported by the provider.
 
-    The COM layer maps ``UIA_E_NOTSUPPORTED`` here because it cannot know
+    The COM layer maps `UIA_E_NOTSUPPORTED` here because it cannot know
     whether a property or a pattern was requested. Typed accessors reclassify
-    this into :class:`PropertyNotSupportedError` or
-    :class:`PatternNotSupportedError`.
+    this into `PropertyNotSupportedError` or
+    `PatternNotSupportedError`.
     """
 
 
@@ -119,8 +119,8 @@ class ElementNotAvailableError(JuiaError):
 
     This is a *state* failure: the element existed when resolved but no longer
     can be used. Retrying the same handle cannot help; re-resolve a
-    :class:`~juia.locator.Locator` instead. Distinct from
-    :class:`ElementNotFoundError`, which means a search matched nothing.
+    `juia.locator.Locator` instead. Distinct from
+    `ElementNotFoundError`, which means a search matched nothing.
     """
 
 
@@ -139,15 +139,15 @@ class WaitTimeoutError(JuiaError):
 class ExpectationError(AssertionError):
     """An auto-retrying expectation was not satisfied within its wait budget.
 
-    Deliberately subclasses :class:`AssertionError` rather than
-    :class:`JuiaError` so test frameworks treat it as an assertion failure.
+    Deliberately subclasses `AssertionError` rather than
+    `JuiaError` so test frameworks treat it as an assertion failure.
     """
 
 
 class ScreenshotExpectationError(ExpectationError):
     """A screenshot expectation did not match its reference image in time.
 
-    ``reference`` is the expected image and ``actual`` is the last captured
+    `reference` is the expected image and `actual` is the last captured
     screenshot; both are Pillow images.
     """
 
@@ -170,7 +170,7 @@ def _raise_with_context(exc: JuiaError, context: str) -> NoReturn:
 
     Used at API boundaries (elements, patterns, finders, lifecycle methods) so a
     test failure says *what* was being attempted, while keeping the original
-    exception as ``__cause__``. Prefer this over embedding state in every
+    exception as `__cause__`. Prefer this over embedding state in every
     low-level call.
     """
     raise type(exc)(f"{context}: {exc}") from exc

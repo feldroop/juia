@@ -1,12 +1,14 @@
 """A static Page Object Model over a restarted Edge application.
 
-One long-lived ``Application`` handle represents the logical app. The POM's
+One long-lived `Application` handle represents the logical app. The POM's
 class attributes are lazy locators that read the handle's current process
 identity at resolution time, so the same objects keep working after a restart.
 
-Run it with the project's environment::
+Run it with the project's environment:
 
-    uv run python examples/edge_application_pom.py
+```
+uv run python examples/edge_application_pom.py
+```
 """
 
 from common.edge import edge_window_pattern, start_edge_app, uia_process_ids_visible
@@ -19,7 +21,7 @@ app = Application()
 
 
 class EdgePom:
-    """Static page object: built once, re-targeted by ``app.start``/``attach``."""
+    """Static page object: built once, re-targeted by `app.start`/`attach`."""
 
     window = app.window(name=edge_window_pattern(POM_PAGE_TITLE))
     document = window.child(ControlType.DOCUMENT)
@@ -30,7 +32,7 @@ class EdgePom:
 
 
 def run_generation(generation: int) -> bool:
-    """Drive one Edge process and return ``False`` if the environment skips it."""
+    """Drive one Edge process and return `False` if the environment skips it."""
     # start_edge_app launches Edge, attaches app to the new process, resolves
     # the window, and closes the app again on exit. The POM above was declared
     # long before this, against the still-unattached handle.

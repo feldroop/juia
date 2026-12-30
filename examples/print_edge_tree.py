@@ -1,11 +1,13 @@
 """Print Microsoft Edge's UI Automation subtree.
 
 Launches an isolated Edge instance, waits for its window and page, and dumps the
-live tree with ``Element.print_subtree``.
+live tree with `Element.print_subtree`.
 
-Run it with the project's environment::
+Run it with the project's environment:
 
-    uv run python examples/print_edge_tree.py
+```
+uv run python examples/print_edge_tree.py
+```
 """
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge

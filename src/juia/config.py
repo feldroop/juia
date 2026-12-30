@@ -4,7 +4,7 @@ All mutable process-wide settings live here: wait defaults, observation delays,
 highlighting, and input pacing. Every operation reads the knob at call time, so
 changing a value takes effect on the next operation.
 
-The presets :func:`make_observable` and :func:`reset` are conveniences that
+The presets `make_observable` and `reset` are conveniences that
 write whole configurations. They do not introduce a separate mode: there is no
 flag to check, only the knob values themselves.
 """
@@ -35,9 +35,9 @@ _SCREENSHOT_SETTLE = 0.2
 
 @dataclass(slots=True)
 class DelayConfig:
-    """Observation pauses, in seconds. ``0`` disables each delay.
+    """Observation pauses, in seconds. `0` disables each delay.
 
-    ``pre_read`` and ``pre_action`` are applied after highlighting (when
+    `pre_read` and `pre_action` are applied after highlighting (when
     highlighting is enabled) and before the operation. The lifecycle delays are
     applied after the named transition completes.
     """
@@ -51,19 +51,19 @@ class DelayConfig:
 
 @dataclass(slots=True)
 class MouseConfig:
-    """Pacing knobs for :mod:`juia.mouse`."""
+    """Pacing knobs for `juia.mouse`."""
 
     #: Seconds to wait after an action for the OS input queue to be processed.
     after_input_delay: float = 0.05
     #: How far the cursor travels per interpolation step during stepped moves.
     move_pixels_per_step: float = 10.0
-    #: Stepped-travel speed in pixels per millisecond; ``<= 0`` disables stepping.
+    #: Stepped-travel speed in pixels per millisecond; `<= 0` disables stepping.
     move_pixels_per_millisecond: float = 0.5
 
 
 @dataclass(slots=True)
 class KeyboardConfig:
-    """Pacing knobs for :mod:`juia.keyboard`."""
+    """Pacing knobs for `juia.keyboard`."""
 
     #: Seconds between each keystroke within a sequence.
     default_pause: float = 0.0

@@ -1,14 +1,14 @@
 """Process-wide DPI awareness.
 
 Windows virtualizes screen coordinates for DPI-unaware processes: such a process
-sees every display as if it were at 96 DPI, so UI Automation, ``GetCursorPos`` /
-``SetCursorPos`` and GDI all return or interpret *logical* coordinates.  On a
+sees every display as if it were at 96 DPI, so UI Automation, `GetCursorPos` /
+`SetCursorPos` and GDI all return or interpret *logical* coordinates.  On a
 multi-monitor setup with different scale factors those virtualized coordinates
 do not line up with the physical pixels the user sees, and mixing physical UIA
 points with virtualized input coordinates makes clicks land in the wrong place.
 
-The CPython ``python.exe`` manifest declares no DPI awareness, so a juia script
-starts DPI-unaware.  juia therefore switches the **process** to Per-Monitor V2
+The CPython `python.exe` manifest declares no DPI awareness, so a juia script
+starts DPI-unaware. juia therefore switches the **process** to Per-Monitor V2
 awareness when it is imported (the same approach as pywinauto).  From then on all
 juia geometry -- UIA bounding rectangles and clickable points, screenshot
 regions, GDI drawing and synthesized mouse positions -- is in physical pixels.
@@ -46,7 +46,7 @@ _AWARENESS_NAMES = {
 
 # -- Function signatures -----------------------------------------------------
 # DPI contexts and handles are pointer-sized; the default c_int restype would
-# truncate on 64-bit (same lesson as the GDI handles in ``_com/gdi.py``).
+# truncate on 64-bit (same lesson as the GDI handles in `_com/gdi.py`).
 
 _SetProcessDpiAwarenessContext = getattr(_user32, "SetProcessDpiAwarenessContext", None)
 if _SetProcessDpiAwarenessContext is not None:
@@ -89,10 +89,10 @@ _enabled = False
 
 
 def _current_awareness() -> int | None:
-    """Return the process DPI awareness (0/1/2), or ``None`` if it cannot be read.
+    """Return the process DPI awareness (0/1/2), or `None` if it cannot be read.
 
-    Prefers ``shcore.GetProcessDpiAwareness`` (process-wide); falls back to
-    ``GetAwarenessFromDpiAwarenessContext`` on the calling thread's context.
+    Prefers `shcore.GetProcessDpiAwareness` (process-wide); falls back to
+    `GetAwarenessFromDpiAwarenessContext` on the calling thread's context.
     """
     if _GetProcessDpiAwareness is not None:
         awareness = ctypes.c_int()
@@ -110,9 +110,9 @@ def _current_awareness() -> int | None:
 def _try_set_process_awareness() -> bool:
     """Try the modern-to-legacy DPI APIs in order; return whether one succeeded.
 
-    ``SetProcessDpiAwarenessContext`` (Windows 10 1703+) is preferred;
-    ``SetProcessDpiAwareness`` (Windows 8.1+) is the fallback; the legacy
-    ``SetProcessDPIAware`` (Vista+) only gives system awareness, which is not
+    `SetProcessDpiAwarenessContext` (Windows 10 1703+) is preferred;
+    `SetProcessDpiAwareness` (Windows 8.1+) is the fallback; the legacy
+    `SetProcessDPIAware` (Vista+) only gives system awareness, which is not
     enough for mixed-DPI setups, so the warning below still applies.
     """
     if _SetProcessDpiAwarenessContext is not None and _SetProcessDpiAwarenessContext(
@@ -130,9 +130,9 @@ def _try_set_process_awareness() -> bool:
 def enable_process_dpi_awareness() -> None:
     """Switch the process to Per-Monitor V2 DPI awareness (idempotent).
 
-    Called automatically when :mod:`juia` is imported.  Must run before the
+    Called automatically when `juia` is imported.  Must run before the
     process creates its first window; if that is not possible (the host already
-    chose an awareness mode or created a window first), a ``WARNING`` is logged
+    chose an awareness mode or created a window first), a `WARNING` is logged
     and the process keeps its current mode.  Never raises.
     """
     global _enabled

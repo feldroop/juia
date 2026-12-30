@@ -1,16 +1,16 @@
 """Snapshotting and rendering of an element subtree (a debugging aid).
 
-This is analogous to pywinauto's ``print_control_identifiers``. It is split into
+This is analogous to pywinauto's `print_control_identifiers`. It is split into
 three clearly separated concerns:
 
-* :class:`TreeNode` -- a plain, immutable data structure describing a captured
+* `TreeNode` -- a plain, immutable data structure describing a captured
   subtree (no COM, no live element references).
-* :func:`collect_subtree` -- the *collection* step: walks the live UI Automation
-  tree via the raw COM layer and produces a :class:`TreeNode`.
-* :func:`render_subtree` -- the *rendering* step: a pure function turning a
-  :class:`TreeNode` into an indented, human-readable string. No COM, no I/O.
+* `collect_subtree` -- the *collection* step: walks the live UI Automation
+  tree via the raw COM layer and produces a `TreeNode`.
+* `render_subtree` -- the *rendering* step: a pure function turning a
+  `TreeNode` into an indented, human-readable string. No COM, no I/O.
 
-:meth:`~juia.element.Element.print_subtree` ties collection, rendering and
+`juia.element.Element.print_subtree` ties collection, rendering and
 output together.
 """
 
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
     from juia._com.uia import NativeElement, Uia
 
-#: Default maximum depth to descend when collecting a subtree. ``None`` means no
+#: Default maximum depth to descend when collecting a subtree. `None` means no
 #: limit (capture the entire subtree).
 DEFAULT_MAX_DEPTH: int | None = None
 
@@ -43,7 +43,7 @@ class TreeNode:
     automation_id: str
     class_name: str
     children: tuple[TreeNode, ...] = field(default_factory=tuple)
-    #: True if collection stopped here because ``max_depth`` was reached (there
+    #: True if collection stopped here because `max_depth` was reached (there
     #: may be more descendants than are captured).
     truncated: bool = False
 
@@ -54,11 +54,11 @@ def collect_subtree(
     *,
     max_depth: int | None = DEFAULT_MAX_DEPTH,
 ) -> TreeNode:
-    """Walk the live tree beneath ``native_element`` and capture it as a :class:`TreeNode`.
+    """Walk the live tree beneath `native_element` and capture it as a `TreeNode`.
 
-    Descends at most ``max_depth`` levels below the root element; nodes at that
-    depth are marked :attr:`TreeNode.truncated` if they still have children.
-    ``max_depth=None`` (the default) captures the entire subtree.
+    Descends at most `max_depth` levels below the root element; nodes at that
+    depth are marked `TreeNode.truncated` if they still have children.
+    `max_depth=None` (the default) captures the entire subtree.
     """
     return _collect(uia, native_element, depth=0, max_depth=max_depth)
 
@@ -118,9 +118,9 @@ _ASCII_GLYPHS = _Glyphs(last="`- ", branch="|- ", vertical="|  ", blank="   ")
 
 
 def render_subtree(node: TreeNode, *, ascii_only: bool = False) -> str:
-    """Render a :class:`TreeNode` as an indented, human-readable string.
+    """Render a `TreeNode` as an indented, human-readable string.
 
-    Pure function: no COM access and no I/O. With ``ascii_only=True`` the tree is
+    Pure function: no COM access and no I/O. With `ascii_only=True` the tree is
     drawn with plain-ASCII connectors and any non-ASCII characters in element
     identifiers are escaped, so the result is safe to write to any output. The
     default uses pretty Unicode connectors and leaves identifiers untouched.
@@ -170,10 +170,10 @@ def _render(
 
 
 def _format_identifier(value: str, *, ascii_only: bool) -> str:
-    """Render a string identifier, escaping non-ASCII when ``ascii_only``."""
+    """Render a string identifier, escaping non-ASCII when `ascii_only`."""
     if ascii_only:
-        # ``ascii()`` quotes like ``repr`` but guarantees a pure-ASCII result
-        # (e.g. a zero-width space becomes ``\u200b``).
+        # `ascii()` quotes like `repr` but guarantees a pure-ASCII result
+        # (e.g. a zero-width space becomes `\u200b`).
         return ascii(value)
     return repr(value)
 
@@ -204,16 +204,16 @@ def _format_node(node: TreeNode, *, ascii_only: bool) -> str:
 
 
 def write_subtree(node: TreeNode, stream: TextIO, *, ascii_only: bool = False) -> None:
-    """Render ``node`` and write it to ``stream`` followed by a newline.
+    """Render `node` and write it to `stream` followed by a newline.
 
     In the default (pretty Unicode) mode this writes real UTF-8 to the stream's
-    underlying binary buffer when available (e.g. ``sys.stdout.buffer``), so it
+    underlying binary buffer when available (e.g. `sys.stdout.buffer`), so it
     prints correctly regardless of the console's codepage and without the caller
     reconfiguring anything. If the stream exposes no binary buffer, the text is
-    encoded using the stream's own encoding with ``errors="backslashreplace"``
-    (unrepresentable characters shown as ``\\uXXXX``) so it never raises.
+    encoded using the stream's own encoding with `errors="backslashreplace"`
+    (unrepresentable characters shown as `\\uXXXX`) so it never raises.
 
-    With ``ascii_only=True`` the output is already pure ASCII, so it is written
+    With `ascii_only=True` the output is already pure ASCII, so it is written
     directly.
     """
     text = render_subtree(node, ascii_only=ascii_only) + "\n"

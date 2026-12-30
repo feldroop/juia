@@ -1,21 +1,21 @@
 """Search constraints and their translation into native UIA conditions.
 
-All match constraints are expressed as kwargs on :meth:`Locator.child
-<juia.locator.Locator.child>` and combined with AND. Each kwarg maps to a UIA
-property; the value type controls the match mode:
+All match constraints are expressed as kwargs on `Locator.child` and combined
+with AND. Each kwarg maps to a UIA property; the value type controls the match
+mode:
 
-* A bare ``str`` is an **exact, case-sensitive** match (native
-  ``CreatePropertyCondition``).
-* :class:`Contains` is a **substring** match (native
-  ``CreatePropertyConditionEx`` with ``PropertyConditionFlags.MATCH_SUBSTRING``,
+* A bare `str` is an **exact, case-sensitive** match (native
+  `CreatePropertyCondition`).
+* `Contains` is a **substring** match (native
+  `CreatePropertyConditionEx` with `PropertyConditionFlags.MATCH_SUBSTRING`,
   Windows 10 1809+).
-* :class:`IgnoreCase` is a **case-insensitive exact** match (native
-  ``IGNORE_CASE``).
-* :class:`Matches` is a **regex** match (always a Python-side post-filter, since
+* `IgnoreCase` is a **case-insensitive exact** match (native
+  `IGNORE_CASE`).
+* `Matches` is a **regex** match (always a Python-side post-filter, since
   UIA has no native regex condition).
-* ``bool`` / ``int`` properties accept a plain ``bool`` / ``int`` (native exact).
+* `bool` / `int` properties accept a plain `bool` / `int` (native exact).
 
-A :class:`Criteria` holds all the kwargs, builds the best native condition (to
+A `Criteria` holds all the kwargs, builds the best native condition (to
 narrow the query), and exposes the post-filter predicate for whatever cannot be
 expressed natively (regex).
 """
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
 
 class ConditionBuilder(Protocol):
-    """The subset of :class:`~juia._com.uia.Uia` used to build conditions."""
+    """The subset of `juia._com.uia.Uia` used to build conditions."""
 
     def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition: ...
 
@@ -56,9 +56,9 @@ class PropertyReader(Protocol):
 class Contains:
     """Substring match for a string property.
 
-    Natively expressible via ``CreatePropertyConditionEx`` with
-    ``PropertyConditionFlags.MATCH_SUBSTRING`` (Windows 10 1809+). When combined
-    with ``ignore_case=True``, the ``IGNORE_CASE`` flag is added too.
+    Natively expressible via `CreatePropertyConditionEx` with
+    `PropertyConditionFlags.MATCH_SUBSTRING` (Windows 10 1809+). When combined
+    with `ignore_case=True`, the `IGNORE_CASE` flag is added too.
     """
 
     value: str
@@ -76,8 +76,8 @@ class Contains:
 class IgnoreCase:
     """Case-insensitive exact match for a string property.
 
-    Natively expressible via ``CreatePropertyConditionEx`` with
-    ``PropertyConditionFlags.IGNORE_CASE``.
+    Natively expressible via `CreatePropertyConditionEx` with
+    `PropertyConditionFlags.IGNORE_CASE`.
     """
 
     value: str
@@ -92,7 +92,7 @@ class Matches:
     """Regex match for a string property.
 
     UIA has no native regex condition, so this is always a Python-side
-    post-filter. Accepts a pattern string or a compiled :class:`re.Pattern`.
+    post-filter. Accepts a pattern string or a compiled `re.Pattern`.
     """
 
     pattern: re.Pattern[str]
@@ -127,9 +127,9 @@ class Criteria:
     """The full constraint of a single find call.
 
     All fields come from the finder kwargs and are combined with AND. String
-    properties accept a bare ``str`` (exact, native), :class:`Contains`
-    (substring, native on 1809+), :class:`IgnoreCase` (case-insensitive exact,
-    native), or :class:`Matches` (regex, post-filter). Boolean and integer
+    properties accept a bare `str` (exact, native), `Contains`
+    (substring, native on 1809+), `IgnoreCase` (case-insensitive exact,
+    native), or `Matches` (regex, post-filter). Boolean and integer
     properties accept plain values (native exact).
     """
 
@@ -149,10 +149,10 @@ class Criteria:
         return f"{type(self).__name__}({self})"
 
     def __str__(self) -> str:
-        """The set constraints without the wrapper, e.g. ``control_type=BUTTON, name='OK'``.
+        """The set constraints without the wrapper, e.g. `control_type=BUTTON, name='OK'`.
 
-        The shared readable form: what :class:`~juia.element.Element` and
-        :class:`~juia.locator.Locator` reprs and the find-error messages show.
+        The shared readable form: what `juia.element.Element` and
+        `juia.locator.Locator` reprs and the find-error messages show.
         """
         return ", ".join(
             f"{f.name}={self._repr_value(getattr(self, f.name))}"
@@ -162,7 +162,7 @@ class Criteria:
 
     @staticmethod
     def _repr_value(value: object) -> str:
-        """Enum members by name (``BUTTON``), everything else by repr."""
+        """Enum members by name (`BUTTON`), everything else by repr."""
         return value.name if isinstance(value, Enum) else repr(value)
 
     @property
@@ -186,7 +186,7 @@ class Criteria:
     def _native_string_constraints(self) -> list[tuple[PropertyId, str | Contains | IgnoreCase]]:
         """String properties that contribute a native condition.
 
-        :class:`Matches` (regex) is excluded -- it is post-filter only.
+        `Matches` (regex) is excluded -- it is post-filter only.
         """
         return [
             (prop, value)
@@ -213,11 +213,11 @@ class Criteria:
     ) -> NativeCondition:
         """Build a native condition for one string property.
 
-        * bare ``str`` -> exact (``CreatePropertyCondition``)
-        * :class:`Contains` -> substring (``CreatePropertyConditionEx`` with
-          ``MATCH_SUBSTRING``, + ``IGNORE_CASE`` if set)
-        * :class:`IgnoreCase` -> case-insensitive exact (``CreatePropertyConditionEx``
-          with ``IGNORE_CASE``)
+        * bare `str` -> exact (`CreatePropertyCondition`)
+        * `Contains` -> substring (`CreatePropertyConditionEx` with
+          `MATCH_SUBSTRING`, + `IGNORE_CASE` if set)
+        * `IgnoreCase` -> case-insensitive exact (`CreatePropertyConditionEx`
+          with `IGNORE_CASE`)
         """
         if isinstance(value, Contains):
             return uia.property_condition_ex(prop, value.value, value.flags)
@@ -251,7 +251,7 @@ class Criteria:
         return any(isinstance(value, Matches) for _, value in self._string_constraints())
 
     def matches(self, read: PropertyReader) -> bool:
-        """Apply Python-side post-filters (only :class:`Matches` needs this)."""
+        """Apply Python-side post-filters (only `Matches` needs this)."""
         for prop, value in self._string_constraints():
             if isinstance(value, Matches) and not string_matches(str(read(prop)), value):
                 return False

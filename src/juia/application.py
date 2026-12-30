@@ -1,7 +1,7 @@
 """Mutable handles to one logical application.
 
-An :class:`Application` tracks the application, not one process lifetime.
-Locators and lifecycle calls read its current ``(pid, create_time)`` at call
+An `Application` tracks the application, not one process lifetime.
+Locators and lifecycle calls read its current `(pid, create_time)` at call
 time, so re-attaching after a restart re-targets every stored locator without
 rebuilding it. The creation time guards against pid reuse. No COM work happens
 until a locator resolves, so handles and POMs may be declared at import time.
@@ -38,15 +38,15 @@ _LaunchedProcess = subprocess.Popen[Any]
 
 _log = logging.getLogger(__name__)
 
-#: How long :meth:`Application.close` waits for a graceful exit before escalating.
+#: How long `Application.close` waits for a graceful exit before escalating.
 DEFAULT_CLOSE_TIMEOUT = 5.0
 
-#: How long :meth:`Application.kill` waits for the terminated process to be reaped.
+#: How long `Application.kill` waits for the terminated process to be reaped.
 _KILL_WAIT = 5.0
 
 
 class _ProcessLike(Protocol):
-    """Anything exposing a process id, e.g. :class:`subprocess.Popen`."""
+    """Anything exposing a process id, e.g. `subprocess.Popen`."""
 
     @property
     def pid(self) -> int: ...
@@ -56,14 +56,16 @@ class Application:
     """A mutable handle to one logical application.
 
     Attach it after every start/restart and build process-scoped locators with
-    :meth:`window`::
+    `window`:
 
-        app = Application()
-        class MainPage:
-            ok = app.window(name="MyApp").child(ControlType.BUTTON, name="OK")
+    ```
+    app = Application()
+    class MainPage:
+        ok = app.window(name="MyApp").child(ControlType.BUTTON, name="OK")
 
-        app.attach(subprocess.Popen(["myapp.exe"]))
-        MainPage.ok.find().invoke()  # current pid read here
+    app.attach(subprocess.Popen(["myapp.exe"]))
+    MainPage.ok.find().invoke()  # current pid read here
+    ```
     """
 
     def __init__(self) -> None:
@@ -85,12 +87,12 @@ class Application:
         *,
         index: int = 0,
     ) -> None:
-        """Attach to a running process (pid, ``.pid`` object, or image path/name).
+        """Attach to a running process (pid, `.pid` object, or image path/name).
 
         Preconditions: the process must be running, and any child launched by
-        :meth:`start` must have exited. Raises
-        :class:`~juia.exceptions.ProcessNotFoundError` or
-        :class:`~juia.exceptions.ApplicationStillRunningError` accordingly.
+        `start` must have exited. Raises
+        `juia.exceptions.ProcessNotFoundError` or
+        `juia.exceptions.ApplicationStillRunningError` accordingly.
         Re-targets every locator built from this handle; performs no COM work.
         """
         identity = self._resolve_identity(process, index)
@@ -101,11 +103,11 @@ class Application:
     def start(
         self, executable: str | os.PathLike[str], *arguments: str, **popen_kwargs: object
     ) -> Self:
-        """Launch ``executable`` and attach this handle. Returns ``self``.
+        """Launch `executable` and attach this handle. Returns `self`.
 
         Precondition: the previous launched child (if any) must have exited.
-        ``arguments`` become separate argv entries; ``popen_kwargs`` are passed
-        to :class:`subprocess.Popen` (e.g. ``cwd=``, ``env=``). Retains the
+        `arguments` become separate argv entries; `popen_kwargs` are passed
+        to `subprocess.Popen` (e.g. `cwd=`, `env=`). Retains the
         child so its exit code stays reliable.
         """
         command = [os.fspath(executable), *arguments]
@@ -128,11 +130,11 @@ class Application:
 
     @property
     def process_id(self) -> int:
-        """The attached pid; raises :class:`ApplicationNotAttachedError` if unattached."""
+        """The attached pid; raises `ApplicationNotAttachedError` if unattached."""
         return self._require_identity().pid
 
     def is_running(self) -> bool:
-        """Whether the attached process still exists (``False`` if unattached/reused).
+        """Whether the attached process still exists (`False` if unattached/reused).
 
         Polls a launched child, reaping it if it has exited.
         """
@@ -146,7 +148,7 @@ class Application:
 
     @property
     def exit_code(self) -> int | None:
-        """The exit code, or ``None`` while running, unattached, or unavailable.
+        """The exit code, or `None` while running, unattached, or unavailable.
 
         Polls a launched child first, reaping it if it has exited.
         """
@@ -160,10 +162,10 @@ class Application:
         return _proc.exit_code(identity)
 
     def wait_for_exit(self, *, timeout: float | None = None) -> int | None:
-        """Block until the process exits (or ``timeout``) and return its exit code.
+        """Block until the process exits (or `timeout`) and return its exit code.
 
-        Reaps a launched child. Raises :class:`~juia.exceptions.WaitTimeoutError`
-        on timeout and :class:`~juia.exceptions.ApplicationNotAttachedError` while
+        Reaps a launched child. Raises `juia.exceptions.WaitTimeoutError`
+        on timeout and `juia.exceptions.ApplicationNotAttachedError` while
         unattached.
         """
         identity = self._require_identity()
@@ -225,10 +227,10 @@ class Application:
         timeout: float = DEFAULT_CLOSE_TIMEOUT,
         kill_if_close_fails: bool = True,
     ) -> bool:
-        """Ask the app to close by posting ``WM_CLOSE`` to all visible top-level windows.
+        """Ask the app to close by posting `WM_CLOSE` to all visible top-level windows.
 
-        Waits up to ``timeout``, then escalates to :meth:`kill` when
-        ``kill_if_close_fails``. Returns ``True`` if it exited within the timeout.
+        Waits up to `timeout`, then escalates to `kill` when
+        `kill_if_close_fails`. Returns `True` if it exited within the timeout.
         """
         return self._close_now(timeout=timeout, kill_if_close_fails=kill_if_close_fails)
 
@@ -265,11 +267,11 @@ class Application:
         """A locator for one of the app's top-level windows.
 
         Accepts the window-relevant criteria: string properties take
-        :data:`~juia.conditions.StringMatch`, booleans and the HWND are exact.
+        `juia.conditions.StringMatch`, booleans and the HWND are exact.
         Performs no COM work until resolved. The current pid is ANDed into the
         criteria at every resolution, so re-attaching re-targets it; resolving
         while unattached raises
-        :class:`~juia.exceptions.ApplicationNotAttachedError`.
+        `juia.exceptions.ApplicationNotAttachedError`.
         """
         criteria = Criteria(
             control_type=ControlType.WINDOW,
@@ -292,12 +294,12 @@ class Application:
     # -- Internals -----------------------------------------------------------
 
     def _peek_identity(self) -> ProcessIdentity | None:
-        """The current process identity, or ``None`` while unattached (lock-guarded)."""
+        """The current process identity, or `None` while unattached (lock-guarded)."""
         with self._lock:
             return self._identity
 
     def _peek_pid(self) -> int | None:
-        """The current process id, or ``None`` while unattached (lock-guarded)."""
+        """The current process id, or `None` while unattached (lock-guarded)."""
         identity = self._peek_identity()
         return None if identity is None else identity.pid
 
@@ -310,9 +312,9 @@ class Application:
         return identity
 
     def _live_pid(self) -> int | None:
-        """The current pid if that process is still alive, else ``None``.
+        """The current pid if that process is still alive, else `None`.
 
-        Raises :class:`ApplicationNotAttachedError` while unattached. Used by
+        Raises `ApplicationNotAttachedError` while unattached. Used by
         app-scoped locators so a reused pid cannot match an unrelated process.
         """
         identity = self._require_identity()
@@ -338,7 +340,7 @@ class Application:
         self._launched = None
 
     def _current_launched(self) -> _LaunchedProcess | None:
-        """The process launched by :meth:`start`, if it is still the current one."""
+        """The process launched by `start`, if it is still the current one."""
         with self._lock:
             launched = self._launched
             identity = self._identity
@@ -347,7 +349,7 @@ class Application:
         return None
 
     def _wait_bounded(self, timeout: float) -> bool:
-        """Return ``True`` if the current process exits within ``timeout`` seconds."""
+        """Return `True` if the current process exits within `timeout` seconds."""
         launched = self._current_launched()
         if launched is not None:
             try:

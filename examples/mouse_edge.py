@@ -4,9 +4,11 @@ Every action is asserted through the page's own state: clicking and invoking
 change a button's label, hovering flips a heading, dragging a slider changes its
 value, and scrolling updates a marker.
 
-Run it with the project's environment::
+Run it with the project's environment:
 
-    uv run python examples/mouse_edge.py
+```
+uv run python examples/mouse_edge.py
+```
 """
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge

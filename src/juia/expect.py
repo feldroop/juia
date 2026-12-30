@@ -1,11 +1,11 @@
 """Auto-retrying assertions for live elements.
 
-``expect(element)`` wraps a live :class:`~juia.element.Element` in an
-:class:`ElementExpectation` whose methods poll current property values until
-the assertion holds or the wait budget elapses. ``expect(locator)`` resolves
+`expect(element)` wraps a live `juia.element.Element` in an
+`ElementExpectation` whose methods poll current property values until
+the assertion holds or the wait budget elapses. `expect(locator)` resolves
 the locator once, lazily on the first assertion, and then behaves the same.
-Failures raise :class:`~juia.exceptions.ExpectationError`, an
-:class:`AssertionError`.
+Failures raise `juia.exceptions.ExpectationError`, an
+`AssertionError`.
 """
 
 import logging
@@ -38,11 +38,11 @@ def expect[E: Element](target: E | Locator[E], message: str | None = None) -> El
     """Return an expectation helper for a live element or a locator.
 
     Creating the helper performs no COM work and resolves no locator. A locator
-    is resolved on the first assertion with ``find()`` and ``config.waits.find``,
+    is resolved on the first assertion with `find()` and `config.waits.find`,
     then the resolved element is reused for the lifetime of this helper. The
     expectation never resolves the locator again, so a stale element raises
-    :class:`~juia.exceptions.ElementNotAvailableError` instead of being replaced.
-    ``message`` optionally prefixes every expectation failure with that text.
+    `juia.exceptions.ElementNotAvailableError` instead of being replaced.
+    `message` optionally prefixes every expectation failure with that text.
     """
     return ElementExpectation(target, message=message)
 
@@ -50,11 +50,11 @@ def expect[E: Element](target: E | Locator[E], message: str | None = None) -> El
 class ElementExpectation[E: Element]:
     """Auto-retrying assertions on one live element.
 
-    Every assertion takes a keyword-only ``wait``; when omitted, non-screenshot
-    assertions use :attr:`~juia.config.waits.expect` and screenshot
-    assertions use :attr:`~juia.config.waits.expect_screenshot`. Polling reads the
+    Every assertion takes a keyword-only `wait`; when omitted, non-screenshot
+    assertions use `juia.config.waits.expect` and screenshot
+    assertions use `juia.config.waits.expect_screenshot`. Polling reads the
     property live on each attempt, and property-access exceptions propagate
-    unchanged. A failed assertion raises :class:`ExpectationError` with the
+    unchanged. A failed assertion raises `ExpectationError` with the
     expected condition, the last observed value, and the timeout.
     """
 
@@ -187,7 +187,7 @@ class ElementExpectation[E: Element]:
     # -- Element properties ---------------------------------------------------
 
     def to_have_name(self, expected: StringMatch, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's name matches ``expected``."""
+        """Assert that the element's name matches `expected`."""
         self._assert(
             lambda element: element.name,
             lambda value: string_matches(value, expected),
@@ -197,7 +197,7 @@ class ElementExpectation[E: Element]:
         )
 
     def not_to_have_name(self, expected: StringMatch, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's name does not match ``expected``."""
+        """Assert that the element's name does not match `expected`."""
         self._assert(
             lambda element: element.name,
             lambda value: not string_matches(value, expected),
@@ -209,7 +209,7 @@ class ElementExpectation[E: Element]:
     def to_have_automation_id(
         self, expected: StringMatch, *, wait: WaitConfig | None = None
     ) -> None:
-        """Assert that the element's automation id matches ``expected``."""
+        """Assert that the element's automation id matches `expected`."""
         self._assert(
             lambda element: element.automation_id,
             lambda value: string_matches(value, expected),
@@ -221,7 +221,7 @@ class ElementExpectation[E: Element]:
     def not_to_have_automation_id(
         self, expected: StringMatch, *, wait: WaitConfig | None = None
     ) -> None:
-        """Assert that the element's automation id does not match ``expected``."""
+        """Assert that the element's automation id does not match `expected`."""
         self._assert(
             lambda element: element.automation_id,
             lambda value: not string_matches(value, expected),
@@ -231,7 +231,7 @@ class ElementExpectation[E: Element]:
         )
 
     def to_have_value(self, expected: StringMatch, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's ValuePattern value matches ``expected``."""
+        """Assert that the element's ValuePattern value matches `expected`."""
         self._assert(
             lambda element: element.patterns.value.value,
             lambda value: string_matches(value, expected),
@@ -241,7 +241,7 @@ class ElementExpectation[E: Element]:
         )
 
     def not_to_have_value(self, expected: StringMatch, *, wait: WaitConfig | None = None) -> None:
-        """Assert that the element's ValuePattern value does not match ``expected``."""
+        """Assert that the element's ValuePattern value does not match `expected`."""
         self._assert(
             lambda element: element.patterns.value.value,
             lambda value: not string_matches(value, expected),
@@ -253,26 +253,26 @@ class ElementExpectation[E: Element]:
     def to_match_screenshot(
         self, reference: Image.Image, *, wait: WaitConfig | None = None
     ) -> None:
-        """Assert that a fresh screenshot exactly matches ``reference``.
+        """Assert that a fresh screenshot exactly matches `reference`.
 
         Compares size and pixels exactly after converting both images to RGBA
         (which can be lossy for unusual reference modes); there is no tolerance
         or masking. On timeout raises
-        :class:`~juia.exceptions.ScreenshotExpectationError` carrying the
-        ``reference`` and last captured screenshot as ``actual``. For looser
-        comparisons, use :func:`~juia.timing.poll` with ``take_screenshot()``.
+        `juia.exceptions.ScreenshotExpectationError` carrying the
+        `reference` and last captured screenshot as `actual`. For looser
+        comparisons, use `juia.timing.poll` with `take_screenshot()`.
         """
         self._assert_screenshot(reference, negated=False, wait=wait)
 
     def not_to_match_screenshot(
         self, reference: Image.Image, *, wait: WaitConfig | None = None
     ) -> None:
-        """Assert that a fresh screenshot does not match ``reference``.
+        """Assert that a fresh screenshot does not match `reference`.
 
-        Polls until the captured screenshot differs from ``reference``. On
+        Polls until the captured screenshot differs from `reference`. On
         timeout raises
-        :class:`~juia.exceptions.ScreenshotExpectationError` with the last
-        (still matching) screenshot attached as ``actual``.
+        `juia.exceptions.ScreenshotExpectationError` with the last
+        (still matching) screenshot attached as `actual`.
         """
         self._assert_screenshot(reference, negated=True, wait=wait)
 
@@ -328,14 +328,14 @@ class ElementExpectation[E: Element]:
     def to_be_gone(self, *, wait: WaitConfig | None = None) -> None:
         """Assert that the element's live handle becomes unavailable.
 
-        Probes :attr:`~juia.enums.PropertyId.RUNTIME_ID` until
-        :class:`~juia.exceptions.ElementNotAvailableError` reports that the
+        Probes `juia.enums.PropertyId.RUNTIME_ID` until
+        `juia.exceptions.ElementNotAvailableError` reports that the
         resolved element was removed or closed. This asserts handle staleness,
         not that no element matches some criteria. Other errors propagate.
 
         When this helper wraps a locator, the locator is resolved first, so
         calling it after the element has already disappeared fails at resolution
-        with :class:`~juia.exceptions.ElementNotFoundError`.
+        with `juia.exceptions.ElementNotFoundError`.
         """
 
         def is_gone(element: E) -> bool:
@@ -362,13 +362,13 @@ class ElementExpectation[E: Element]:
         description: str | None = None,
         wait: WaitConfig | None = None,
     ) -> None:
-        """Assert that ``predicate(element)`` becomes true.
+        """Assert that `predicate(element)` becomes true.
 
         The predicate is evaluated repeatedly and should only read live state;
-        exceptions propagate unchanged. ``description`` optionally supplies the
+        exceptions propagate unchanged. `description` optionally supplies the
         expected-condition phrase in the failure message (for example
-        ``"to be enabled and on screen"``); without it the message says
-        ``"to satisfy predicate"``.
+        `"to be enabled and on screen"`); without it the message says
+        `"to satisfy predicate"`.
         """
         self._assert(
             predicate,

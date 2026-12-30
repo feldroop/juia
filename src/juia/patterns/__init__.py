@@ -1,7 +1,7 @@
 """Control pattern capability objects.
 
-Each pattern is a standalone class composing an :class:`~juia.element.Element`.
-They are created lazily via the :class:`~juia.patterns.registry.Patterns`
+Each pattern is a standalone class composing an `juia.element.Element`.
+They are created lazily via the `juia.patterns.registry.Patterns`
 accessor, never through inheritance.
 """
 

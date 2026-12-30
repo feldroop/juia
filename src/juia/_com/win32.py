@@ -1,11 +1,11 @@
-"""Low-level Win32 window helpers (``ctypes``).
+"""Low-level Win32 window helpers (`ctypes`).
 
-This is the single place that talks to ``user32`` for window discovery,
-properties, messages and activation. The public ``juia.win32`` module wraps
-these primitives as :class:`~juia.win32.NativeWindow`.
+This is the single place that talks to `user32` for window discovery,
+properties, messages and activation. The public `juia.win32` module wraps
+these primitives as `juia.win32.NativeWindow`.
 
 Everything above this layer works with the typed helpers here and never touches
-``ctypes`` directly. No helper in this module calls UIA.
+`ctypes` directly. No helper in this module calls UIA.
 """
 
 import ctypes
@@ -17,7 +17,7 @@ _user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 
 def _raise_win_error(action: str) -> NoReturn:
-    """Raise ``OSError`` for the last Win32 error, prefixed with the action."""
+    """Raise `OSError` for the last Win32 error, prefixed with the action."""
     cause = ctypes.WinError(ctypes.get_last_error())
     raise OSError(f"{action} failed: {cause}") from cause
 
@@ -53,11 +53,11 @@ SMTO_NOTIMEOUTIFNOTHUNG = 0x0008
 
 _ERROR_TIMEOUT = 1460
 
-# SendMessageTimeout returns a pointer-sized value (PDWORD_PTR). ``wintypes``
-# does not expose ``ULONG_PTR`` directly; ``c_size_t`` is pointer-sized on both
+# SendMessageTimeout returns a pointer-sized value (PDWORD_PTR). `wintypes`
+# does not expose `ULONG_PTR` directly; `c_size_t` is pointer-sized on both
 # 32- and 64-bit Windows and is the standard ctypes choice for this. Using the
-# default ``c_int`` restype would truncate on 64-bit (same lesson as the GDI
-# handles in ``_com/gdi.py`` and the DPI context handle in ``_com/dpi.py``).
+# default `c_int` restype would truncate on 64-bit (same lesson as the GDI
+# handles in `_com/gdi.py` and the DPI context handle in `_com/dpi.py`).
 # A non-zero return means the window processed the message within the timeout;
 # zero means it timed out or failed.
 _ULONG_PTR = ctypes.c_size_t
@@ -83,10 +83,10 @@ def send_message(
     lparam: int,
     timeout_ms: int,
 ) -> int:
-    """Send ``msg`` with a bounded wait and return the window's result.
+    """Send `msg` with a bounded wait and return the window's result.
 
-    Raises :class:`TimeoutError` when the target does not process the message
-    within ``timeout_ms`` and :class:`OSError` for other delivery failures.
+    Raises `TimeoutError` when the target does not process the message
+    within `timeout_ms` and `OSError` for other delivery failures.
     """
     result = _ULONG_PTR(0)
     action = f"SendMessageTimeoutW(0x{msg:X}) to hwnd=0x{hwnd:X}"
@@ -102,7 +102,7 @@ def send_message(
 
 
 def post_message(hwnd: int, msg: int, wparam: int, lparam: int) -> None:
-    """Post ``msg`` without waiting; raises ``OSError`` if it cannot be queued."""
+    """Post `msg` without waiting; raises `OSError` if it cannot be queued."""
     if not _user32.PostMessageW(hwnd, msg, wparam, lparam):
         _raise_win_error(f"PostMessageW(0x{msg:X}) to hwnd=0x{hwnd:X}")
 
@@ -115,13 +115,13 @@ def send_message_timeout(
     flags: int,
     timeout_ms: int,
 ) -> int:
-    """Send ``msg`` to ``hwnd`` via ``SendMessageTimeout`` and return the result.
+    """Send `msg` to `hwnd` via `SendMessageTimeout` and return the result.
 
     Returns a non-zero value if the window processed the message within
-    ``timeout_ms``; zero if it timed out or the call failed. The caller decides
+    `timeout_ms`; zero if it timed out or the call failed. The caller decides
     how to interpret the result.
 
-    ``flags`` is a combination of the ``SMTO_*`` constants.
+    `flags` is a combination of the `SMTO_*` constants.
     """
     result = _ULONG_PTR(0)
     ret = _user32.SendMessageTimeoutW(
@@ -131,9 +131,9 @@ def send_message_timeout(
 
 
 def post_close(hwnd: int) -> bool:
-    """Post a graceful ``WM_CLOSE`` to ``hwnd``.
+    """Post a graceful `WM_CLOSE` to `hwnd`.
 
-    Returns ``True`` if the message was queued. ``PostMessage`` does not wait for
+    Returns `True` if the message was queued. `PostMessage` does not wait for
     the window to process it, and fails if the caller lacks the rights (e.g. a
     lower-integrity process messaging a higher-integrity one -- UIPI).
     """
@@ -170,12 +170,12 @@ _user32.GetWindowTextW.restype = ctypes.c_int
 
 
 def is_window(hwnd: int) -> bool:
-    """Whether ``hwnd`` currently identifies a window."""
+    """Whether `hwnd` currently identifies a window."""
     return bool(_user32.IsWindow(hwnd))
 
 
 def is_window_visible(hwnd: int) -> bool:
-    """Whether the window and all its ancestors have ``WS_VISIBLE``."""
+    """Whether the window and all its ancestors have `WS_VISIBLE`."""
     return bool(_user32.IsWindowVisible(hwnd))
 
 
@@ -185,7 +185,7 @@ def is_window_enabled(hwnd: int) -> bool:
 
 
 def window_process_id(hwnd: int) -> int:
-    """Return the id of the process owning ``hwnd``."""
+    """Return the id of the process owning `hwnd`."""
     pid = wintypes.DWORD()
     if not _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
         _raise_win_error(f"GetWindowThreadProcessId(hwnd=0x{hwnd:X})")
@@ -193,7 +193,7 @@ def window_process_id(hwnd: int) -> int:
 
 
 def window_control_id(hwnd: int) -> int:
-    """Return the control identifier of ``hwnd`` (``0`` if it has none)."""
+    """Return the control identifier of `hwnd` (`0` if it has none)."""
     return int(_user32.GetDlgCtrlID(hwnd))
 
 
@@ -206,7 +206,7 @@ def window_class_name(hwnd: int) -> str:
 
 
 def window_rectangle(hwnd: int) -> tuple[int, int, int, int]:
-    """Return the ``GetWindowRect`` bounds as ``(left, top, right, bottom)``."""
+    """Return the `GetWindowRect` bounds as `(left, top, right, bottom)`."""
     rect = wintypes.RECT()
     if not _user32.GetWindowRect(hwnd, ctypes.byref(rect)):
         _raise_win_error(f"GetWindowRect(hwnd=0x{hwnd:X})")
@@ -223,7 +223,7 @@ def window_caption(hwnd: int) -> str:
 
 
 def window_text(hwnd: int, timeout_ms: int) -> str:
-    """Read window/control text via bounded ``WM_GETTEXT`` within one timeout budget."""
+    """Read window/control text via bounded `WM_GETTEXT` within one timeout budget."""
     started = time.monotonic()
     length = send_message(hwnd, WM_GETTEXTLENGTH, 0, 0, timeout_ms)
     if length <= 0:
@@ -237,7 +237,7 @@ def window_text(hwnd: int, timeout_ms: int) -> str:
 
 
 def set_window_text(hwnd: int, text: str, timeout_ms: int) -> None:
-    """Set window/control text via a bounded, system-marshalled ``WM_SETTEXT``."""
+    """Set window/control text via a bounded, system-marshalled `WM_SETTEXT`."""
     buffer = ctypes.create_unicode_buffer(text)
     result = send_message(hwnd, WM_SETTEXT, 0, ctypes.addressof(buffer), timeout_ms)
     if not result:
@@ -246,7 +246,7 @@ def set_window_text(hwnd: int, text: str, timeout_ms: int) -> None:
 
 # -- Enumeration -------------------------------------------------------------
 
-# Signature of the ``EnumWindows`` callback: ``BOOL CALLBACK(HWND, LPARAM)``.
+# Signature of the `EnumWindows` callback: `BOOL CALLBACK(HWND, LPARAM)`.
 _WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
 _user32.EnumWindows.argtypes = (_WNDENUMPROC, wintypes.LPARAM)
@@ -268,10 +268,10 @@ def all_top_level_window_handles() -> list[int]:
 
 
 def top_level_window_handles(pid: int) -> list[int]:
-    """Return the visible top-level window handles owned by ``pid``.
+    """Return the visible top-level window handles owned by `pid`.
 
-    Wraps ``EnumWindows``: enumerates every top-level window, keeps the visible
-    ones whose owning process is ``pid``. Message-only windows are not top-level
+    Wraps `EnumWindows`: enumerates every top-level window, keeps the visible
+    ones whose owning process is `pid`. Message-only windows are not top-level
     and are therefore not enumerated.
     """
     handles: list[int] = []
@@ -288,7 +288,7 @@ def top_level_window_handles(pid: int) -> list[int]:
 
 
 def child_window_handles(parent_hwnd: int) -> list[int]:
-    """Return all descendant window handles of ``parent_hwnd`` (not just direct children)."""
+    """Return all descendant window handles of `parent_hwnd` (not just direct children)."""
     handles: list[int] = []
 
     def _collect(hwnd: int, _lparam: int) -> bool:
@@ -318,25 +318,25 @@ _user32.GetForegroundWindow.restype = wintypes.HWND
 
 
 def root_window(hwnd: int) -> int:
-    """Return the root (top-level) ancestor of ``hwnd``, or ``0``."""
+    """Return the root (top-level) ancestor of `hwnd`, or `0`."""
     return int(_user32.GetAncestor(hwnd, GA_ROOT) or 0)
 
 
 def is_minimized(hwnd: int) -> bool:
-    """Whether ``hwnd`` is minimized."""
+    """Whether `hwnd` is minimized."""
     return bool(_user32.IsIconic(hwnd))
 
 
 def restore_window(hwnd: int) -> bool:
-    """Request restoring a minimized window with ``ShowWindowAsync(SW_RESTORE)``."""
+    """Request restoring a minimized window with `ShowWindowAsync(SW_RESTORE)`."""
     return bool(_user32.ShowWindowAsync(hwnd, SW_RESTORE))
 
 
 def set_foreground_window(hwnd: int) -> bool:
-    """Ask Windows to make ``hwnd`` the foreground window."""
+    """Ask Windows to make `hwnd` the foreground window."""
     return bool(_user32.SetForegroundWindow(hwnd))
 
 
 def get_foreground_window() -> int:
-    """Return the current foreground window handle, or ``0``."""
+    """Return the current foreground window handle, or `0`."""
     return int(_user32.GetForegroundWindow() or 0)

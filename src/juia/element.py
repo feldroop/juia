@@ -1,11 +1,11 @@
-"""The live :class:`Element` type.
+"""The live `Element` type.
 
-An ``Element`` is a UI Automation element that has been *resolved* to a live
-native COM element. You obtain one by calling :meth:`Locator.find` (or
-:meth:`Locator.find_all`) on a :class:`~juia.locator.Locator` spec.
+An `Element` is a UI Automation element that has been *resolved* to a live
+native COM element. You obtain one by calling `Locator.find` (or
+`Locator.find_all`) on a `juia.locator.Locator` spec.
 
-``Element`` exposes the common live surface (properties, ``patterns``) and is the
-base class for the typed controls (:class:`Button`, :class:`TextBox`, ...), which
+`Element` exposes the common live surface (properties, `patterns`) and is the
+base class for the typed controls (`Button`, `TextBox`, ...), which
 add control-specific capabilities. Property reads always hit COM live; nothing is
 memoized, so values reflect the current UI state.
 """
@@ -82,16 +82,16 @@ class Element:
 
     @classmethod
     def from_point(cls, x: int, y: int) -> Element:
-        """Return the element at screen coordinates ``(x, y)``.
+        """Return the element at screen coordinates `(x, y)`.
 
-        Wraps ``IUIAutomation::ElementFromPoint``. The point is in physical
-        screen coordinates -- the same space as :func:`juia.mouse.get_position`
-        and :class:`juia.geometry.Point`. Use this for hit-testing: "what is
+        Wraps `IUIAutomation::ElementFromPoint`. The point is in physical
+        screen coordinates -- the same space as `juia.mouse.get_position`
+        and `juia.geometry.Point`. Use this for hit-testing: "what is
         under the cursor right now?".
 
         Returns the element wrapped in its typed control class (e.g.
-        :class:`Button`) when the control type is known, falling back to a
-        generic :class:`Element`. Call against a subclass to force the wrapper
+        `Button`) when the control type is known, falling back to a
+        generic `Element`. Call against a subclass to force the wrapper
         type (rarely needed).
         """
         from juia._com.uia import get_uia
@@ -108,12 +108,12 @@ class Element:
 
     @classmethod
     def from_handle(cls, hwnd: int) -> Element:
-        """Return the UIA element for a Win32 window handle (``HWND``).
+        """Return the UIA element for a Win32 window handle (`HWND`).
 
-        Wraps ``IUIAutomation::ElementFromHandle``. Bridges from HWND-based code
-        (e.g. :func:`win32gui.FindWindow`, ``GetForegroundWindow``) into UIA.
+        Wraps `IUIAutomation::ElementFromHandle`. Bridges from HWND-based code
+        (e.g. `win32gui.FindWindow`, `GetForegroundWindow`) into UIA.
         The handle is the int form used by
-        :attr:`~juia.enums.PropertyId.NATIVE_WINDOW_HANDLE`.
+        `juia.enums.PropertyId.NATIVE_WINDOW_HANDLE`.
 
         Returns the element wrapped in its typed control class when known.
         """
@@ -133,7 +133,7 @@ class Element:
     def focused(cls) -> Element:
         """Return the element that currently has keyboard focus.
 
-        Wraps ``IUIAutomation::GetFocusedElement``. Useful for asserting which
+        Wraps `IUIAutomation::GetFocusedElement`. Useful for asserting which
         element receives synthesized input, or for "type into the focused field"
         flows. Returns the element wrapped in its typed control class when known.
         """
@@ -161,7 +161,7 @@ class Element:
         return element_cls(uia, native_element)
 
     def __repr__(self) -> str:
-        """A readable, zero-COM identity, e.g. ``Button(control_type=BUTTON, name='OK')``.
+        """A readable, zero-COM identity, e.g. `Button(control_type=BUTTON, name='OK')`.
 
         Composed purely from the criteria that resolved this element (in-hand
         data), so it also works once the element has gone stale. This is the
@@ -175,20 +175,22 @@ class Element:
     def details(self) -> str:
         """Return a multi-line dump of this element's properties and patterns.
 
-        A debugging aid (complements :meth:`print_subtree`): reads every
-        supported, non-default element property via :func:`collect_properties`
+        A debugging aid (complements `print_subtree`): reads every
+        supported, non-default element property via `collect_properties`
         and lists the supported patterns. The output is a stable, sorted,
-        human-readable string. Example::
+        human-readable string. Example:
 
-            Element (BUTTON)
-              automation_id: 'okBtn'
-              class_name: 'Button'
-              control_type: BUTTON
-              is_enabled: True
-              name: 'OK'
-              process_id: 1234
-              ...
-              supported_patterns: invoke, value
+        ```
+        Element (BUTTON)
+          automation_id: 'okBtn'
+          class_name: 'Button'
+          control_type: BUTTON
+          is_enabled: True
+          name: 'OK'
+          process_id: 1234
+          ...
+          supported_patterns: invoke, value
+        ```
         """
         try:
             header = f"Element ({self.control_type.name})"
@@ -207,23 +209,23 @@ class Element:
         """Capture this element's bounding rectangle as a Pillow image.
 
         Captures from the live screen at the element's current position using
-        :func:`PIL.ImageGrab.grab`.  Multi-monitor setups are handled
-        automatically (``all_screens=True``), so elements on any monitor --
+        `PIL.ImageGrab.grab`.  Multi-monitor setups are handled
+        automatically (`all_screens=True`), so elements on any monitor --
         including those with negative coordinates -- are captured correctly.
 
-        :param include_layered_windows: When ``True`` (the default), layered /
-            transparent windows (WPF ``AllowsTransparency``, tooltips, Electron
-            overlays) are included in the capture via the ``CAPTUREBLT`` flag.
-            Pass ``False`` to skip them (slightly faster, but such windows may
+        - `include_layered_windows`: When `True` (the default), layered /
+            transparent windows (WPF `AllowsTransparency`, tooltips, Electron
+            overlays) are included in the capture via the `CAPTUREBLT` flag.
+            Pass `False` to skip them (slightly faster, but such windows may
             be missing).
 
-        :raises ElementNotAvailableError: If the element has gone stale.
-        :raises ValueError: If the bounding rectangle is empty (zero or
+        - Raises `ElementNotAvailableError`: If the element has gone stale.
+        - Raises `ValueError`: If the bounding rectangle is empty (zero or
             negative width/height).
 
-        .. note:: DPI handling.  juia makes the process per-monitor DPI aware
-           at import, so the bounding rectangle is in physical pixels matching
-           Pillow's physical-resolution capture.
+        **Note:** DPI handling.  juia makes the process per-monitor DPI aware
+        at import, so the bounding rectangle is in physical pixels matching
+        Pillow's physical-resolution capture.
         """
         return self._take_screenshot(
             include_layered_windows=include_layered_windows,
@@ -255,7 +257,7 @@ class Element:
     def patterns(self) -> Patterns:
         """Accessor for this element's control patterns.
 
-        The :class:`Patterns` instance is created once in :meth:`__init__` and
+        The `Patterns` instance is created once in `__init__` and
         reused; acquiring a pattern handle still hits COM lazily on first access
         (and on every access, per UIA's dynamic-patterns model).
         """
@@ -266,9 +268,9 @@ class Element:
     def clickable_point(self) -> Point:
         """Return a screen point suitable for clicking this element.
 
-        Prefers UIA's ``GetClickablePoint`` (which accounts for the element being
+        Prefers UIA's `GetClickablePoint` (which accounts for the element being
         partially obscured); falls back to the centre of the bounding rectangle
-        when UIA reports no clickable point. Raises :class:`NoClickablePointError`
+        when UIA reports no clickable point. Raises `NoClickablePointError`
         if neither is available (e.g. the element is off-screen with an empty
         rectangle).
         """
@@ -290,7 +292,7 @@ class Element:
     def _click_point(self, offset: Point | tuple[int, int] | None) -> Point:
         """Resolves the screen point a mouse action should land on.
 
-        ``None`` selects the clickable point; otherwise ``offset`` is taken
+        `None` selects the clickable point; otherwise `offset` is taken
         relative to the bounding-rectangle top-left (and must be inside it).
         """
         if offset is None:
@@ -314,14 +316,14 @@ class Element:
         """Physically click this element with a synthesized mouse click.
 
         Moves the cursor to the click point and clicks. By default the point is the
-        element's :meth:`clickable_point`; pass ``offset`` to click a point relative
+        element's `clickable_point`; pass `offset` to click a point relative
         to the top-left corner of the bounding rectangle instead (this bypasses the
-        UIA clickable-point heuristic, and raises :class:`ValueError` if the offset
+        UIA clickable-point heuristic, and raises `ValueError` if the offset
         is outside the rectangle).
 
-        This does **not** focus the element first -- call :meth:`focus` explicitly
+        This does **not** focus the element first -- call `focus` explicitly
         if the target needs focus. For a lightweight, cursor-free action, prefer
-        the pattern method (e.g. :meth:`Button.invoke`).
+        the pattern method (e.g. `Button.invoke`).
         """
         point = self._click_point(offset)
         _log.debug(
@@ -340,7 +342,7 @@ class Element:
         *,
         offset: Point | tuple[int, int] | None = None,
     ) -> None:
-        """Physically double-click this element (see :meth:`click`)."""
+        """Physically double-click this element (see `click`)."""
         point = self._click_point(offset)
         _log.debug(
             "%s double_click button=%s offset=%s point=%s",
@@ -353,7 +355,7 @@ class Element:
         mouse.double_click(button, point)
 
     def right_click(self, *, offset: Point | tuple[int, int] | None = None) -> None:
-        """Physically right-click this element (see :meth:`click`)."""
+        """Physically right-click this element (see `click`)."""
         point = self._click_point(offset)
         _log.debug(
             "%s right_click offset=%s point=%s",
@@ -367,13 +369,13 @@ class Element:
     def hover(self, *, offset: Point | tuple[int, int] | None = None) -> None:
         """Move the cursor over this element and leave it there (no click).
 
-        By default the cursor travels to the element's :meth:`clickable_point`;
-        pass ``offset`` (relative to the bounding-rectangle top-left, as on
-        :meth:`click`) to hover a specific spot instead. The travel is stepped
+        By default the cursor travels to the element's `clickable_point`;
+        pass `offset` (relative to the bounding-rectangle top-left, as on
+        `click`) to hover a specific spot instead. The travel is stepped
         and interpolated, so hover-tracking UIs (tooltips, hover-revealed menus)
         see the cursor arrive; to *observe* the reaction, wait for it with an
-        expectation such as ``expect(...).to_satisfy(...)`` or a polling
-        :meth:`~juia.locator.Locator.find` -- this method does not sleep for
+        expectation such as `expect(...).to_satisfy(...)` or a polling
+        `juia.locator.Locator.find` -- this method does not sleep for
         tooltips to appear.
         """
         point = self._click_point(offset)
@@ -391,13 +393,13 @@ class Element:
         """Scroll the mouse wheel over this element.
 
         Moves the cursor to the element's hover point first (the window under
-        the cursor receives the wheel event), then scrolls ``lines`` wheel
-        notches (see :func:`juia.mouse.scroll` for the unit) in ``direction``
-        (vertical or horizontal). ``offset`` selects a specific spot, as on
-        :meth:`click`.
+        the cursor receives the wheel event), then scrolls `lines` wheel
+        notches (see `juia.mouse.scroll` for the unit) in `direction`
+        (vertical or horizontal). `offset` selects a specific spot, as on
+        `click`.
 
         This is the *physical* wheel; for scrollable UIA elements the cheaper,
-        cursor-free alternative is the ``Scroll`` pattern.
+        cursor-free alternative is the `Scroll` pattern.
         """
         point = self._click_point(offset)
         _log.debug(
@@ -418,16 +420,16 @@ class Element:
         offset: Point | tuple[int, int] | None = None,
         button: MouseButton = MouseButton.LEFT,
     ) -> None:
-        """Drag this element to ``target`` with a held mouse button.
+        """Drag this element to `target` with a held mouse button.
 
-        Presses ``button`` at this element's point (clickable point, or
-        ``offset`` relative to the bounding-rectangle top-left, as on
-        :meth:`click`), travels stepped to the target point, and releases
-        there. ``target`` may be another :class:`Element` (dragged to *its*
-        clickable point), a :class:`~juia.geometry.Point` in absolute screen
-        coordinates, or an ``(x, y)`` tuple.
+        Presses `button` at this element's point (clickable point, or
+        `offset` relative to the bounding-rectangle top-left, as on
+        `click`), travels stepped to the target point, and releases
+        there. `target` may be another `Element` (dragged to *its*
+        clickable point), a `juia.geometry.Point` in absolute screen
+        coordinates, or an `(x, y)` tuple.
 
-        This does **not** focus anything; like :meth:`click` it is a purely
+        This does **not** focus anything; like `click` it is a purely
         physical action on the cursor.
         """
         if isinstance(target, Element):
@@ -467,18 +469,18 @@ class Element:
         A debugging aid: draws a hollow rectangle around the element's bounding
         rectangle via GDI. The drawing is **ephemeral** -- it persists until the
         screen region is repainted, which can happen at any time. Call
-        ``time.sleep()`` afterwards if you want to pause, but be aware the
+        `time.sleep()` afterwards if you want to pause, but be aware the
         outline may vanish earlier.
 
-        :param color: The outline color (defaults to green).
-        :param thickness: The outline width in pixels (default 5).
+        - `color`: The outline color (defaults to green).
+        - `thickness`: The outline width in pixels (default 5).
 
-        :raises ElementNotAvailableError: If the element has gone stale.
-        :raises ValueError: If the bounding rectangle is empty.
+        - Raises `ElementNotAvailableError`: If the element has gone stale.
+        - Raises `ValueError`: If the bounding rectangle is empty.
 
-        .. note:: DPI handling.  juia makes the process per-monitor DPI aware
-           at import, so the bounding rectangle and the screen DC share the same
-           physical-pixel coordinate space.
+        **Note:** DPI handling.  juia makes the process per-monitor DPI aware
+        at import, so the bounding rectangle and the screen DC share the same
+        physical-pixel coordinate space.
         """
         rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
@@ -495,23 +497,23 @@ class Element:
         """Draw a filled circle at the point a click would land on.
 
         A debugging aid for visualizing click positions. By default marks the
-        element's :meth:`clickable_point`; pass ``offset`` to mark a point
+        element's `clickable_point`; pass `offset` to mark a point
         relative to the top-left corner of the bounding rectangle instead (this
-        mirrors :meth:`click`'s ``offset`` parameter, and raises
-        :class:`ValueError` if the offset is outside the rectangle).
+        mirrors `click`'s `offset` parameter, and raises
+        `ValueError` if the offset is outside the rectangle).
 
         The drawing is **ephemeral** -- it persists until the screen region is
         repainted.
 
-        :param color: The fill color (defaults to red).
-        :param radius: The circle radius in pixels (default 10).
-        :param offset: A point relative to the bounding-rectangle top-left, or
-            ``None`` (default) to use the clickable point.
+        - `color`: The fill color (defaults to red).
+        - `radius`: The circle radius in pixels (default 10).
+        - `offset`: A point relative to the bounding-rectangle top-left, or
+            `None` (default) to use the clickable point.
 
-        :raises ElementNotAvailableError: If the element has gone stale.
-        :raises NoClickablePointError: If the element has no clickable point and
-            an empty bounding rectangle (only when ``offset is None``).
-        :raises ValueError: If ``offset`` is outside the bounding rectangle.
+        - Raises `ElementNotAvailableError`: If the element has gone stale.
+        - Raises `NoClickablePointError`: If the element has no clickable point and
+            an empty bounding rectangle (only when `offset is None`).
+        - Raises `ValueError`: If `offset` is outside the bounding rectangle.
         """
         point = self._click_point(offset)
         draw.draw_point(point, color, radius=radius)
@@ -519,11 +521,11 @@ class Element:
     # -- Focus & keyboard input ----------------------------------------------
 
     def focus(self) -> None:
-        """Set keyboard focus to this element via UIA ``SetFocus``.
+        """Set keyboard focus to this element via UIA `SetFocus`.
 
-        Bounded and synchronous (no ``AttachThreadInput``/Win32 fallback). Needed
-        before synthesized keyboard input lands on this element; :meth:`enter`
-        and :meth:`enter_text` focus for you.
+        Bounded and synchronous (no `AttachThreadInput`/Win32 fallback). Needed
+        before synthesized keyboard input lands on this element; `enter`
+        and `enter_text` focus for you.
         """
         _log.debug("%s focus()", self)
         _observe.before_pattern_action(self)
@@ -539,24 +541,24 @@ class Element:
         clear_before: bool | None = None,
         pause: float | None = None,
     ) -> None:
-        """Resolve a :class:`KeySequence` against this element.
+        """Resolve a `KeySequence` against this element.
 
-        1. Focus via UIA ``SetFocus``.
-        2. Clear per ``clear_before`` (see below) -- only via ``ValuePattern``,
+        1. Focus via UIA `SetFocus`.
+        2. Clear per `clear_before` (see below) -- only via `ValuePattern`,
            never synthesized Ctrl+A, so a hotkey-only sequence is safe. After
-           setting the value to ``""``, waits until it reads ``""`` before
+           setting the value to `""`, waits until it reads `""` before
            sending keys, so async providers cannot apply the clear late.
-        3. Resolve the sequence into ``SendInput`` batches, with ``pause``
+        3. Resolve the sequence into `SendInput` batches, with `pause`
            between each keystroke (default:
-           :attr:`juia.config.keyboard.default_pause`).
+           `juia.config.keyboard.default_pause`).
 
-        ``clear_before``:
+        `clear_before`:
 
-        * ``None`` (default) -- clear via ``ValuePattern.SetValue("")`` *if* the
+        * `None` (default) -- clear via `ValuePattern.SetValue("")` *if* the
           element supports ValuePattern; otherwise no clearing.
-        * ``False`` -- never clear.
-        * ``True`` -- clear via ``ValuePattern.SetValue("")``; raise
-          :class:`PatternNotSupportedError` if ValuePattern is absent.
+        * `False` -- never clear.
+        * `True` -- clear via `ValuePattern.SetValue("")`; raise
+          `PatternNotSupportedError` if ValuePattern is absent.
         """
         _log.debug(
             "%s enter sequence=%r clear_before=%s pause=%s",
@@ -587,16 +589,16 @@ class Element:
         clear_before: bool | None = None,
         pause: float | None = None,
     ) -> None:
-        """Shortcut for ``enter(KeySequence().text(text), ...)``.
+        """Shortcut for `enter(KeySequence().text(text), ...)`.
 
         The common "type this text into this field" case.
         """
         self.enter(KeySequence().text(text), clear_before=clear_before, pause=pause)
 
     def _maybe_clear(self, *, clear_before: bool | None) -> None:
-        """Clear the element per the tri-state ``clear_before`` semantics.
+        """Clear the element per the tri-state `clear_before` semantics.
 
-        Only ever uses ``ValuePattern.SetValue("")``; never falls back to
+        Only ever uses `ValuePattern.SetValue("")`; never falls back to
         synthesized Ctrl+A + Delete. Waits until the clear is observable before
         returning, since providers such as Chromium apply SetValue asynchronously.
         """
@@ -622,25 +624,25 @@ class Element:
     def wait_until_responsive(self, *, timeout: float = 1.0) -> None:
         """Wait until this element's window is responsive (pumping messages).
 
-        Sends a ``WM_NULL`` message via ``SendMessageTimeout`` with
-        ``SMTO_NORMAL`` -- the canonical Win32 responsiveness probe -- to the
+        Sends a `WM_NULL` message via `SendMessageTimeout` with
+        `SMTO_NORMAL` -- the canonical Win32 responsiveness probe -- to the
         nearest ancestor (including self) that has a native window handle. If
-        the message is processed within ``timeout`` seconds, returns normally;
-        otherwise raises :class:`WaitTimeoutError`.
+        the message is processed within `timeout` seconds, returns normally;
+        otherwise raises `WaitTimeoutError`.
 
         Most UIA elements (e.g. a button inside a window) have no HWND of their
-        own, so this walks up the ControlView tree (via ``GetParentElement``)
-        until it finds an ancestor with a non-zero ``NativeWindowHandle``. If
+        own, so this walks up the ControlView tree (via `GetParentElement`)
+        until it finds an ancestor with a non-zero `NativeWindowHandle`. If
         none is found -- e.g. the element is the desktop root -- raises
-        :class:`ValueError`.
+        `ValueError`.
 
-        Mirrors FlaUI's ``Wait.UntilResponsive(element, timeout)`` but raises
-        on timeout (juia convention) rather than returning ``bool``.
+        Mirrors FlaUI's `Wait.UntilResponsive(element, timeout)` but raises
+        on timeout (juia convention) rather than returning `bool`.
 
-        :param timeout: Seconds to wait for the window to respond (default 1.0).
-        :raises WaitTimeoutError: If the window did not process ``WM_NULL``
-            within ``timeout`` seconds (timed out or is hung).
-        :raises ValueError: If neither this element nor any ancestor exposes a
+        - `timeout`: Seconds to wait for the window to respond (default 1.0).
+        - Raises `WaitTimeoutError`: If the window did not process `WM_NULL`
+            within `timeout` seconds (timed out or is hung).
+        - Raises `ValueError`: If neither this element nor any ancestor exposes a
             native window handle (nothing to probe).
         """
         hwnd = self._find_responsive_handle()
@@ -657,10 +659,10 @@ class Element:
             )
 
     def _find_responsive_handle(self) -> int:
-        """Return the nearest ancestor's HWND, or raise ``ValueError``.
+        """Return the nearest ancestor's HWND, or raise `ValueError`.
 
         Walks up the ControlView tree (self first) until an element with a
-        non-zero ``NativeWindowHandle`` is found. Raises ``ValueError`` if the
+        non-zero `NativeWindowHandle` is found. Raises `ValueError` if the
         walk reaches the desktop root without finding one.
         """
         native_element = self._native_element
@@ -686,28 +688,28 @@ class Element:
     def parent(self) -> Element:
         """Return this element's parent in the UIA ControlView tree.
 
-        Wraps ``IUIAutomationTreeWalker::GetParentElement`` on the ControlView
-        walker (the same view :meth:`wait_until_responsive` and the internal
-        tree walk use -- not FlaUI's RawView-based ``Parent``). This is a live,
+        Wraps `IUIAutomationTreeWalker::GetParentElement` on the ControlView
+        walker (the same view `wait_until_responsive` and the internal
+        tree walk use -- not FlaUI's RawView-based `Parent`). This is a live,
         immediate navigation step: no criteria are matched and no waiting is
         performed.
 
         The returned element is the *tree* parent, i.e. whichever ControlView
         node contains this one -- a group box, a pane, the document, or the
         top-level window. It is wrapped in its typed control class when the
-        control type is known (like :meth:`from_point` / :meth:`focused`),
-        statically typed as :class:`Element`.
+        control type is known (like `from_point` / `focused`),
+        statically typed as `Element`.
 
         Criteria-based upward *search* (e.g. "nearest ancestor of type
         WINDOW") belongs in the locator world: use
-        ``element.as_locator().child(...)`` constructions or resolve and walk.
-        :meth:`parent` is deliberately the only primitive; ancestors and
+        `element.as_locator().child(...)` constructions or resolve and walk.
+        `parent` is deliberately the only primitive; ancestors and
         criteria-filtered relatives are trivially built from it later.
 
-        :raises ElementNotFoundError: If the element has no parent (it is the
-            desktop root). Chained ``parent().parent()`` calls are therefore
-            safe -- the walk fails loudly instead of propagating ``None``.
-        :raises ElementNotAvailableError: If the element has gone stale.
+        - Raises `ElementNotFoundError`: If the element has no parent (it is the
+            desktop root). Chained `parent().parent()` calls are therefore
+            safe -- the walk fails loudly instead of propagating `None`.
+        - Raises `ElementNotAvailableError`: If the element has gone stale.
         """
         try:
             native_element = self._uia.get_parent(self._native_element)
@@ -720,13 +722,13 @@ class Element:
     # -- Searching beneath this element --------------------------------------
 
     def as_locator(self) -> Locator[Self]:
-        """Return a :class:`Locator` anchored to this exact live element.
+        """Return a `Locator` anchored to this exact live element.
 
-        This is the inverse of :meth:`Locator.find`: the returned spec resolves
-        directly back to *this* element (its ``find()`` returns the same element),
-        and building children from it (``element.as_locator().child(...)``) searches
+        This is the inverse of `Locator.find`: the returned spec resolves
+        directly back to *this* element (its `find()` returns the same element),
+        and building children from it (`element.as_locator().child(...)`) searches
         beneath this element. Use it to run further searches under an element you
-        already have, or to hand a spec to code that expects a :class:`Locator`.
+        already have, or to hand a spec to code that expects a `Locator`.
 
         The anchor is this specific live element; if it has gone stale, resolving
         the returned locator fails just like any other stale-element access.
@@ -745,9 +747,9 @@ class Element:
     # -- Subtree inspection --------------------------------------------------
 
     def collect_subtree(self, *, max_depth: int | None = DEFAULT_MAX_DEPTH) -> TreeNode:
-        """Snapshot this element and its descendants into a :class:`TreeNode`.
+        """Snapshot this element and its descendants into a `TreeNode`.
 
-        Descends at most ``max_depth`` levels (``None``, the default, captures the
+        Descends at most `max_depth` levels (`None`, the default, captures the
         entire subtree). This performs the COM traversal; the returned data
         structure holds no live references.
         """
@@ -765,14 +767,14 @@ class Element:
     ) -> None:
         """Print an indented view of this element's subtree (a debugging aid).
 
-        Collects the subtree (down to ``max_depth``; ``None``, the default,
-        captures the entire subtree) and renders it to ``stream`` (defaulting to
-        standard output). Analogous to pywinauto's ``print_control_identifiers``.
+        Collects the subtree (down to `max_depth`; `None`, the default,
+        captures the entire subtree) and renders it to `stream` (defaulting to
+        standard output). Analogous to pywinauto's `print_control_identifiers`.
 
         By default the tree is drawn with pretty Unicode connectors and written as
         UTF-8, which is safe even on a Windows console whose codepage cannot encode
         every character (e.g. a zero-width space in a window title). Pass
-        ``ascii_only=True`` for plain-ASCII connectors with any non-ASCII
+        `ascii_only=True` for plain-ASCII connectors with any non-ASCII
         identifier characters escaped.
         """
         _log.debug(
@@ -803,10 +805,10 @@ class Element:
     def _require(self, property_id: PropertyId) -> NativeValue:
         """Read a property, raising if the element does not support it.
 
-        Uses ``GetCurrentPropertyValueEx(ignoreDefaultValue=True)`` and checks
-        the result against the ``ReservedNotSupportedValue`` sentinel via
-        ``IUIAutomation::CheckNotSupported``. Unlike
-        :meth:`~juia._com.uia.Uia.get_property` (which returns a documented
+        Uses `GetCurrentPropertyValueEx(ignoreDefaultValue=True)` and checks
+        the result against the `ReservedNotSupportedValue` sentinel via
+        `IUIAutomation::CheckNotSupported`. Unlike
+        `juia._com.uia.Uia.get_property` (which returns a documented
         default for unsupported properties), this distinguishes "not supported"
         from "supported with a value", so accessors can raise on genuine
         non-support.
@@ -839,7 +841,7 @@ class Element:
         Stable only within a session and only on the same desktop. Treat as
         opaque and use only for equality comparison between two elements.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return tuple(int(v) for v in self._require(PropertyId.RUNTIME_ID))
@@ -848,7 +850,7 @@ class Element:
     def bounding_rectangle(self) -> Rectangle:
         """Screen coordinates of the rectangle enclosing the element.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         left, top, width, height = self._require(PropertyId.BOUNDING_RECTANGLE)
@@ -858,19 +860,19 @@ class Element:
     def process_id(self) -> int:
         """OS process identifier (PID) of the application that owns this element.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return int(self._require(PropertyId.PROCESS_ID))
 
     @property
     def control_type(self) -> ControlType:
-        """The element's control type (e.g. ``BUTTON``, ``EDIT``).
+        """The element's control type (e.g. `BUTTON`, `EDIT`).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
-        :raises ValueError: If the element reports a control-type id that is not
-            a known :class:`~juia.enums.ControlType` member.
+        - Raises `ValueError`: If the element reports a control-type id that is not
+            a known `juia.enums.ControlType` member.
         """
         raw = self._require(PropertyId.CONTROL_TYPE)
         return ControlType(int(raw))
@@ -879,7 +881,7 @@ class Element:
     def localized_control_type(self) -> str:
         """Localized, human-readable description of the control type (e.g. "button").
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.LOCALIZED_CONTROL_TYPE))
@@ -888,7 +890,7 @@ class Element:
     def name(self) -> str:
         """The element's name (matches on-screen label text, mnemonic stripped).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.NAME))
@@ -897,7 +899,7 @@ class Element:
     def accelerator_key(self) -> str:
         """Shortcut key combination as a string (e.g. "Ctrl+O").
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.ACCELERATOR_KEY))
@@ -906,7 +908,7 @@ class Element:
     def access_key(self) -> str:
         """The access key / mnemonic character (e.g. "F" for Alt+F).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.ACCESS_KEY))
@@ -915,7 +917,7 @@ class Element:
     def has_keyboard_focus(self) -> bool:
         """Whether this element currently has keyboard focus.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.HAS_KEYBOARD_FOCUS))
@@ -924,7 +926,7 @@ class Element:
     def is_keyboard_focusable(self) -> bool:
         """Whether the element can accept keyboard focus.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_KEYBOARD_FOCUSABLE))
@@ -933,7 +935,7 @@ class Element:
     def is_enabled(self) -> bool:
         """Whether the element is enabled and interactable.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_ENABLED))
@@ -942,7 +944,7 @@ class Element:
     def automation_id(self) -> str:
         """Developer-assigned identifier string, stable across app instances.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.AUTOMATION_ID))
@@ -951,7 +953,7 @@ class Element:
     def class_name(self) -> str:
         """Class name assigned by the control developer (e.g. "Edit" or "Button").
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.CLASS_NAME))
@@ -960,7 +962,7 @@ class Element:
     def help_text(self) -> str:
         """Help text associated with the element (e.g. placeholder text).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.HELP_TEXT))
@@ -969,9 +971,9 @@ class Element:
     def culture(self) -> int:
         """Locale identifier (LCID) for the element's language/culture.
 
-        This is a Windows LCID integer (for example, ``1033`` for ``en-US``).
+        This is a Windows LCID integer (for example, `1033` for `en-US`).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return int(self._require(PropertyId.CULTURE))
@@ -980,7 +982,7 @@ class Element:
     def is_control_element(self) -> bool:
         """Whether the element appears in the control view of the UIA tree.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_CONTROL_ELEMENT))
@@ -989,7 +991,7 @@ class Element:
     def is_content_element(self) -> bool:
         """Whether the element appears in the content view of the UIA tree.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_CONTENT_ELEMENT))
@@ -998,7 +1000,7 @@ class Element:
     def is_password(self) -> bool:
         """Whether the element contains protected/password content.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_PASSWORD))
@@ -1007,7 +1009,7 @@ class Element:
     def native_window_handle(self) -> int:
         """The element's HWND (window handle), or 0 if the element has no HWND.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return int(self._require(PropertyId.NATIVE_WINDOW_HANDLE))
@@ -1018,7 +1020,7 @@ class Element:
 
         The value is provider-defined and may be localized.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.ITEM_TYPE))
@@ -1027,7 +1029,7 @@ class Element:
     def is_offscreen(self) -> bool:
         """Whether the element is scrolled or collapsed out of view.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_OFFSCREEN))
@@ -1037,10 +1039,10 @@ class Element:
         """Orientation of the control (horizontal/vertical/none).
 
         Meaningful for scroll bars, sliders, and similar controls. Returns
-        :attr:`~juia.enums.OrientationType.NONE` if the control has no
+        `juia.enums.OrientationType.NONE` if the control has no
         orientation.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return OrientationType(int(self._require(PropertyId.ORIENTATION)))
@@ -1049,7 +1051,7 @@ class Element:
     def framework_id(self) -> str:
         """Name of the underlying UI framework (e.g. "Win32", "WPF", "Chrome").
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.FRAMEWORK_ID))
@@ -1058,7 +1060,7 @@ class Element:
     def is_required_for_form(self) -> bool:
         """Whether the element must be filled out on a form.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_REQUIRED_FOR_FORM))
@@ -1067,7 +1069,7 @@ class Element:
     def item_status(self) -> str:
         """Status text for an item (e.g. "Busy", "Connected").
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.ITEM_STATUS))
@@ -1081,7 +1083,7 @@ class Element:
 
         The role token is reported by the provider; custom roles are possible.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.ARIA_ROLE))
@@ -1090,9 +1092,9 @@ class Element:
     def aria_properties(self) -> str:
         """ARIA properties as a provider-formatted string of name=value pairs.
 
-        Pairs are separated by semicolons, e.g. ``"checked=true;disabled=false"``.
+        Pairs are separated by semicolons, e.g. `"checked=true;disabled=false"`.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.ARIA_PROPERTIES))
@@ -1101,7 +1103,7 @@ class Element:
     def is_data_valid_for_form(self) -> bool:
         """Whether the entered/selected value is valid for the form rule.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_DATA_VALID_FOR_FORM))
@@ -1110,7 +1112,7 @@ class Element:
     def provider_description(self) -> str:
         """Formatted string with provider source info including proxy info.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.PROVIDER_DESCRIPTION))
@@ -1119,7 +1121,7 @@ class Element:
     def optimize_for_visual_content(self) -> bool:
         """Whether the provider exposes only visible elements (performance hint).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.OPTIMIZE_FOR_VISUAL_CONTENT))
@@ -1130,7 +1132,7 @@ class Element:
 
         Peripheral UI does not take focus when it appears.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_PERIPHERAL))
@@ -1139,7 +1141,7 @@ class Element:
     def position_in_set(self) -> int:
         """1-based ordinal location within a set of sibling elements.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return int(self._require(PropertyId.POSITION_IN_SET))
@@ -1148,7 +1150,7 @@ class Element:
     def size_of_set(self) -> int:
         """Count of sibling elements in the set this element belongs to.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return int(self._require(PropertyId.SIZE_OF_SET))
@@ -1157,7 +1159,7 @@ class Element:
     def level(self) -> int:
         """1-based hierarchy depth (lists, headings, structured data).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return int(self._require(PropertyId.LEVEL))
@@ -1166,9 +1168,9 @@ class Element:
     def annotation_types(self) -> tuple[AnnotationType, ...]:
         """Annotation types attached to a document element (comment, spelling error, ...).
 
-        Returns a tuple of :class:`~juia.enums.AnnotationType` members.
+        Returns a tuple of `juia.enums.AnnotationType` members.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         raw = self._require(PropertyId.ANNOTATION_TYPES)
@@ -1178,10 +1180,10 @@ class Element:
     def landmark_type(self) -> LandmarkType:
         """Landmark type (main, navigation, search, ...).
 
-        When the value is :attr:`~juia.enums.LandmarkType.CUSTOM`, use
-        :attr:`localized_landmark_type` for a human-readable name.
+        When the value is `juia.enums.LandmarkType.CUSTOM`, use
+        `localized_landmark_type` for a human-readable name.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return LandmarkType(int(self._require(PropertyId.LANDMARK_TYPE)))
@@ -1190,9 +1192,9 @@ class Element:
     def localized_landmark_type(self) -> str:
         """Localized, human-readable landmark type name.
 
-        Takes precedence over :attr:`landmark_type` when present.
+        Takes precedence over `landmark_type` when present.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.LOCALIZED_LANDMARK_TYPE))
@@ -1201,30 +1203,30 @@ class Element:
     def full_description(self) -> str:
         """Localized, extended description text for the element.
 
-        More detailed than :attr:`help_text`.
+        More detailed than `help_text`.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return str(self._require(PropertyId.FULL_DESCRIPTION))
 
     @property
     def fill_color(self) -> int:
-        """Interior fill color as a Win32 COLORREF integer (``0x00BBGGRR``).
+        """Interior fill color as a Win32 COLORREF integer (`0x00BBGGRR`).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return int(self._require(PropertyId.FILL_COLOR))
 
     @property
     def outline_color(self) -> tuple[int, ...]:
-        """Outline color(s) as Win32 COLORREF integers (``0x00BBGGRR``).
+        """Outline color(s) as Win32 COLORREF integers (`0x00BBGGRR`).
 
         Returns a tuple because the outline can have multiple color values
         (one per edge).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         raw = self._require(PropertyId.OUTLINE_COLOR)
@@ -1234,7 +1236,7 @@ class Element:
     def fill_type(self) -> FillType:
         """How the element's interior is filled (color, gradient, picture, ...).
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return FillType(int(self._require(PropertyId.FILL_TYPE)))
@@ -1243,10 +1245,10 @@ class Element:
     def visual_effects(self) -> VisualEffects:
         """Visual effects applied to the element (shadow, glow, bevel, ...).
 
-        A bit field of :class:`~juia.enums.VisualEffects` members combinable
-        with ``|``.
+        A bit field of `juia.enums.VisualEffects` members combinable
+        with `|`.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return VisualEffects(int(self._require(PropertyId.VISUAL_EFFECTS)))
@@ -1258,7 +1260,7 @@ class Element:
         Returns a tuple because the outline can have different thicknesses per
         edge.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         raw = self._require(PropertyId.OUTLINE_THICKNESS)
@@ -1268,7 +1270,7 @@ class Element:
     def center_point(self) -> Point:
         """Center X,Y in the provider's logical page space.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return Point(*self._require(PropertyId.CENTER_POINT))
@@ -1277,7 +1279,7 @@ class Element:
     def rotation(self) -> float:
         """Rotation angle of the element, in degrees.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return float(self._require(PropertyId.ROTATION))
@@ -1286,7 +1288,7 @@ class Element:
     def size(self) -> tuple[float, float]:
         """Width and height of the element, in logical units.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         raw = self._require(PropertyId.SIZE)
@@ -1296,7 +1298,7 @@ class Element:
     def live_setting(self) -> LiveSetting:
         """How aggressively to notify the user of changes to a live region.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return LiveSetting(int(self._require(PropertyId.LIVE_SETTING)))
@@ -1305,7 +1307,7 @@ class Element:
     def heading_level(self) -> HeadingLevel:
         """Heading level (1-9, or none) of the element.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return HeadingLevel(int(self._require(PropertyId.HEADING_LEVEL)))
@@ -1314,7 +1316,7 @@ class Element:
     def is_dialog(self) -> bool:
         """Whether the element is a dialog window.
 
-        :raises PropertyNotSupportedError: If the element does not support this
+        - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
         return bool(self._require(PropertyId.IS_DIALOG))
@@ -1324,11 +1326,11 @@ class Element:
     def get_property(self, property_id: PropertyId) -> object:
         """Read any element property by id (a generic escape hatch).
 
-        Wraps ``IUIAutomationElement::GetCurrentPropertyValue``. Use this for
+        Wraps `IUIAutomationElement::GetCurrentPropertyValue`. Use this for
         properties without a typed accessor (e.g. element-reference properties
-        like ``LABELED_BY``) or for debugging and inspection. The raw VARIANT
+        like `LABELED_BY`) or for debugging and inspection. The raw VARIANT
         value is returned with no type conversion. Unlike the typed accessors,
-        this does not raise :class:`PropertyNotSupportedError`; it returns the
+        this does not raise `PropertyNotSupportedError`; it returns the
         UIA-documented default value for unsupported properties. Bounding-rectangle
         reads are excluded from observation highlighting and pacing.
         """
@@ -1342,9 +1344,9 @@ class Element:
     def supported_properties(self) -> list[PropertyId]:
         """Return the property ids this element reports as supported.
 
-        Wraps ``IUIAutomation::PollForPotentialSupportedProperties``. Custom
+        Wraps `IUIAutomation::PollForPotentialSupportedProperties`. Custom
         property ids registered by third-party providers (not in
-        :class:`~juia.enums.PropertyId`) are filtered out.
+        `juia.enums.PropertyId`) are filtered out.
         """
         _observe.before_read(self)
         try:

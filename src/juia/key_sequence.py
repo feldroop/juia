@@ -1,25 +1,27 @@
 """Declarative key-sequence builder.
 
-A :class:`KeySequence` is an immutable specification of a sequence of keyboard
+A `KeySequence` is an immutable specification of a sequence of keyboard
 actions (chords, text, sequential key taps). It performs no input until resolved
-by :meth:`~juia.element.Element.enter`, which focuses the element,
-optionally clears it, then translates the sequence into ``SendInput`` batches.
+by `juia.element.Element.enter`, which focuses the element,
+optionally clears it, then translates the sequence into `SendInput` batches.
 
 This mirrors the spec-vs-live split used elsewhere in the library (cf.
-:class:`~juia.locator.Locator`): build a spec, resolve it explicitly.
+`juia.locator.Locator`): build a spec, resolve it explicitly.
 
-Usage::
+Usage:
 
-    element.enter(
-        KeySequence()
-        .chord(Key.CONTROL, Key.KEY_A)
-        .text("hello")
-        .keys(Key.ENTER)
-    )
+```
+element.enter(
+    KeySequence()
+    .chord(Key.CONTROL, Key.KEY_A)
+    .text("hello")
+    .keys(Key.ENTER)
+)
+```
 
-Start from ``KeySequence()`` (empty) and append steps with
-:meth:`chord`, :meth:`text`, :meth:`keys`; each returns a new
-:class:`KeySequence` (the builder is immutable).
+Start from `KeySequence()` (empty) and append steps with
+`chord`, `text`, `keys`; each returns a new
+`KeySequence` (the builder is immutable).
 """
 
 from dataclasses import dataclass
@@ -50,10 +52,10 @@ Step = _ChordStep | _TextStep | _KeysStep
 class KeySequence:
     """An immutable specification of a keyboard input sequence.
 
-    Start from ``KeySequence()`` (empty) and append steps with
-    :meth:`chord`, :meth:`text`, :meth:`keys`; each returns a new
-    :class:`KeySequence`. Resolve it with
-    :meth:`Element.enter <juia.element.Element.enter>`.
+    Start from `KeySequence()` (empty) and append steps with
+    `chord`, `text`, `keys`; each returns a new
+    `KeySequence`. Resolve it with
+    `Element.enter`.
     """
 
     steps: tuple[Step, ...] = ()
@@ -61,22 +63,22 @@ class KeySequence:
     def chord(self, *keys: int) -> KeySequence:
         """Append a chord: hold all keys, tap the last, release in reverse.
 
-        ``chord(Key.CONTROL, Key.KEY_C)`` is Ctrl+C. Sent as one atomic
-        ``SendInput`` batch at resolution time. ``keys`` are
-        :class:`~juia.keyboard.Key` members or raw VK codes that exist in it.
+        `chord(Key.CONTROL, Key.KEY_C)` is Ctrl+C. Sent as one atomic
+        `SendInput` batch at resolution time. `keys` are
+        `juia.keyboard.Key` members or raw VK codes that exist in it.
         """
         if not keys:
             raise ValueError("chord() requires at least one key")
         return KeySequence(steps=(*self.steps, _ChordStep(keys=_coerce_keys("chord()", keys))))
 
     def text(self, text: str) -> KeySequence:
-        """Append text to type (VkKeyScan-first unicode fallback, auto-split ``\\n``)."""
+        """Append text to type (VkKeyScan-first unicode fallback, auto-split `\\n`)."""
         return KeySequence(steps=(*self.steps, _TextStep(text=text)))
 
     def keys(self, *keys: int) -> KeySequence:
         """Append sequential key taps (press+release each, no holding).
 
-        ``keys`` are :class:`~juia.keyboard.Key` members or raw VK codes
+        `keys` are `juia.keyboard.Key` members or raw VK codes
         that exist in it.
         """
         if not keys:
@@ -85,7 +87,7 @@ class KeySequence:
 
 
 def _coerce_keys(method: str, keys: tuple[int, ...]) -> tuple[Key, ...]:
-    """Coerce raw virtual-key codes to :class:`Key`, with method context."""
+    """Coerce raw virtual-key codes to `Key`, with method context."""
     try:
         return tuple(Key(int(key)) for key in keys)
     except (TypeError, ValueError) as exc:

@@ -1,4 +1,4 @@
-"""Typed control wrappers (subclasses of :class:`~juia.element.Element`)."""
+"""Typed control wrappers (subclasses of `juia.element.Element`)."""
 
 from juia.controls.button import Button
 from juia.controls.check_box import CheckBox

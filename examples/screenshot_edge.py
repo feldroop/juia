@@ -1,13 +1,15 @@
 """Capture Microsoft Edge and one of its controls as Pillow images.
 
-``Element.take_screenshot()`` grabs the element's live bounding rectangle, so
+`Element.take_screenshot()` grabs the element's live bounding rectangle, so
 the result is an ordinary Pillow image that can be inspected or saved.
 
-Run it with the project's environment::
+Run it with the project's environment:
 
-    uv run python examples/screenshot_edge.py
+```
+uv run python examples/screenshot_edge.py
+```
 
-The PNGs are written to ``screenshots/`` in the current directory.
+The PNGs are written to `screenshots/` in the current directory.
 """
 
 import time

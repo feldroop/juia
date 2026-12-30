@@ -1,6 +1,6 @@
 """Lazy, typed access to an element's control patterns.
 
-``Patterns`` is composed by :class:`~juia.element.Element` (``element.patterns``)
+`Patterns` is composed by `juia.element.Element` (`element.patterns`)
 and creates pattern capability objects on demand.
 """
 
@@ -69,8 +69,8 @@ class Patterns:
     def supported(self) -> list[PatternId]:
         """Return the pattern ids this element reports as supported.
 
-        Wraps ``IUIAutomation::PollForPotentialSupportedPatterns``. Custom
-        pattern ids (not in :class:`~juia.enums.PatternId`) are filtered out.
+        Wraps `IUIAutomation::PollForPotentialSupportedPatterns`. Custom
+        pattern ids (not in `juia.enums.PatternId`) are filtered out.
         """
         _observe.before_read(self._element)
         try:

@@ -38,7 +38,7 @@ _UIA_E_INVALIDOPERATION = -0x7FECEAF7  # 0x80131509
 #:
 #: We deliberately supply our own descriptions: providers sometimes return a
 #: generic COM text for a UIA-specific code (for example, the text for
-#: ``UIA_E_ELEMENTNOTAVAILABLE`` is frequently the unrelated "An event was
+#: `UIA_E_ELEMENTNOTAVAILABLE` is frequently the unrelated "An event was
 #: unable to invoke any of the subscribers").
 _UIA_ERRORS: dict[int, tuple[type[JuiaError], str]] = {
     _UIA_E_ELEMENTNOTENABLED: (ElementNotEnabledError, "element is not enabled"),
@@ -77,13 +77,13 @@ def _message(hresult: int, exc: COMError, context: str | None) -> tuple[type[Jui
 
 
 def com_call[T](func: Callable[[], T], *, context: str | None = None) -> T:
-    """Invoke ``func`` and translate any :class:`COMError` into a typed error.
+    """Invoke `func` and translate any `COMError` into a typed error.
 
     All native UIA calls should be routed through this so that call sites raise
     juia exceptions rather than raw COM errors.
 
-    ``context`` is an optional short description of the attempted operation
-    (e.g. ``"while invoking Button(...)"``); it is prefixed to the message so
+    `context` is an optional short description of the attempted operation
+    (e.g. `"while invoking Button(...)"`); it is prefixed to the message so
     failed tests show what was being done. A few readable words are better than
     a bare verb -- the exception type already carries most of the meaning.
     """

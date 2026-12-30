@@ -14,7 +14,7 @@ _log = logging.getLogger(__name__)
 
 
 class InvokePattern:
-    """Wraps ``IUIAutomationInvokePattern``."""
+    """Wraps `IUIAutomationInvokePattern`."""
 
     def __init__(self, native_pattern: NativeElement, element: Element) -> None:
         self._native_pattern = native_pattern

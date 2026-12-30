@@ -1,10 +1,10 @@
 """Lazy element specifications.
 
-A :class:`Locator` is a *specification*: it describes how to find an element
+A `Locator` is a *specification*: it describes how to find an element
 (its parent spec, the match criteria, the search scope) but performs no COM work
-until you resolve it. Resolution happens explicitly via :meth:`Locator.find`
-(strict single) or :meth:`Locator.find_all` (list), which is where the wait
-configuration is applied and where a live :class:`~juia.element.Element` is
+until you resolve it. Resolution happens explicitly via `Locator.find`
+(strict single) or `Locator.find_all` (list), which is where the wait
+configuration is applied and where a live `juia.element.Element` is
 produced.
 
 This separation is what makes locators reusable across time — e.g. stored on a
@@ -12,9 +12,9 @@ page-object model and resolved fresh on each interaction, even against different
 live instances of the same logical element. Nothing is cached on the locator, so
 there is no stale state between uses.
 
-``Locator`` is generic in the element type it produces, so
-``child(ControlType.BUTTON)`` yields a ``Locator[Button]`` whose ``find()``
-returns a :class:`~juia.controls.button.Button`.
+`Locator` is generic in the element type it produces, so
+`child(ControlType.BUTTON)` yields a `Locator[Button]` whose `find()`
+returns a `juia.controls.button.Button`.
 """
 
 import logging
@@ -73,7 +73,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class _PinnedRoot:
-    """Pinned to one already-resolved live :class:`Element` (identity anchor)."""
+    """Pinned to one already-resolved live `Element` (identity anchor)."""
 
     element: Element
 
@@ -83,7 +83,7 @@ class _DesktopRoot:
     """The UIA desktop root element, fetched lazily (identity anchor).
 
     Holds no data: the root element is not fetched until resolution, so
-    :meth:`Locator.desktop` (and every spec built from it) can be declared at
+    `Locator.desktop` (and every spec built from it) can be declared at
     import time with zero COM. Resolution returns the root element itself -- the
     locator *is* the desktop, it does not search beneath it.
     """
@@ -98,11 +98,11 @@ class _ParentRoot:
 
 @dataclass(frozen=True, slots=True)
 class _ApplicationRoot:
-    """Anchored to an :class:`~juia.application.Application` process scope.
+    """Anchored to an `juia.application.Application` process scope.
 
     Unlike the other anchors this one holds no element: it is a live handle.
     Resolution reads the application's current process id (plain Python state,
-    read anew at every ``find`` -- and every poll iteration within one) and
+    read anew at every `find` -- and every poll iteration within one) and
     searches the desktop's top-level children for the locator's criteria AND
     that id.
     """
@@ -114,7 +114,7 @@ Root = _PinnedRoot | _DesktopRoot | _ParentRoot | _ApplicationRoot
 
 
 def _make_reader(uia: Uia, native_element: NativeElement) -> PropertyReader:
-    """Build a :class:`~juia.conditions.PropertyReader` over ``native_element``."""
+    """Build a `juia.conditions.PropertyReader` over `native_element`."""
 
     def read(property_id: PropertyId, /) -> object:
         return uia.get_property(native_element, property_id)
@@ -125,13 +125,13 @@ def _make_reader(uia: Uia, native_element: NativeElement) -> PropertyReader:
 class Locator[E: Element]:
     """A lazy specification for an element (or set of elements).
 
-    A locator is anchored to a pinned live :class:`Element` (it resolves directly
+    A locator is anchored to a pinned live `Element` (it resolves directly
     to that element), to the desktop root element (it resolves directly to that
     element, fetched lazily), beneath a parent locator (it resolves the parent,
     then searches beneath it), or to an
-    :class:`~juia.application.Application` process scope (it searches the desktop
-    for the handle's *live* process id). The ``element_cls`` determines the
-    concrete :class:`Element` subclass produced on resolution.
+    `juia.application.Application` process scope (it searches the desktop
+    for the handle's *live* process id). The `element_cls` determines the
+    concrete `Element` subclass produced on resolution.
     """
 
     def __init__(
@@ -156,9 +156,9 @@ class Locator[E: Element]:
         """The root of the UI Automation tree and entry point for all locators.
 
         Performs no COM work when called: the desktop root element is fetched only
-        on resolution, so ``Locator.desktop()`` and any spec built from it may be
-        declared at import time. ``Locator.desktop().child(...)`` searches beneath
-        the desktop; ``Locator.desktop().find()`` returns the desktop element
+        on resolution, so `Locator.desktop()` and any spec built from it may be
+        declared at import time. `Locator.desktop().child(...)` searches beneath
+        the desktop; `Locator.desktop().find()` returns the desktop element
         itself.
         """
         return Locator(
@@ -295,18 +295,18 @@ class Locator[E: Element]:
         found_index: int | None = None,
         scope: TreeScope = TreeScope.DESCENDANTS,
     ) -> Locator[Element]:
-        """Return a child :class:`Locator` (a spec; performs no COM work).
+        """Return a child `Locator` (a spec; performs no COM work).
 
-        String properties ``name``, ``automation_id``, ``class_name``,
-        ``help_text``, and ``aria_role`` accept a bare ``str`` (exact, native),
-        :class:`Contains` (substring, native on Win10 1809+),
-        :class:`IgnoreCase` (case-insensitive exact, native), or :class:`Matches`
+        String properties `name`, `automation_id`, `class_name`,
+        `help_text`, and `aria_role` accept a bare `str` (exact, native),
+        `Contains` (substring, native on Win10 1809+),
+        `IgnoreCase` (case-insensitive exact, native), or `Matches`
         (regex, post-filter). Boolean and integer properties accept plain values
-        (native exact). ``found_index`` selects a match by Python-style index
-        (negative counts from the end, e.g. ``-1`` is the last) after all property
+        (native exact). `found_index` selects a match by Python-style index
+        (negative counts from the end, e.g. `-1` is the last) after all property
         filtering. All property constraints are combined with AND.
 
-        Resolve the returned locator with :meth:`find` / :meth:`find_all`.
+        Resolve the returned locator with `find` / `find_all`.
         """
         from juia.controls.registry import control_class_for
 
@@ -341,13 +341,13 @@ class Locator[E: Element]:
         """Whether matching element(s) exist.
 
         By default this means "at least one match" and is therefore true even
-        when several elements match. Pass ``unique=True`` for strict
-        single-element semantics: zero matches return ``False`` and more than
-        one match raises :class:`ElementAmbiguousError` (like :meth:`find`).
+        when several elements match. Pass `unique=True` for strict
+        single-element semantics: zero matches return `False` and more than
+        one match raises `ElementAmbiguousError` (like `find`).
 
-        Polls using ``wait``, or ``config.waits.find`` when omitted.
+        Polls using `wait`, or `config.waits.find` when omitted.
         Staleness and COM failures propagate -- only an actual absence of
-        matches is reported as ``False``.
+        matches is reported as `False`.
         """
         if unique:
             try:
@@ -360,13 +360,13 @@ class Locator[E: Element]:
         return satisfied
 
     def find(self, *, wait: WaitConfig | None = None) -> E:
-        """Resolve to exactly one live :class:`Element`.
+        """Resolve to exactly one live `Element`.
 
-        Polls using ``wait``, or ``config.waits.find`` when omitted, until
+        Polls using `wait`, or `config.waits.find` when omitted, until
         at least one match appears. Raises
-        :class:`ElementNotFoundError` if none is found, or
-        :class:`ElementAmbiguousError` if more than one matches. Resolving a
-        :class:`~juia.controls.window.Window` applies ``config.delays.window_open``.
+        `ElementNotFoundError` if none is found, or
+        `ElementAmbiguousError` if more than one matches. Resolving a
+        `juia.controls.window.Window` applies `config.delays.window_open`.
         """
         resolved = _resolve_wait_config(wait=wait, default=config.waits.find)
         matches, satisfied = self._wait_for_matches(wait=resolved)
@@ -386,23 +386,23 @@ class Locator[E: Element]:
         min_count: int = 0,
         max_count: int | None = None,
     ) -> list[E]:
-        """Resolve to a snapshot of the matching live :class:`Element` objects.
+        """Resolve to a snapshot of the matching live `Element` objects.
 
-        By default (``min_count=0``, ``max_count=None``) there is no count
+        By default (`min_count=0`, `max_count=None`) there is no count
         requirement: the first lookup returns the current matches, possibly
-        empty, without waiting for elements to appear. Set ``min_count`` and/or
-        ``max_count`` to require the count to lie in that inclusive range; the
+        empty, without waiting for elements to appear. Set `min_count` and/or
+        `max_count` to require the count to lie in that inclusive range; the
         locator then polls until it does and returns *all* matches in that
-        snapshot. ``max_count=None`` means no upper limit. The bounds apply
-        after filtering and ``found_index``.
+        snapshot. `max_count=None` means no upper limit. The bounds apply
+        after filtering and `found_index`.
 
         An unmet requirement raises instead of returning partial results:
-        :class:`ElementCountError` (an :class:`ElementNotFoundError`) carrying the
-        observed ``matches``, while :class:`WaitTimeoutError` means the range was
-        reached but did not remain satisfied for the full ``settle`` window.
-        Polls use ``wait``, or ``config.waits.find`` when omitted. When any
-        resolved element is a :class:`~juia.controls.window.Window`,
-        ``config.delays.window_open`` is applied once after resolution.
+        `ElementCountError` (an `ElementNotFoundError`) carrying the
+        observed `matches`, while `WaitTimeoutError` means the range was
+        reached but did not remain satisfied for the full `settle` window.
+        Polls use `wait`, or `config.waits.find` when omitted. When any
+        resolved element is a `juia.controls.window.Window`,
+        `config.delays.window_open` is applied once after resolution.
         """
         if isinstance(min_count, bool) or not isinstance(min_count, int) or min_count < 0:
             raise ValueError("min_count must be a non-negative integer")
@@ -444,7 +444,7 @@ class Locator[E: Element]:
         max_count: int | None,
         wait: WaitConfig,
     ) -> JuiaError:
-        """Build the timeout error for an unsatisfied ``find_all`` requirement."""
+        """Build the timeout error for an unsatisfied `find_all` requirement."""
         found = len(matches)
         if found < min_count or (max_count is not None and found > max_count):
             bounds = (
@@ -492,7 +492,7 @@ class Locator[E: Element]:
     def _acquire_uia(self) -> Uia:
         """The COM automation object for one resolution operation.
 
-        A locator may carry one explicitly (``Element.as_locator()`` pins the
+        A locator may carry one explicitly (`Element.as_locator()` pins the
         element's connection); otherwise the calling thread's connection is used.
         It is never cached on the locator, so a long-lived spec declared at import
         time (the desktop or an app scope) always resolves against the current
@@ -579,7 +579,7 @@ class Locator[E: Element]:
     def _filter_matches(
         self, uia: Uia, native_elements: list[NativeElement]
     ) -> list[NativeElement]:
-        """Apply the Python-side post-filter and ``found_index`` to fresh matches."""
+        """Apply the Python-side post-filter and `found_index` to fresh matches."""
         if self._criteria.needs_post_filter:
             native_elements = [
                 native_element

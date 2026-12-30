@@ -1,11 +1,13 @@
 """Drive a native Win32 dialog without UIA.
 
 The example starts a small self-contained window with standard Win32 child
-controls, then uses only ``juia.win32`` to find it, read and write text, click a
+controls, then uses only `juia.win32` to find it, read and write text, click a
 check box, verify activation, check the resulting native state, and close the
-window::
+window:
 
-    uv run python examples/win32_native_dialog.py
+```
+uv run python examples/win32_native_dialog.py
+```
 """
 
 import os

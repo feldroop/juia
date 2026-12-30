@@ -1,12 +1,14 @@
 """Type into a Microsoft Edge input field with synthesized keyboard input.
 
-Shows the two keyboard layers: ``Element.enter_text`` / ``Element.enter`` focus
-the target and clear it for you, while the low-level ``juia.keyboard`` module
+Shows the two keyboard layers: `Element.enter_text` / `Element.enter` focus
+the target and clear it for you, while the low-level `juia.keyboard` module
 sends keys to whatever currently has focus. Each step asserts the field's value.
 
-Run it with the project's environment::
+Run it with the project's environment:
 
-    uv run python examples/keyboard_edge.py
+```
+uv run python examples/keyboard_edge.py
+```
 """
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge

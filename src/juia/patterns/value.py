@@ -14,7 +14,7 @@ _log = logging.getLogger(__name__)
 
 
 class ValuePattern:
-    """Wraps ``IUIAutomationValuePattern``."""
+    """Wraps `IUIAutomationValuePattern`."""
 
     def __init__(self, native_pattern: NativeElement, element: Element) -> None:
         self._native_pattern = native_pattern

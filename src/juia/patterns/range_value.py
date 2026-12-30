@@ -16,10 +16,10 @@ _log = logging.getLogger(__name__)
 
 
 class RangeValuePattern:
-    """Wraps ``IUIAutomationRangeValuePattern``.
+    """Wraps `IUIAutomationRangeValuePattern`.
 
     The numeric-value pattern exposed by sliders and similar controls with a
-    bounded range (contrast :class:`~juia.patterns.value.ValuePattern`, whose
+    bounded range (contrast `juia.patterns.value.ValuePattern`, whose
     value is a string).
     """
 

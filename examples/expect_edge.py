@@ -1,12 +1,14 @@
 """Assert live element state with auto-retrying expectations.
 
-Invoking the button changes the status from ``idle`` to ``Working`` and then,
-after a short delay, to ``Done``. ``expect(...)`` polls until each assertion
+Invoking the button changes the status from `idle` to `Working` and then,
+after a short delay, to `Done`. `expect(...)` polls until each assertion
 holds, so the example needs no sleeps.
 
-Run it with the project's environment::
+Run it with the project's environment:
 
-    uv run python examples/expect_edge.py
+```
+uv run python examples/expect_edge.py
+```
 """
 
 from common.edge import EDGE_STARTUP_WAIT, edge_window, launch_edge

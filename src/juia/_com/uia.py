@@ -1,10 +1,10 @@
 """Low-level access to the native UI Automation COM library.
 
-This module is the single place that talks to ``comtypes`` and the generated
-``UIAutomationClient`` typelib. Everything above this layer works with the typed
-wrappers in :mod:`juia` and never imports ``comtypes`` directly.
+This module is the single place that talks to `comtypes` and the generated
+`UIAutomationClient` typelib. Everything above this layer works with the typed
+wrappers in `juia` and never imports `comtypes` directly.
 
-Native COM objects are treated as opaque (typed as ``Any``) because the
+Native COM objects are treated as opaque (typed as `Any`) because the
 comtypes-generated interfaces have no static stubs; all interaction is funnelled
 through the small, typed helper functions here.
 """
@@ -23,7 +23,7 @@ from juia.exceptions import ComCallError
 
 _log = logging.getLogger(__name__)
 
-# Per-thread state: one ``Uia`` connection per thread, plus a flag recording that
+# Per-thread state: one `Uia` connection per thread, plus a flag recording that
 # this thread's COM apartment has been initialized.
 _thread_state = threading.local()
 
@@ -42,8 +42,8 @@ NativeValue = Any
 class Uia(Protocol):
     """The UI Automation collaborator surface used throughout the library.
 
-    This Protocol captures every method the library calls on a ``Uia`` instance.
-    The concrete :class:`_ConcreteUia` below implements it against the real COM
+    This Protocol captures every method the library calls on a `Uia` instance.
+    The concrete `_ConcreteUia` below implements it against the real COM
     stack; test fakes can implement it structurally (no inheritance needed).
     """
 
@@ -107,10 +107,10 @@ class Uia(Protocol):
 
 
 class _Uia:
-    """Owns the root ``IUIAutomation`` COM object and factory helpers.
+    """Owns the root `IUIAutomation` COM object and factory helpers.
 
-    A single instance is shared for a process; :func:`~juia.locator.desktop`
-    creates it lazily. Implements the :class:`Uia` Protocol.
+    A single instance is shared for a process; `juia.locator.desktop`
+    creates it lazily. Implements the `Uia` Protocol.
     """
 
     def __init__(self) -> None:
@@ -131,11 +131,11 @@ class _Uia:
         return com_call(self._iuia.GetRootElement)
 
     def element_from_point(self, x: int, y: int) -> NativeElement:
-        """Return the element at screen coordinates ``(x, y)``.
+        """Return the element at screen coordinates `(x, y)`.
 
-        Wraps ``IUIAutomation::ElementFromPoint``. The point is in physical
-        screen coordinates (same space as ``GetCursorPos`` / juia's
-        :class:`~juia.geometry.Point`).
+        Wraps `IUIAutomation::ElementFromPoint`. The point is in physical
+        screen coordinates (same space as `GetCursorPos` / juia's
+        `juia.geometry.Point`).
         """
         from ctypes.wintypes import tagPOINT
 
@@ -144,15 +144,15 @@ class _Uia:
     def element_from_handle(self, hwnd: int) -> NativeElement:
         """Return the UIA element for a Win32 window handle.
 
-        Wraps ``IUIAutomation::ElementFromHandle``. The handle is an ``HWND``
-        (the int form used by :data:`~juia.enums.PropertyId.NATIVE_WINDOW_HANDLE`).
+        Wraps `IUIAutomation::ElementFromHandle`. The handle is an `HWND`
+        (the int form used by `juia.enums.PropertyId.NATIVE_WINDOW_HANDLE`).
         """
         return com_call(lambda: self._iuia.ElementFromHandle(hwnd))
 
     def focused_element(self) -> NativeElement:
         """Return the element that currently has keyboard focus.
 
-        Wraps ``IUIAutomation::GetFocusedElement``.
+        Wraps `IUIAutomation::GetFocusedElement`.
         """
         return com_call(self._iuia.GetFocusedElement)
 
@@ -190,16 +190,16 @@ class _Uia:
     # -- Tree walking --------------------------------------------------------
 
     def get_parent(self, element: NativeElement) -> NativeElement | None:
-        """Return the parent of ``element`` in the ControlView, or ``None``.
+        """Return the parent of `element` in the ControlView, or `None`.
 
-        Wraps ``IUIAutomationTreeWalker::GetParentElement`` on the ControlView
+        Wraps `IUIAutomationTreeWalker::GetParentElement` on the ControlView
         walker (the same walker FlaUI uses for its responsiveness check).
 
-        Two "no parent" shapes must both map to ``None``: for the desktop
+        Two "no parent" shapes must both map to `None`: for the desktop
         root, the walker's out parameter is a **null element pointer** (per
         ControlView nothing exists above the root) -- a null pointer must not
-        be passed to ``CompareElements``, which rejects it with
-        ``E_POINTER`` -- and, on COM versions whose ``GetParentElement``
+        be passed to `CompareElements`, which rejects it with
+        `E_POINTER` -- and, on COM versions whose `GetParentElement`
         reports the root's parent as the root itself, the identity is
         detected by comparison.
         """
@@ -224,12 +224,12 @@ class _Uia:
     def get_property_or_none(
         self, element: NativeElement, property_id: PropertyId
     ) -> NativeValue | None:
-        """Read a property, returning ``None`` if the element doesn't support it.
+        """Read a property, returning `None` if the element doesn't support it.
 
-        Uses ``GetCurrentPropertyValueEx(ignoreDefaultValue=True)`` and checks
-        the result against the ``ReservedNotSupportedValue`` sentinel via
-        ``CheckNotSupported``. For base properties (30000-30026) that are
-        documented as always supported, prefer :meth:`get_property` instead.
+        Uses `GetCurrentPropertyValueEx(ignoreDefaultValue=True)` and checks
+        the result against the `ReservedNotSupportedValue` sentinel via
+        `CheckNotSupported`. For base properties (30000-30026) that are
+        documented as always supported, prefer `get_property` instead.
         """
         raw = com_call(lambda: element.GetCurrentPropertyValueEx(int(property_id), 1))
         if com_call(lambda: self._iuia.CheckNotSupported(raw)):
@@ -239,9 +239,9 @@ class _Uia:
     def get_supported_properties(self, element: NativeElement) -> list[PropertyId]:
         """Return the property ids this element actually supports.
 
-        Wraps ``IUIAutomation::PollForPotentialSupportedProperties``, which
+        Wraps `IUIAutomation::PollForPotentialSupportedProperties`, which
         returns two parallel SAFEARRAYs (ids + display names). The names are
-        discarded; ids that are not members of :class:`~juia.enums.PropertyId`
+        discarded; ids that are not members of `juia.enums.PropertyId`
         (custom properties registered by third-party providers) are filtered out
         so the result is always a list of known enum members.
         """
@@ -251,8 +251,8 @@ class _Uia:
     def get_supported_patterns(self, element: NativeElement) -> list[PatternId]:
         """Return the pattern ids this element actually supports.
 
-        Wraps ``IUIAutomation::PollForPotentialSupportedPatterns``; custom
-        pattern ids not in :class:`~juia.enums.PatternId` are filtered out.
+        Wraps `IUIAutomation::PollForPotentialSupportedPatterns`; custom
+        pattern ids not in `juia.enums.PatternId` are filtered out.
         """
         raw_ids, _names = com_call(lambda: self._iuia.PollForPotentialSupportedPatterns(element))
         return _coerce_ids(raw_ids, PatternId)
@@ -261,9 +261,9 @@ class _Uia:
         return bool(com_call(lambda: self._iuia.CompareElements(left, right)))
 
     def get_clickable_point(self, element: NativeElement) -> tuple[int, int] | None:
-        """Return the element's clickable point, or ``None`` if it has none.
+        """Return the element's clickable point, or `None` if it has none.
 
-        ``IUIAutomationElement::GetClickablePoint`` returns a point and a BOOL that
+        `IUIAutomationElement::GetClickablePoint` returns a point and a BOOL that
         is false when the element exposes no clickable point.
         """
         point, got = com_call(element.GetClickablePoint)
@@ -272,7 +272,7 @@ class _Uia:
         return int(point.x), int(point.y)
 
     def set_focus(self, element: NativeElement) -> None:
-        """Set keyboard focus to ``element`` (``IUIAutomationElement::SetFocus``)."""
+        """Set keyboard focus to `element` (`IUIAutomationElement::SetFocus`)."""
         com_call(element.SetFocus)
 
     # -- Pattern access ------------------------------------------------------
@@ -298,11 +298,11 @@ def _ensure_com_initialized() -> None:
     comtypes initializes only the thread that imported it, so every other thread
     must initialize COM for itself before it can use an interface pointer. We ask
     for the multithreaded apartment; if the thread already belongs to an STA the
-    request is refused (``RPC_E_CHANGED_MODE``) and the thread simply keeps its
+    request is refused (`RPC_E_CHANGED_MODE`) and the thread simply keeps its
     apartment -- the per-thread connection is then created there instead, so no
     mode is ever forced on the host.
 
-    ``CoUninitialize`` is deliberately not paired here: Windows releases a
+    `CoUninitialize` is deliberately not paired here: Windows releases a
     thread's apartment when the thread terminates, and this runs at most once
     per thread, so there is nothing to leak on repeated use.
     """
@@ -313,12 +313,12 @@ def _ensure_com_initialized() -> None:
 
 
 def get_uia() -> Uia:
-    """The :class:`Uia` connection for the calling thread, created on first use.
+    """The `Uia` connection for the calling thread, created on first use.
 
     One connection per thread, reused for every subsequent call in that thread.
     Each connection is created in the calling thread's own apartment, so it is
     never shared across apartments. This is the single connection source for
-    every entry point (the desktop and :class:`~juia.application.Application`),
+    every entry point (the desktop and `juia.application.Application`),
     so locators declared at import time perform no COM work until resolved.
 
     Private to the library; tests inject a fake by patching this function.
@@ -332,7 +332,7 @@ def get_uia() -> Uia:
 
 
 def control_type_of(uia: Uia, element: NativeElement) -> ControlType | None:
-    """Read an element's control type as a :class:`ControlType`, if known."""
+    """Read an element's control type as a `ControlType`, if known."""
     raw = uia.get_property(element, PropertyId.CONTROL_TYPE)
     try:
         return ControlType(int(raw))
@@ -341,9 +341,9 @@ def control_type_of(uia: Uia, element: NativeElement) -> ControlType | None:
 
 
 def _coerce_ids[E: IntEnum](raw_ids: object, enum: type[E]) -> list[E]:
-    """Convert raw int ids to ``enum`` members, dropping unknowns.
+    """Convert raw int ids to `enum` members, dropping unknowns.
 
-    ``PollForPotentialSupportedProperties`` / ``PollForPotentialSupportedPatterns``
+    `PollForPotentialSupportedProperties` / `PollForPotentialSupportedPatterns`
     return SAFEARRAYs of ints (plus name strings). Custom ids registered by
     third-party providers are not members of the standard enums and are filtered
     out so callers always receive known enum members.

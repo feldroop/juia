@@ -8,7 +8,7 @@ from enum import IntEnum, IntFlag
 
 
 class ControlType(IntEnum):
-    """UIA control types (``UIA_*ControlTypeId``)."""
+    """UIA control types (`UIA_*ControlTypeId`)."""
 
     APP_BAR = 50040
     BUTTON = 50000
@@ -54,12 +54,12 @@ class ControlType(IntEnum):
 
 
 class TreeScope(IntFlag):
-    """Search scope for element queries (``TreeScope_*``).
+    """Search scope for element queries (`TreeScope_*`).
 
-    Only the two downward scopes the finders use are mirrored: :attr:`CHILDREN`
-    (immediate children only) and :attr:`DESCENDANTS` (the full subtree beneath
-    the element). Upward scopes (``PARENT``/``ANCESTORS``) are not supported --
-    they would require a ``TreeWalker`` API, which is not yet implemented.
+    Only the two downward scopes the finders use are mirrored: `CHILDREN`
+    (immediate children only) and `DESCENDANTS` (the full subtree beneath
+    the element). Upward scopes (`PARENT`/`ANCESTORS`) are not supported --
+    they would require a `TreeWalker` API, which is not yet implemented.
     """
 
     CHILDREN = 2
@@ -67,13 +67,13 @@ class TreeScope(IntFlag):
 
 
 class PropertyId(IntEnum):
-    """UIA property identifiers (``UIA_*PropertyId``).
+    """UIA property identifiers (`UIA_*PropertyId`).
 
     A full mirror of the standard element property identifiers (the
-    ``UIA_*PropertyId`` constants from ``UIAutomationClient.h``), grouped into
+    `UIA_*PropertyId` constants from `UIAutomationClient.h`), grouped into
     base element properties and pattern-availability booleans. Custom properties
     registered by third-party providers are not listed here; ids returned by
-    ``PollForPotentialSupportedProperties`` that are not members of this enum are
+    `PollForPotentialSupportedProperties` that are not members of this enum are
     silently filtered by the debug/inspection helpers.
 
     See https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-automation-element-propids
@@ -142,8 +142,8 @@ class PropertyId(IntEnum):
 
     # -- Pattern-availability boolean properties ---------------------------
     # Each indicates whether the corresponding control pattern is available
-    # on the element. Read via ``GetCurrentPropertyValue`` like any element
-    # property; ``VT_BOOL``, default ``FALSE``.
+    # on the element. Read via `GetCurrentPropertyValue` like any element
+    # property; `VT_BOOL`, default `FALSE`.
     IS_ANNOTATION_PATTERN_AVAILABLE = 30118
     IS_CUSTOM_NAVIGATION_PATTERN_AVAILABLE = 30151
     IS_DOCK_PATTERN_AVAILABLE = 30027
@@ -182,9 +182,9 @@ class PropertyId(IntEnum):
 
 
 class OrientationType(IntEnum):
-    """Control orientation (``OrientationType``).
+    """Control orientation (`OrientationType`).
 
-    Used by :attr:`~juia.element.Element.orientation` for controls like
+    Used by `juia.element.Element.orientation` for controls like
     scroll bars and sliders.
     """
 
@@ -194,9 +194,9 @@ class OrientationType(IntEnum):
 
 
 class LiveSetting(IntEnum):
-    """Politeness level for live-region change notifications (``LiveSetting``).
+    """Politeness level for live-region change notifications (`LiveSetting`).
 
-    Used by :attr:`~juia.element.Element.live_setting` to indicate how
+    Used by `juia.element.Element.live_setting` to indicate how
     aggressively an assistive technology client should notify the user of
     changes to a live region.
     """
@@ -207,10 +207,10 @@ class LiveSetting(IntEnum):
 
 
 class LandmarkType(IntEnum):
-    """Landmark type identifiers (``UIA_LandmarkTypeIds_*``).
+    """Landmark type identifiers (`UIA_LandmarkTypeIds_*`).
 
-    Used by :attr:`~juia.element.Element.landmark_type`. When the value
-    is :attr:`CUSTOM`, use :attr:`~juia.element.Element.localized_landmark_type`
+    Used by `juia.element.Element.landmark_type`. When the value
+    is `CUSTOM`, use `juia.element.Element.localized_landmark_type`
     for a human-readable name.
     """
 
@@ -222,11 +222,11 @@ class LandmarkType(IntEnum):
 
 
 class HeadingLevel(IntEnum):
-    """Heading level of an element (``HeadingLevel``).
+    """Heading level of an element (`HeadingLevel`).
 
-    Used by :attr:`~juia.element.Element.heading_level`. ``NONE`` means the
-    element is not a heading; ``LEVEL1`` through ``LEVEL9`` correspond to
-    ``<h1>`` through ``<h9>`` in HTML.
+    Used by `juia.element.Element.heading_level`. `NONE` means the
+    element is not a heading; `LEVEL1` through `LEVEL9` correspond to
+    `<h1>` through `<h9>` in HTML.
     """
 
     NONE = 80050
@@ -242,9 +242,9 @@ class HeadingLevel(IntEnum):
 
 
 class AnnotationType(IntEnum):
-    """Annotation type identifiers (``UIA_AnnotationTypeIds_*``).
+    """Annotation type identifiers (`UIA_AnnotationTypeIds_*`).
 
-    Used by :attr:`~juia.element.Element.annotation_types` to describe the
+    Used by `juia.element.Element.annotation_types` to describe the
     kind of annotations attached to a document element (spelling error, comment,
     footnote, etc.).
     """
@@ -276,9 +276,9 @@ class AnnotationType(IntEnum):
 
 
 class FillType(IntEnum):
-    """How a shape's interior is filled (``FillType``).
+    """How a shape's interior is filled (`FillType`).
 
-    Used by :attr:`~juia.element.Element.fill_type`.
+    Used by `juia.element.Element.fill_type`.
     """
 
     NONE = 0
@@ -289,10 +289,10 @@ class FillType(IntEnum):
 
 
 class VisualEffects(IntFlag):
-    """Visual effects applied to an element (``VisualEffects``).
+    """Visual effects applied to an element (`VisualEffects`).
 
-    A bit field used by :attr:`~juia.element.Element.visual_effects`.
-    Members can be combined with ``|``.
+    A bit field used by `juia.element.Element.visual_effects`.
+    Members can be combined with `|`.
     """
 
     NONE = 0
@@ -304,14 +304,14 @@ class VisualEffects(IntFlag):
 
 
 class PropertyConditionFlags(IntFlag):
-    """Flags for native UIA property conditions (``PropertyConditionFlags``).
+    """Flags for native UIA property conditions (`PropertyConditionFlags`).
 
-    Passed to ``IUIAutomation::CreatePropertyConditionEx`` to control how
+    Passed to `IUIAutomation::CreatePropertyConditionEx` to control how
     string properties are compared. Combinable via bitwise OR.
 
-    * :attr:`NONE` -- exact, case-sensitive equality (the default).
-    * :attr:`IGNORE_CASE` -- case-insensitive equality.
-    * :attr:`MATCH_SUBSTRING` -- substring match (Windows 10 1809+, Oct 2018).
+    * `NONE` -- exact, case-sensitive equality (the default).
+    * `IGNORE_CASE` -- case-insensitive equality.
+    * `MATCH_SUBSTRING` -- substring match (Windows 10 1809+, Oct 2018).
     """
 
     NONE = 0
@@ -320,11 +320,11 @@ class PropertyConditionFlags(IntFlag):
 
 
 class PatternId(IntEnum):
-    """UIA control pattern identifiers (``UIA_*PatternId``).
+    """UIA control pattern identifiers (`UIA_*PatternId`).
 
     A full mirror of the standard pattern ids. Custom patterns registered by
     third-party providers are not listed; ids returned by
-    ``PollForPotentialSupportedPatterns`` that are not members of this enum are
+    `PollForPotentialSupportedPatterns` that are not members of this enum are
     silently filtered by the debug/inspection helpers.
     """
 

@@ -1,11 +1,11 @@
 """Waiting and polling configuration.
 
-Finders, expectations, and :func:`poll` poll until a result satisfies them or
+Finders, expectations, and `poll` poll until a result satisfies them or
 the configured timeout elapses. Their timing is controlled by a
-:class:`WaitConfig` passed per call (``wait=...``) or by the process-wide
-:attr:`juia.config.waits` defaults, which has one config per operation family.
+`WaitConfig` passed per call (`wait=...`) or by the process-wide
+`juia.config.waits` defaults, which has one config per operation family.
 
-Global knobs, including delays and input pacing, live in :mod:`juia.config`.
+Global knobs, including delays and input pacing, live in `juia.config`.
 """
 
 import math
@@ -27,12 +27,12 @@ _SCREENSHOT_SETTLE: Final = 0.2
 class WaitConfig:
     """Time budget and polling settings for a wait, in seconds.
 
-    ``timeout`` is the maximum total time to wait. A timeout of ``0`` means
-    "try once, without retrying". ``interval`` is the delay between attempt
-    starts; the first attempt always happens immediately. ``settle`` is how
+    `timeout` is the maximum total time to wait. A timeout of `0` means
+    "try once, without retrying". `interval` is the delay between attempt
+    starts; the first attempt always happens immediately. `settle` is how
     long a satisfied condition must remain satisfied before the wait succeeds;
-    ``0`` means it succeeds on the first satisfying attempt. A non-zero
-    ``settle`` must be less than ``timeout`` so the confirming probe can occur
+    `0` means it succeeds on the first satisfying attempt. A non-zero
+    `settle` must be less than `timeout` so the confirming probe can occur
     before the deadline.
     """
 
@@ -55,20 +55,20 @@ class WaitConfig:
 class WaitDefaults:
     """Process-wide default wait configurations, grouped by operation family.
 
-    Fields are read at call time; assign a new :class:`WaitConfig` to a field to
-    change that family's default process-wide. An explicit ``wait=`` argument
+    Fields are read at call time; assign a new `WaitConfig` to a field to
+    change that family's default process-wide. An explicit `wait=` argument
     always overrides the default.
     """
 
-    #: Used by ``find``, ``find_all``, ``exists``, and locator resolution in ``expect``.
+    #: Used by `find`, `find_all`, `exists`, and locator resolution in `expect`.
     find: WaitConfig = field(default_factory=WaitConfig)
-    #: Used by non-screenshot assertions on ``expect(...)``.
+    #: Used by non-screenshot assertions on `expect(...)`.
     expect: WaitConfig = field(default_factory=WaitConfig)
-    #: Used by screenshot expectations on ``expect(...)``, not ``take_screenshot()``.
+    #: Used by screenshot expectations on `expect(...)`, not `take_screenshot()`.
     expect_screenshot: WaitConfig = field(
         default_factory=lambda: WaitConfig(interval=_SCREENSHOT_INTERVAL, settle=_SCREENSHOT_SETTLE)
     )
-    #: Used by the public :func:`poll` helper.
+    #: Used by the public `poll` helper.
     poll: WaitConfig = field(default_factory=WaitConfig)
 
 
@@ -90,16 +90,16 @@ def poll[T](
     *,
     wait: WaitConfig | None = None,
 ) -> PollResult[T]:
-    """Call ``produce`` until ``is_satisfied`` holds for the settle duration.
+    """Call `produce` until `is_satisfied` holds for the settle duration.
 
     The first attempt happens immediately. After each attempt the call sleeps
     until the next attempt or settle confirmation is due, clamped so it never
-    sleeps past the deadline. Timing uses ``wait``, or
-    :attr:`juia.config.waits.poll` when omitted.
+    sleeps past the deadline. Timing uses `wait`, or
+    `juia.config.waits.poll` when omitted.
 
     Returns the last produced value and whether it satisfied the wait. A timeout
-    is reported as ``PollResult(satisfied=False)`` rather than raised; exceptions
-    from ``produce`` or ``is_satisfied`` propagate unchanged.
+    is reported as `PollResult(satisfied=False)` rather than raised; exceptions
+    from `produce` or `is_satisfied` propagate unchanged.
     """
     from juia import config
 
@@ -113,10 +113,10 @@ def _poll[T](
     *,
     wait: WaitConfig,
 ) -> PollResult[T]:
-    """Call ``produce`` until satisfied for ``settle`` seconds or the deadline passes.
+    """Call `produce` until satisfied for `settle` seconds or the deadline passes.
 
     The first attempt happens immediately. A satisfying result opens a
-    stability window that must last ``wait.settle`` seconds; an unsatisfying
+    stability window that must last `wait.settle` seconds; an unsatisfying
     result resets it. After an attempt, sleep until the next interval tick or,
     while waiting out a stability window, the settle confirmation time,
     whichever comes first. Never sleep past the deadline. Returns the last

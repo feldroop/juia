@@ -33,10 +33,10 @@ if TYPE_CHECKING:
 #: Distinctive page title we can match on to find our specific Edge window.
 EDGE_PAGE_TITLE = "juia-example"
 
-#: Env var through which ``run_all.py`` gives examples its warm Edge profile.
+#: Env var through which `run_all.py` gives examples its warm Edge profile.
 EDGE_WARM_PROFILE_ENV = "JUIA_EXAMPLE_EDGE_PROFILE"
 
-#: Host window title; intentionally does not match ``edge_window()``.
+#: Host window title; intentionally does not match `edge_window()`.
 EDGE_HOST_TITLE = "juia-edge-host"
 
 #: Edge can be slow to open its window; only the first lookup after launch needs this.
@@ -44,7 +44,7 @@ EDGE_STARTUP_WAIT = WaitConfig(timeout=20.0)
 
 
 def find_edge() -> str:
-    """Locate ``msedge.exe`` via the standard install locations."""
+    """Locate `msedge.exe` via the standard install locations."""
     candidates = [
         Path(base) / "Microsoft" / "Edge" / "Application" / "msedge.exe"
         for base in (
@@ -59,7 +59,7 @@ def find_edge() -> str:
 
 
 def edge_window_pattern(title: str = EDGE_PAGE_TITLE) -> Matches:
-    """Return the name matcher for an Edge window showing a page titled ``title``.
+    """Return the name matcher for an Edge window showing a page titled `title`.
 
     The full window title varies across Edge versions/locales (there is even a
     zero-width space inside "Microsoft Edge"), so the page title is matched with
@@ -71,7 +71,7 @@ def edge_window_pattern(title: str = EDGE_PAGE_TITLE) -> Matches:
 def edge_window(title: str = EDGE_PAGE_TITLE) -> Locator[Window]:
     """Return a locator (spec) for our Edge window.
 
-    Building the locator does no COM work; resolve it with ``.find()``.
+    Building the locator does no COM work; resolve it with `.find()`.
     """
     return Locator.desktop().child(
         ControlType.WINDOW,
@@ -81,7 +81,7 @@ def edge_window(title: str = EDGE_PAGE_TITLE) -> Locator[Window]:
 
 
 def _edge_arguments(page: str, profile: str, *, new_window: bool = True) -> list[str]:
-    """Command-line arguments for an Edge instance showing ``page``."""
+    """Command-line arguments for an Edge instance showing `page`."""
     return [
         f"--user-data-dir={profile}",
         "--no-first-run",
@@ -99,7 +99,7 @@ def _edge_arguments(page: str, profile: str, *, new_window: bool = True) -> list
 
 
 def _close_window(title: str) -> None:
-    """Close the Edge window titled ``title`` if it is still open."""
+    """Close the Edge window titled `title` if it is still open."""
     try:
         window = edge_window(title).find(wait=WaitConfig(timeout=1.0))
     except ElementNotFoundError:
@@ -125,9 +125,9 @@ def _edge_process(
 ) -> Generator[tuple[Application, str]]:
     """Run Edge in a throwaway profile and close it on exit; yield app and profile.
 
-    When ``close_title`` is given, the window with that title is closed through
+    When `close_title` is given, the window with that title is closed through
     the UIA Window pattern first; the application close is always the fallback.
-    Pass ``None`` when the window title is not known (it follows the active tab).
+    Pass `None` when the window title is not known (it follows the active tab).
     """
     with tempfile.TemporaryDirectory(prefix=prefix, ignore_cleanup_errors=True) as profile:
         target = Application() if app is None else app
@@ -145,21 +145,23 @@ def _edge_process(
 
 @contextmanager
 def launch_edge(page: str, *, title: str = EDGE_PAGE_TITLE) -> Generator[None]:
-    """Show ``page`` in an Edge window for the duration of the block.
+    """Show `page` in an Edge window for the duration of the block.
 
     Standalone runs launch a throwaway Edge instance with its own profile and
-    terminate it on exit. Under ``run_all.py``, ``EDGE_WARM_PROFILE_ENV`` points
-    at a warm host instance; ``page`` opens as a new tab in that host's existing
+    terminate it on exit. Under `run_all.py`, `EDGE_WARM_PROFILE_ENV` points
+    at a warm host instance; `page` opens as a new tab in that host's existing
     window instead of in a separate window, and the host closes everything when
-    ``run_all`` finishes. The page's ``title`` stays distinct: the window title
+    `run_all` finishes. The page's `title` stays distinct: the window title
     follows the active tab, so matching on it proves the new page is active.
 
-    Uses a ``data:`` URL, so it needs no network access and does not touch the
-    user's real browser profile. Use in a ``with`` block::
+    Uses a `data:` URL, so it needs no network access and does not touch the
+    user's real browser profile. Use in a `with` block:
 
-        with launch_edge(page, title=title):
-            window = edge_window(title).find(wait=EDGE_STARTUP_WAIT)
-            ...
+    ```
+    with launch_edge(page, title=title):
+        window = edge_window(title).find(wait=EDGE_STARTUP_WAIT)
+        ...
+    ```
     """
     warm_profile = os.environ.get(EDGE_WARM_PROFILE_ENV)
     if warm_profile:
@@ -199,20 +201,20 @@ def start_edge_app(
     *,
     title: str = EDGE_PAGE_TITLE,
 ) -> Generator[Window]:
-    """Start Edge through ``app`` and yield its resolved window.
+    """Start Edge through `app` and yield its resolved window.
 
-    ``app.start`` attaches the handle to the new process, so locators declared
-    against ``app`` (such as a POM's class attributes) resolve against this
-    launch. The app is closed on exit, escalating to ``kill`` if needed.
+    `app.start` attaches the handle to the new process, so locators declared
+    against `app` (such as a POM's class attributes) resolve against this
+    launch. The app is closed on exit, escalating to `kill` if needed.
     """
     with _edge_process(page, prefix="juia-edge-app-", close_title=title, app=app):
         yield edge_window(title).find(wait=EDGE_STARTUP_WAIT)
 
 
 def uia_process_ids_visible(window: Window) -> bool:
-    """Return whether UIA exposes ``window``'s real process id.
+    """Return whether UIA exposes `window`'s real process id.
 
-    Windows Sandbox reports ``ProcessId = 0`` for every element, which makes
+    Windows Sandbox reports `ProcessId = 0` for every element, which makes
     process-scoped locators match nothing. The Win32 window owner still reports
     the true pid, so comparing the two is a reliable probe.
     """

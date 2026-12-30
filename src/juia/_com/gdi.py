@@ -1,12 +1,12 @@
-"""Low-level GDI screen drawing (``ctypes``).
+"""Low-level GDI screen drawing (`ctypes`).
 
-This is the single place that talks to ``gdi32``/``user32`` for drawing directly
+This is the single place that talks to `gdi32`/`user32` for drawing directly
 on the screen. It is a debugging aid -- the drawing is ephemeral (it persists
 until the affected screen region is repainted) and works for *any* UIA element
 (only a bounding rectangle or point is needed; no window handle is required).
 
 Everything above this layer works with the typed helpers here and never touches
-``ctypes`` directly.
+`ctypes` directly.
 """
 
 import ctypes
@@ -21,7 +21,7 @@ _user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 
 def _raise_win_error(action: str) -> NoReturn:
-    """Raise an ``OSError`` for the last Win32 error, prefixed with the action."""
+    """Raise an `OSError` for the last Win32 error, prefixed with the action."""
     cause = ctypes.WinError(ctypes.get_last_error())
     raise OSError(f"{action} failed: {cause}") from cause
 
@@ -31,7 +31,7 @@ def _raise_win_error(action: str) -> NoReturn:
 PS_SOLID = 0
 
 # Stock objects: using a stock object avoids the need to create/delete it --
-# ``GetStockObject`` returns a shared handle that must NOT be deleted.
+# `GetStockObject` returns a shared handle that must NOT be deleted.
 # See https://learn.microsoft.com/windows/win32/api/wingdi/nf-wingdi-getstockobject
 NULL_BRUSH = 5  # HOLLOW_BRUSH -- transparent fill (for outline rectangles).
 NULL_PEN = 8  # transparent pen (for filled shapes with no border).
@@ -39,7 +39,7 @@ NULL_PEN = 8  # transparent pen (for filled shapes with no border).
 # -- Function signatures -----------------------------------------------------
 # GDI handles (HGDIOBJ, HDC, HPEN) are pointer-sized; default restype (c_int)
 # would truncate on 64-bit, so we set c_void_p explicitly (same lesson as the
-# DPI context handle in ``_com/dpi.py``).
+# DPI context handle in `_com/dpi.py`).
 
 _gdi32.CreatePen.argtypes = (wintypes.INT, wintypes.INT, wintypes.COLORREF)
 _gdi32.CreatePen.restype = wintypes.HPEN
@@ -82,9 +82,9 @@ _user32.ReleaseDC.restype = wintypes.INT
 
 
 def _with_dc(draw_fn: Callable[[int], None]) -> None:
-    """Get a shared screen DC, call ``draw_fn(dc)``, and always release the DC.
+    """Get a shared screen DC, call `draw_fn(dc)`, and always release the DC.
 
-    Raises ``OSError`` if ``GetDC`` fails.
+    Raises `OSError` if `GetDC` fails.
     """
     dc = _user32.GetDC(None)
     if not dc:
@@ -105,14 +105,14 @@ def draw_rectangle(
 ) -> None:
     """Draw a hollow outline rectangle directly on the screen.
 
-    Uses a shared screen DC (``GetDC(NULL)``), selects a solid pen of the given
-    ``color`` and ``thickness``, selects the stock ``NULL_BRUSH`` (hollow -- no
-    interior fill), and draws with GDI ``Rectangle``.
+    Uses a shared screen DC (`GetDC(NULL)`), selects a solid pen of the given
+    `color` and `thickness`, selects the stock `NULL_BRUSH` (hollow -- no
+    interior fill), and draws with GDI `Rectangle`.
 
-    All GDI resources are cleaned up in a ``finally`` block (pen deleted; DC
+    All GDI resources are cleaned up in a `finally` block (pen deleted; DC
     released), so nothing leaks even if the draw call fails.
 
-    ``color`` is a Win32 ``COLORREF`` (``0x00BBGGRR``).
+    `color` is a Win32 `COLORREF` (`0x00BBGGRR`).
     """
 
     def _do(dc: int) -> None:
@@ -139,14 +139,14 @@ def draw_ellipse(
 ) -> None:
     """Draw a filled ellipse directly on the screen.
 
-    Uses a solid brush of the given ``color`` for the fill, and selects the stock
-    ``NULL_PEN`` (no outline). When the bounding box is square this draws a
+    Uses a solid brush of the given `color` for the fill, and selects the stock
+    `NULL_PEN` (no outline). When the bounding box is square this draws a
     filled circle -- the intended use for marking a click point.
 
-    All GDI resources are cleaned up in a ``finally`` block (brush deleted; DC
+    All GDI resources are cleaned up in a `finally` block (brush deleted; DC
     released), so nothing leaks even if the draw call fails.
 
-    ``color`` is a Win32 ``COLORREF`` (``0x00BBGGRR``).
+    `color` is a Win32 `COLORREF` (`0x00BBGGRR`).
     """
 
     def _do(dc: int) -> None:

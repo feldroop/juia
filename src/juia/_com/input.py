@@ -1,12 +1,12 @@
-"""Low-level Win32 input synthesis (``ctypes``).
+"""Low-level Win32 input synthesis (`ctypes`).
 
-This is the single place that talks to ``user32`` for *synthesized input* (mouse
-and, later, keyboard). It uses the modern ``SendInput`` API -- not the deprecated
-``mouse_event`` -- and batches events so a down/up pair is injected atomically
+This is the single place that talks to `user32` for *synthesized input* (mouse
+and, later, keyboard). It uses the modern `SendInput` API -- not the deprecated
+`mouse_event` -- and batches events so a down/up pair is injected atomically
 (nothing, not the real user nor another injector, can interleave between them).
 
 Everything above this layer works with the typed helpers here and never touches
-``ctypes`` directly.
+`ctypes` directly.
 """
 
 import ctypes
@@ -17,7 +17,7 @@ _user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 
 def _raise_win_error(action: str) -> NoReturn:
-    """Raise an ``OSError`` for the last Win32 error, prefixed with the action."""
+    """Raise an `OSError` for the last Win32 error, prefixed with the action."""
     cause = ctypes.WinError(ctypes.get_last_error())
     raise OSError(f"{action} failed: {cause}") from cause
 
@@ -113,11 +113,11 @@ def _mouse_input(flags: int, data: int = 0) -> _INPUT:
 
 
 def _keyboard_input(vk: int, scan: int = 0, flags: int = 0) -> _INPUT:
-    """Build a keyboard ``INPUT`` struct.
+    """Build a keyboard `INPUT` struct.
 
-    ``vk`` is the virtual-key code (set to 0 when sending a Unicode packet).
-    ``scan`` is the scan code, or the UTF-16 code point when ``KEYEVENTF_UNICODE``
-    is set. ``flags`` is a combination of ``KEYEVENTF_*`` values.
+    `vk` is the virtual-key code (set to 0 when sending a Unicode packet).
+    `scan` is the scan code, or the UTF-16 code point when `KEYEVENTF_UNICODE`
+    is set. `flags` is a combination of `KEYEVENTF_*` values.
     """
     event = _INPUT()
     event.type = _INPUT_KEYBOARD
@@ -126,13 +126,13 @@ def _keyboard_input(vk: int, scan: int = 0, flags: int = 0) -> _INPUT:
 
 
 def send_keyboard_events(events: list[_INPUT]) -> None:
-    """Inject a batch of keyboard events atomically via ``SendInput``.
+    """Inject a batch of keyboard events atomically via `SendInput`.
 
     Sending them in one call guarantees the OS delivers them contiguously -- e.g.
     a modifier down / key down / key up / modifier up chord cannot be split by
     other input.
 
-    Raises :class:`OSError` if the injection is blocked (e.g. by UIPI).
+    Raises `OSError` if the injection is blocked (e.g. by UIPI).
     """
     if not events:
         return
@@ -144,23 +144,23 @@ def send_keyboard_events(events: list[_INPUT]) -> None:
 
 
 def vk_key_scan(character: str) -> int:
-    """Translate ``character`` to a (virtual-key, shift-state) packed value.
+    """Translate `character` to a (virtual-key, shift-state) packed value.
 
     Returns the low byte (virtual-key code) in the low byte and the modifier
-    bitmask in the high byte, or ``-1`` (``0xFFFF``) if the current keyboard
-    layout cannot produce the character. Mirrors the Win32 ``VkKeyScanW`` return.
+    bitmask in the high byte, or `-1` (`0xFFFF`) if the current keyboard
+    layout cannot produce the character. Mirrors the Win32 `VkKeyScanW` return.
     """
     return int(_user32.VkKeyScanW(character))
 
 
 def send_mouse_events(events: list[tuple[int, int]]) -> None:
-    """Inject a batch of mouse events atomically via ``SendInput``.
+    """Inject a batch of mouse events atomically via `SendInput`.
 
-    ``events`` is a list of ``(flags, data)`` pairs (``data`` is the wheel/x-button
-    payload, usually ``0``). Sending them in one call guarantees the OS delivers
+    `events` is a list of `(flags, data)` pairs (`data` is the wheel/x-button
+    payload, usually `0`). Sending them in one call guarantees the OS delivers
     them contiguously -- e.g. a button down/up pair cannot be split by other input.
 
-    Raises :class:`OSError` if the injection is blocked (e.g. by a higher-integrity
+    Raises `OSError` if the injection is blocked (e.g. by a higher-integrity
     window), so callers never silently miss an input.
     """
     if not events:
@@ -181,7 +181,7 @@ def get_cursor_pos() -> tuple[int, int]:
 
 
 def set_cursor_pos(x: int, y: int) -> None:
-    """Move the cursor to ``(x, y)`` in screen pixels (no retry)."""
+    """Move the cursor to `(x, y)` in screen pixels (no retry)."""
     if not _user32.SetCursorPos(x, y):
         _raise_win_error(f"SetCursorPos({x}, {y})")
 

@@ -1,13 +1,13 @@
-"""Process inspection and control, backed by ``psutil``.
+"""Process inspection and control, backed by `psutil`.
 
 This is the single place that talks to the operating system about processes. It
-exists so :class:`juia.application.Application` can act on *any* running process
+exists so `juia.application.Application` can act on *any* running process
 (one it launched or one it attached to) uniformly by process id -- never by a
-cached handle, since an :class:`Application` tracks the logical application,
+cached handle, since an `Application` tracks the logical application,
 whose process id may change across restarts.
 
 A bare process id is not a stable identity: Windows recycles pids. Every
-operation therefore takes a :class:`ProcessIdentity` -- a ``(pid, create_time)``
+operation therefore takes a `ProcessIdentity` -- a `(pid, create_time)`
 pair captured while the process was known to be running -- and refuses to touch a
 pid that has since been reused by a different process.
 """
@@ -24,7 +24,7 @@ from juia.exceptions import ProcessNotFoundError
 if TYPE_CHECKING:
     import os
 
-# ``psutil.process_iter()`` maintains a module-level process cache and is not
+# `psutil.process_iter()` maintains a module-level process cache and is not
 # thread-safe; serialise the snapshot, then inspect the processes outside the lock.
 _PROCESS_ITER_LOCK = threading.Lock()
 
@@ -33,7 +33,7 @@ _PROCESS_ITER_LOCK = threading.Lock()
 class ProcessIdentity:
     """One process generation: its id plus its creation time.
 
-    ``create_time`` is ``None`` only when the OS denies access to it; in that
+    `create_time` is `None` only when the OS denies access to it; in that
     case identity checks degrade to a best-effort pid liveness check.
     """
 
@@ -50,10 +50,10 @@ class ProcessInfo:
 
 
 def capture(pid: int) -> ProcessIdentity:
-    """Snapshot and validate ``pid``, raising if it is not a running process.
+    """Snapshot and validate `pid`, raising if it is not a running process.
 
     This is the eager-attach primitive: callers get either a stable identity or
-    :class:`~juia.exceptions.ProcessNotFoundError`, never a handle to a process
+    `juia.exceptions.ProcessNotFoundError`, never a handle to a process
     that is already gone.
     """
     if pid <= 0:
@@ -72,8 +72,8 @@ def capture(pid: int) -> ProcessIdentity:
 def identity_after_start(pid: int) -> ProcessIdentity:
     """Best-effort identity for a process we just launched.
 
-    A just-launched child may exit immediately. ``start()`` must not fail in
-    that case: the retained ``Popen`` remains the authoritative source for its
+    A just-launched child may exit immediately. `start()` must not fail in
+    that case: the retained `Popen` remains the authoritative source for its
     exit code.
     """
     try:
@@ -83,7 +83,7 @@ def identity_after_start(pid: int) -> ProcessIdentity:
 
 
 def is_running(identity: ProcessIdentity) -> bool:
-    """Return ``True`` while ``identity`` still refers to the same process."""
+    """Return `True` while `identity` still refers to the same process."""
     try:
         process = psutil.Process(identity.pid)
     except psutil.NoSuchProcess:
@@ -96,7 +96,7 @@ def is_running(identity: ProcessIdentity) -> bool:
 
 
 def exit_code(identity: ProcessIdentity) -> int | None:
-    """Return the exit code of ``identity``, or ``None`` while running/unavailable.
+    """Return the exit code of `identity`, or `None` while running/unavailable.
 
     Best-effort: once a process has fully exited and no handle to it remains,
     Windows deletes it and its exit code is no longer retrievable.
@@ -114,9 +114,9 @@ def exit_code(identity: ProcessIdentity) -> int | None:
 
 
 def wait(identity: ProcessIdentity, timeout_ms: int | None) -> int | None:
-    """Block until ``identity`` exits (or ``timeout_ms`` elapses).
+    """Block until `identity` exits (or `timeout_ms` elapses).
 
-    Returns the exit code when the process exited, ``None`` when the timeout
+    Returns the exit code when the process exited, `None` when the timeout
     elapsed, the process was already unavailable, or the pid was reused.
     """
     try:
@@ -133,7 +133,7 @@ def wait(identity: ProcessIdentity, timeout_ms: int | None) -> int | None:
 
 
 def kill(identity: ProcessIdentity) -> bool:
-    """Forcefully terminate ``identity``; ``False`` if it is gone or inaccessible."""
+    """Forcefully terminate `identity`; `False` if it is gone or inaccessible."""
     try:
         process = psutil.Process(identity.pid)
     except psutil.NoSuchProcess, psutil.AccessDenied:
@@ -148,9 +148,9 @@ def kill(identity: ProcessIdentity) -> bool:
 
 
 def find_processes_by_image(executable: str | os.PathLike[str]) -> list[ProcessInfo]:
-    """Return running processes matching ``executable``.
+    """Return running processes matching `executable`.
 
-    If ``executable`` includes a directory, the full image path must match
+    If `executable` includes a directory, the full image path must match
     (case-insensitively); a bare file name matches on the image name alone. This
     mirrors FlaUI's attach-by-name while still allowing exact path targeting.
     """
@@ -198,7 +198,7 @@ def _create_time(process: psutil.Process) -> float | None:
 
 
 def _is_same_generation(process: psutil.Process, identity: ProcessIdentity) -> bool:
-    """Whether ``process`` has the same pid and creation time as ``identity``."""
+    """Whether `process` has the same pid and creation time as `identity`."""
     if process.pid != identity.pid:
         return False
     if identity.create_time is None:

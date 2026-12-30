@@ -1,9 +1,9 @@
-"""Runtime mapping from :class:`ControlType` to a concrete control class.
+"""Runtime mapping from `ControlType` to a concrete control class.
 
-:class:`~juia.locator.Locator` uses this to decide which
-:class:`~juia.element.Element` subclass a resolved element should be
-wrapped in. The static return types are provided separately by the ``@overload``
-signatures on :meth:`Locator.child`.
+`juia.locator.Locator` uses this to decide which
+`juia.element.Element` subclass a resolved element should be
+wrapped in. The static return types are provided separately by the `@overload`
+signatures on `Locator.child`.
 """
 
 from juia.controls.button import Button
@@ -24,9 +24,9 @@ _CONTROL_CLASSES: dict[ControlType, type[Element]] = {
 
 
 def control_class_for(control_type: ControlType | None) -> type[Element]:
-    """Return the control class registered for ``control_type``.
+    """Return the control class registered for `control_type`.
 
-    Falls back to the generic :class:`Element` when the control type is unknown
+    Falls back to the generic `Element` when the control type is unknown
     or unmapped.
     """
     if control_type is None:
