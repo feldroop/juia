@@ -1,23 +1,20 @@
-"""Search constraints and their translation into native UIA conditions.
+"""Search constraints for element finders.
 
 All match constraints are expressed as kwargs on `Locator.child` and combined
 with AND. Each kwarg maps to a UIA property; the value type controls the match
 mode:
 
-* A bare `str` is an **exact, case-sensitive** match (native
-  `CreatePropertyCondition`).
-* `Contains` is a **substring** match (native
-  `CreatePropertyConditionEx` with `PropertyConditionFlags.MATCH_SUBSTRING`,
-  Windows 10 1809+).
-* `IgnoreCase` is a **case-insensitive exact** match (native
-  `IGNORE_CASE`).
-* `Matches` is a **regex** match (always a Python-side post-filter, since
-  UIA has no native regex condition).
-* `bool` / `int` properties accept a plain `bool` / `int` (native exact).
+* A bare `str` is an **exact, case-sensitive** match.
+* `Contains` is a **substring** match; `ignore_case=True` makes it
+  case-insensitive (Windows 10 1809+).
+* `IgnoreCase` is a **case-insensitive exact** match.
+* `Matches` is a **regex** match, applied as a Python-side post-filter.
+* `bool` / `int` properties accept a plain `bool` / `int`, compared exactly.
 
-A `Criteria` holds all the kwargs, builds the best native condition (to
-narrow the query), and exposes the post-filter predicate for whatever cannot be
-expressed natively (regex).
+A `Criteria` holds all the kwargs, narrows the query with the constraints that
+can be expressed natively, and exposes the post-filter predicate for the rest.
+
+See `docs/decisions/uia-conditions.md` for implementation notes.
 """
 
 import re
@@ -32,7 +29,7 @@ if TYPE_CHECKING:
 
 
 class ConditionBuilder(Protocol):
-    """The subset of `juia._com.uia.Uia` used to build conditions."""
+    """Builds native UIA conditions from finder criteria."""
 
     def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition: ...
 
@@ -56,9 +53,9 @@ class PropertyReader(Protocol):
 class Contains:
     """Substring match for a string property.
 
-    Natively expressible via `CreatePropertyConditionEx` with
-    `PropertyConditionFlags.MATCH_SUBSTRING` (Windows 10 1809+). When combined
-    with `ignore_case=True`, the `IGNORE_CASE` flag is added too.
+    Matches when the property value contains `value`. Set `ignore_case=True`
+    for a case-insensitive match. Native substring matching requires
+    Windows 10 1809 or later.
     """
 
     value: str
@@ -76,8 +73,7 @@ class Contains:
 class IgnoreCase:
     """Case-insensitive exact match for a string property.
 
-    Natively expressible via `CreatePropertyConditionEx` with
-    `PropertyConditionFlags.IGNORE_CASE`.
+    Matches the whole property value regardless of letter case.
     """
 
     value: str
@@ -91,8 +87,9 @@ class IgnoreCase:
 class Matches:
     """Regex match for a string property.
 
-    UIA has no native regex condition, so this is always a Python-side
-    post-filter. Accepts a pattern string or a compiled `re.Pattern`.
+    The pattern is searched anywhere in the value. Accepts a pattern string or
+    a compiled `re.Pattern`; always applied as a Python-side post-filter
+    because UIA has no regex condition.
     """
 
     pattern: re.Pattern[str]
@@ -107,7 +104,10 @@ StringMatch = str | Contains | IgnoreCase | Matches
 
 
 def string_matches(actual: str, expected: StringMatch) -> bool:
-    """Compare a live string in Python using the locator matcher semantics."""
+    """Return whether `actual` satisfies the string matcher `expected`.
+
+    Uses the same matching semantics as the locator finder kwargs.
+    """
     if isinstance(expected, str):
         return actual == expected
     if isinstance(expected, Contains):
@@ -127,10 +127,10 @@ class Criteria:
     """The full constraint of a single find call.
 
     All fields come from the finder kwargs and are combined with AND. String
-    properties accept a bare `str` (exact, native), `Contains`
-    (substring, native on 1809+), `IgnoreCase` (case-insensitive exact,
-    native), or `Matches` (regex, post-filter). Boolean and integer
-    properties accept plain values (native exact).
+    properties accept a bare `str` (exact, case-sensitive), `Contains`
+    (substring), `IgnoreCase` (case-insensitive exact), or `Matches` (regex
+    post-filter). Boolean and integer properties accept plain values compared
+    exactly.
     """
 
     control_type: ControlType | None = None
@@ -149,10 +149,11 @@ class Criteria:
         return f"{type(self).__name__}({self})"
 
     def __str__(self) -> str:
-        """The set constraints without the wrapper, e.g. `control_type=BUTTON, name='OK'`.
+        """Return the set constraints without the wrapper.
 
-        The shared readable form: what `juia.element.Element` and
-        `juia.locator.Locator` reprs and the find-error messages show.
+        For example: `control_type=BUTTON, name='OK'`. This is the shared
+        readable form shown by `juia.element.Element` and
+        `juia.locator.Locator` reprs and by find-error messages.
         """
         return ", ".join(
             f"{f.name}={self._repr_value(getattr(self, f.name))}"
@@ -167,7 +168,7 @@ class Criteria:
 
     @property
     def is_empty(self) -> bool:
-        """Whether no constraint is set (matches every element)."""
+        """Whether no constraint is set, so every element matches."""
         return all(getattr(self, f.name) is None for f in fields(self))
 
     def to_native(self, uia: ConditionBuilder) -> NativeCondition:

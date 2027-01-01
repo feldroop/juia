@@ -29,19 +29,23 @@
 - Use dataclasses instead of tuples, unless there is a good reason not to.
 - Prefer concrete types, such as dedicated enums,
   over general classes like `int` and `str`, when it makes sense.
+- We attempt to follow https://peps.python.org/pep-0008/.
 
 ## Documentation
 
 - Add docstrings when the purpose or arguments are not obvious from the signature.
 - The public docs should always be written for consumers of the library.
   Not the person who is currently developing the code.
-- The docs should focus on side effects, assumptions, preconditions, etc. of functions. 
-- No unnecessary implementation details. There might be cases where the implementation is 
+- Docs of private functions are library developer-focused and
+  are allowed to contain implementation details, etc.
+- The docs should focus on the contract, side effects, assumptions, preconditions, etc. of functions. 
+- No unnecessary implementation details. There might be cases where the implementation behavior is 
   relevant for callers.
 - No unnecessary, long enumerations in public docs.
 - All API docstrings use plain Markdown.
 - Comments and messages are English only.
 - Do NOT add comments that are obvious from the code.
+- We attempt to follow https://peps.python.org/pep-0257/ for docstrings.
 
 ### File Structure and Organization
 

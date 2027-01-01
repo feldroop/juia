@@ -2,13 +2,15 @@
 
 Every value corresponds directly to a native UIA id, so the public surface never
 exposes bare integers or magic strings.
+
+See `docs/decisions/uia-access.md` for implementation notes.
 """
 
 from enum import IntEnum, IntFlag
 
 
 class ControlType(IntEnum):
-    """UIA control types (`UIA_*ControlTypeId`)."""
+    """UIA control type identifiers (`UIA_*ControlTypeId`)."""
 
     APP_BAR = 50040
     BUTTON = 50000
@@ -54,12 +56,12 @@ class ControlType(IntEnum):
 
 
 class TreeScope(IntFlag):
-    """Search scope for element queries (`TreeScope_*`).
+    """Search scope for element queries.
 
-    Only the two downward scopes the finders use are mirrored: `CHILDREN`
-    (immediate children only) and `DESCENDANTS` (the full subtree beneath
-    the element). Upward scopes (`PARENT`/`ANCESTORS`) are not supported --
-    they would require a `TreeWalker` API, which is not yet implemented.
+    `CHILDREN` searches immediate children only; `DESCENDANTS` searches the
+    full subtree beneath the element. Upward scopes (parents/ancestors) are
+    not supported.
+    TODO: would it make sense to add scopes here? what do the find functions actually support?
     """
 
     CHILDREN = 2
@@ -69,12 +71,11 @@ class TreeScope(IntFlag):
 class PropertyId(IntEnum):
     """UIA property identifiers (`UIA_*PropertyId`).
 
-    A full mirror of the standard element property identifiers (the
-    `UIA_*PropertyId` constants from `UIAutomationClient.h`), grouped into
-    base element properties and pattern-availability booleans. Custom properties
-    registered by third-party providers are not listed here; ids returned by
-    `PollForPotentialSupportedProperties` that are not members of this enum are
-    silently filtered by the debug/inspection helpers.
+    Mirrors the standard element property identifiers (the `UIA_*PropertyId`
+    constants from `UIAutomationClient.h`), grouped into base element
+    properties and pattern-availability booleans. Custom properties registered
+    by third-party providers are not listed here; ids not in this enum are
+    omitted from supported-property listings.
 
     See https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-automation-element-propids
     and https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-control-pattern-availability-propids.
@@ -304,10 +305,9 @@ class VisualEffects(IntFlag):
 
 
 class PropertyConditionFlags(IntFlag):
-    """Flags for native UIA property conditions (`PropertyConditionFlags`).
+    """Comparison flags for string property conditions in finder criteria.
 
-    Passed to `IUIAutomation::CreatePropertyConditionEx` to control how
-    string properties are compared. Combinable via bitwise OR.
+    Members can be combined with bitwise OR.
 
     * `NONE` -- exact, case-sensitive equality (the default).
     * `IGNORE_CASE` -- case-insensitive equality.
@@ -322,10 +322,9 @@ class PropertyConditionFlags(IntFlag):
 class PatternId(IntEnum):
     """UIA control pattern identifiers (`UIA_*PatternId`).
 
-    A full mirror of the standard pattern ids. Custom patterns registered by
-    third-party providers are not listed; ids returned by
-    `PollForPotentialSupportedPatterns` that are not members of this enum are
-    silently filtered by the debug/inspection helpers.
+    Mirrors the standard pattern ids. Custom patterns registered by
+    third-party providers are not listed; ids not in this enum are omitted
+    from supported-pattern listings.
     """
 
     INVOKE = 10000

@@ -1,12 +1,8 @@
 """Low-level GDI screen drawing (`ctypes`).
 
-This is the single place that talks to `gdi32`/`user32` for drawing directly
-on the screen. It is a debugging aid -- the drawing is ephemeral (it persists
-until the affected screen region is repainted) and works for *any* UIA element
-(only a bounding rectangle or point is needed; no window handle is required).
-
-Everything above this layer works with the typed helpers here and never touches
-`ctypes` directly.
+The single place that talks to `gdi32`/`user32` for direct screen drawing.
+Drawing is ephemeral and needs only a rectangle or point. See
+`docs/decisions/screen-drawing.md`.
 """
 
 import ctypes

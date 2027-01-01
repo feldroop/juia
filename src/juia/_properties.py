@@ -1,8 +1,6 @@
-"""Property formatting helpers.
+"""Internal property-formatting helpers for `Element.details`.
 
-Pure formatting helpers used by `juia.element.Element.details`:
-`format_property_name`, `format_property_value`, and
-`collect_properties`.
+See `docs/decisions/property-details.md` for the dump-formatting rules.
 """
 
 from typing import TYPE_CHECKING, Any
@@ -26,13 +24,7 @@ if TYPE_CHECKING:
 
 
 def format_property_name(property_id: PropertyId) -> str:
-    """Return a snake_case display name for a property id.
-
-    Strips the `IS_` / `_AVAILABLE` noise from pattern-availability flags so
-    they read as pattern names (e.g. `IS_INVOKE_PATTERN_AVAILABLE` ->
-    `invoke pattern`); other properties are lowercased and the enum member name
-    is used verbatim (`IS_ENABLED` -> `is_enabled`).
-    """
+    """Return the display name for a property id."""
     name = property_id.name
     if name.startswith("IS_") and name.endswith("_PATTERN_AVAILABLE"):
         core = name[len("IS_") : -len("_PATTERN_AVAILABLE")]
@@ -43,23 +35,10 @@ def format_property_name(property_id: PropertyId) -> str:
 def format_property_value(
     property_id: PropertyId, value: object, *, ascii_only: bool = False
 ) -> str | None:
-    """Format a raw property value for display, or `None` to skip it.
+    """Return the display value for a raw property value, or `None` to skip it.
 
-    Returns `None` for values that add no information to a debug dump:
-
-    * `None` (UIA sometimes returns it instead of the documented default).
-    * Empty strings (the default for most string properties).
-    * `False` booleans (the default for all boolean properties).
-    * Zero / empty-array numeric defaults, *except* for properties where `0` is
-      meaningful (`PROCESS_ID`, `NATIVE_WINDOW_HANDLE`, ...).
-
-    Element-reference properties (`LABELED_BY`, `CONTROLLER_FOR`,
-    `DESCRIBED_BY`, `FLOWS_TO`, `FLOWS_FROM`) return opaque COM pointers
-    that cannot be meaningfully displayed without wrapping, so they are skipped.
-
-    - `ascii_only`: When `True`, string values are escaped via `ascii`
-        so the result is guaranteed pure ASCII (matches `render_subtree`'s
-        `ascii_only` mode).
+    When `ascii_only` is `True`, string values are escaped so the result is
+    pure ASCII.
     """
     if property_id in _ELEMENT_REF_PROPERTIES:
         return None
@@ -196,18 +175,11 @@ def collect_properties(
     *,
     ascii_only: bool = False,
 ) -> tuple[tuple[str, str], ...]:
-    """Read and format every supported, non-default property of an element.
+    """Return formatted `(name, value)` pairs for an element's properties.
 
-    Calls `PollForPotentialSupportedProperties` to discover what the element
-    reports as potentially supported, then reads each value. Base properties
-    (ids 30000-30026, documented as always supported) are read via
-    `GetCurrentPropertyValue`; newer properties (ids 30100+) are read via
-    `GetCurrentPropertyValueEx(ignoreDefault=True)` + `CheckNotSupported`,
-    returning `None` when not actually supported. The formatted results are
-    returned as `(name, formatted_value)` pairs, sorted by name.
-
-    Pattern-availability booleans are included as `"<pattern> pattern"` names
-    but only when `True` (a `False` availability is the default and omitted).
+    Results are sorted by name. Pattern-availability properties are included
+    only when `True`. See `docs/decisions/property-details.md` for the
+    discovery and formatting rules.
     """
     supported = uia.get_supported_properties(native_element)
     pairs: list[tuple[str, str]] = []

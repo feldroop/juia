@@ -1,35 +1,15 @@
-"""Synthesized mouse input on raw screen coordinates.
+"""Synthesized mouse input on physical screen pixels.
 
-A thin, explicit mouse-control API modelled on FlaUI's `Mouse` (and avoiding the
-freeze sources in pywinauto's `_perform_click_input`). It operates purely on
-screen pixels; see `juia.element.Element.click` for clicking a UIA
-element (which resolves a clickable point and calls in here).
+A thin, explicit mouse-control API that acts on the single system cursor. It
+never changes keyboard focus; see `juia.element.Element.click` for clicking a
+UIA element (which resolves a clickable point and delegates here). Left and
+right buttons honor the system's swapped-button setting.
 
-Design notes:
+Actions return after a short drain delay (`juia.config.mouse.after_input_delay`)
+so the OS has processed the input. Hover and drag travel is stepped so hover- and
+drag-tracking UIs observe the motion (see `hover` and `drag`).
 
-* Button/wheel events go through the modern, batched `SendInput` (see
-  `juia._com.input`), never the deprecated `mouse_event`.
-* Positioning uses `SetCursorPos` with a single bounded re-try to work around a
-  known multi-monitor/DPI bug -- never a busy-loop.
-* `move` is an instant jump; `hover` and the travel inside
-  `drag` are *stepped* (linearly interpolated `SetCursorPos` calls, so
-  the target receives intermediate `WM_MOUSEMOVE` events -- needed for
-  hover-reveals and drag detection). The stepping is governed by the
-  `juia.config.mouse.move_pixels_per_step` and
-  `juia.config.mouse.move_pixels_per_millisecond` knobs (FlaUI's model); a
-  `move_pixels_per_millisecond` of `0` disables stepping.
-* Double-click avoidance is *conditional and bounded*: a click only waits when it
-  lands on the same spot as this module's previous click of the same button and
-  still inside the system double-click window -- and then only for the remainder
-  of that window. We never poll the global `GetLastInputInfo` timer (pywinauto's
-  hang source).
-* No implicit focus. Callers focus explicitly if they need to.
-* After each action a small, *bounded* delay
-  (`juia.config.mouse.after_input_delay`) lets the OS hardware input
-  queue drain before control returns.
-
-This module keeps process-wide cursor state, so its functions are module-level
-(there is a single system cursor).
+See `docs/decisions/input-synthesis.md` for implementation notes.
 """
 
 import logging
@@ -45,6 +25,7 @@ from juia.geometry import Point
 _log = logging.getLogger(__name__)
 
 
+# TODO: more precise/helpful doc, or remove. Are there not more mouse buttons?
 class MouseButton(Enum):
     """A mouse button."""
 
@@ -56,9 +37,9 @@ class MouseButton(Enum):
 class WheelDirection(Enum):
     """The direction a mouse wheel scrolls.
 
-    The enum member fully determines both the wheel (vertical/horizontal) and
-    the sign of the injected delta; `lines` is always a non-negative
-    magnitude counted in wheel notches (see `scroll`).
+    The member determines both the wheel (vertical or horizontal) and the sign;
+    `lines` is always a non-negative magnitude counted in wheel notches (see
+    `scroll`).
     """
 
     UP = "up"
@@ -117,7 +98,7 @@ def _settle() -> None:
 
 
 def get_position() -> Point:
-    """Return the current cursor position."""
+    """Return the current cursor position in physical screen pixels."""
     x, y = _input.get_cursor_pos()
     return Point(x, y)
 
@@ -149,11 +130,11 @@ def _cursor_points() -> tuple[Point, ...]:
 
 
 def move(point: Point) -> None:
-    """Move the cursor to `point` instantly.
+    """Move the cursor to `point` instantly, without intermediate travel.
 
-    Uses `SetCursorPos` and, if the cursor did not land (a known multi-monitor
-    bug), re-issues it exactly once. For a stepped, interpolated move (which
-    generates intermediate `WM_MOUSEMOVE` events) see `hover`.
+    If the cursor does not land on `point`, the move is retried once. For a
+    stepped move that hover-tracking UIs observe, use `hover`. No implicit
+    focus.
     """
     _observe.before_physical_action(point)
     _move(point)
@@ -164,10 +145,10 @@ def _stepped_move(target: Point) -> None:
 
     Linear interpolation only, straight-line path, no easing. The step count
     comes from `juia.config.mouse.move_pixels_per_step` and the pacing from
-    `juia.config.mouse.move_pixels_per_millisecond`; a non-positive speed
-    collapses the whole travel into a single jump. Each intermediate position is
-    set via `_set_position` (so it inherits the bounded multi-monitor
-    re-try).
+    `juia.config.mouse.move_pixels_per_millisecond`; stepping is disabled when
+    either value is non-positive, collapsing the whole travel into a single
+    jump. Each intermediate position is set via `_set_position` (so it inherits
+    the bounded multi-monitor re-try).
     """
     start = get_position()
     if start == target:
@@ -208,11 +189,13 @@ def _hover(point: Point) -> None:
 def hover(point: Point) -> None:
     """Move the cursor to `point` with a stepped, interpolated motion.
 
-    The cursor is left hovering at `point` (no click). The intermediate
-    positions make the travel visible to hover-tracking UIs (tooltips,
-    hover-revealed menus, drag detection); the pacing is governed by
-    `juia.config.mouse.move_pixels_per_step` /
-    `juia.config.mouse.move_pixels_per_millisecond`.
+    Leaves the cursor hovering at `point` without clicking. The travel is
+    stepped linearly so hover-tracking UIs (tooltips, hover-revealed menus,
+    drag detection) observe intermediate positions. Pacing is governed by
+    `juia.config.mouse.move_pixels_per_step` and
+    `juia.config.mouse.move_pixels_per_millisecond`; stepping is disabled when
+    either value is non-positive, in which case the cursor jumps directly. No
+    implicit focus.
     """
     _observe.before_physical_action(point)
     _hover(point)
@@ -246,24 +229,28 @@ def _drag(start: Point, end: Point, button: MouseButton) -> None:
 def drag(start: Point, end: Point, button: MouseButton = MouseButton.LEFT) -> None:
     """Press `button` at `start` and release it at `end`.
 
-    FlaUI-style: instant jump to the grab point, button down, stepped travel to
-    the drop point (the interpolated positions double as the intermediate
-    `WM_MOUSEMOVE`s most drag implementations need), button up. No extra
-    "shake" moves and no unbounded waits; the button down/up each drain via
-    `juia.config.mouse.after_input_delay` like every other action.
+    Jumps to `start`, presses `button`, travels to `end` in stepped motion so
+    drag-tracking UIs observe intermediate positions, then releases `button`.
+    No implicit focus.
     """
     _observe.before_physical_action(start, end)
     _drag(start, end, button)
 
 
 def press(button: MouseButton = MouseButton.LEFT) -> None:
-    """Press (and hold) `button` at the current cursor position."""
+    """Press and hold `button` at the current cursor position.
+
+    The button stays down until `release`.
+    """
     _observe.before_physical_action(*_cursor_points())
     _press(button)
 
 
 def release(button: MouseButton = MouseButton.LEFT) -> None:
-    """Release `button` at the current cursor position."""
+    """Release `button` at the current cursor position.
+
+    Pairs with `press`.
+    """
     _observe.before_physical_action(*_cursor_points())
     _release(button)
 
@@ -305,12 +292,13 @@ def _click(button: MouseButton, point: Point | None) -> None:
 
 
 def click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) -> None:
-    """Click `button` (optionally moving to `point` first).
+    """Click `button` once, optionally moving to `point` first.
 
-    A single press+release, sent as one atomic batch. If this lands on the same
-    spot as the previous click of the same button within the system double-click
-    window, it first waits out the remainder of that window so two deliberate
-    single clicks are not misread as a double click.
+    The press and release are delivered atomically. If the click lands on the
+    same spot as this module's previous click of the same button and the system
+    double-click interval has not yet elapsed, the call first waits out the
+    remainder of that interval so two deliberate single clicks are not
+    misinterpreted as a double click. No implicit focus.
     """
     points = (point,) if point is not None else _cursor_points()
     _observe.before_physical_action(*points)
@@ -332,10 +320,10 @@ def _double_click(button: MouseButton, point: Point | None) -> None:
 
 
 def double_click(button: MouseButton = MouseButton.LEFT, point: Point | None = None) -> None:
-    """Double-click `button` (optionally moving to `point` first).
+    """Double-click `button`, optionally moving to `point` first.
 
-    Sends down/up/down/up as one atomic batch, so the OS reliably reads it as a
-    double click regardless of timing.
+    Both press/release pairs are delivered atomically so the double click is
+    recognized regardless of timing. No implicit focus.
     """
     points = (point,) if point is not None else _cursor_points()
     _observe.before_physical_action(*points)
@@ -343,7 +331,10 @@ def double_click(button: MouseButton = MouseButton.LEFT, point: Point | None = N
 
 
 def right_click(point: Point | None = None) -> None:
-    """Right-click (optionally moving to `point` first)."""
+    """Right-click, optionally moving to `point` first.
+
+    Equivalent to `click(MouseButton.RIGHT, point)`.
+    """
     click(MouseButton.RIGHT, point)
 
 
@@ -355,19 +346,16 @@ def scroll(
 ) -> None:
     """Scroll the mouse wheel `lines` notches in `direction`.
 
-    The parameter keeps the conventional `lines` name (and `float` type)
-    of FlaUI's `Mouse.Scroll(double lines)`, but the unit is the wheel
-    *notch* -- one click of a physical wheel (`WHEEL_DELTA`, 120). How far a
-    notch travels is up to the receiving application: typically the system's
-    configurable lines-per-notch setting (three by default), while e.g.
-    browsers scroll a fixed pixel amount instead.
+    `lines` is a non-negative magnitude counted in wheel notches (one notch is
+    one click of a physical wheel); fractional values are allowed and
+    smooth-scrolling applications accumulate partial notches. How far a notch
+    travels is up to the receiving application: typically the system's
+    lines-per-notch setting (three by default), while e.g. browsers scroll a
+    fixed pixel amount instead. `direction` alone determines both the wheel
+    (vertical or horizontal) and the sign. Optionally moves the cursor to
+    `point` first; the window under the cursor receives the wheel.
 
-    `lines` is a non-negative magnitude; fractions are allowed, because
-    Windows documents a `WM_MOUSEWHEEL` delta as a multiple *or division* of
-    a notch and smooth-scrolling applications accumulate partial notches. The
-    `WheelDirection` member alone determines both the wheel (vertical or
-    horizontal) and the sign of the injected delta. Optionally moves the cursor
-    to `point` first (the window under the cursor receives the wheel event).
+    Raises `ValueError` if `lines` is negative.
     """
     if lines < 0:
         raise ValueError(

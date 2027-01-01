@@ -1,8 +1,9 @@
 """Control pattern capability objects.
 
-Each pattern is a standalone class composing an `juia.element.Element`.
-They are created lazily via the `juia.patterns.registry.Patterns`
-accessor, never through inheritance.
+Typed capabilities for UIA control patterns, accessed through an element's
+`patterns` accessor.
+
+See `docs/decisions/uia-access.md` for implementation notes.
 """
 
 from juia.patterns.invoke import InvokePattern

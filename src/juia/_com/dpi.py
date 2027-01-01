@@ -1,23 +1,12 @@
 """Process-wide DPI awareness.
 
-Windows virtualizes screen coordinates for DPI-unaware processes: such a process
-sees every display as if it were at 96 DPI, so UI Automation, `GetCursorPos` /
-`SetCursorPos` and GDI all return or interpret *logical* coordinates.  On a
-multi-monitor setup with different scale factors those virtualized coordinates
-do not line up with the physical pixels the user sees, and mixing physical UIA
-points with virtualized input coordinates makes clicks land in the wrong place.
+Switches the process to Per-Monitor V2 awareness at import. The setting is
+process-wide and one-shot, so it must be applied before any window is created.
+The call never raises. It logs a warning unless the process is per-monitor
+aware afterwards: a host-chosen non-per-monitor mode is kept, and the legacy
+fallback yields only system awareness and still warns.
 
-The CPython `python.exe` manifest declares no DPI awareness, so a juia script
-starts DPI-unaware. juia therefore switches the **process** to Per-Monitor V2
-awareness when it is imported (the same approach as pywinauto).  From then on all
-juia geometry -- UIA bounding rectangles and clickable points, screenshot
-regions, GDI drawing and synthesized mouse positions -- is in physical pixels.
-
-This is a process-wide, one-shot setting: Windows requires it to be applied
-before the process creates its first window.  Importing juia is the earliest
-point we control, but if the host process already created a window (or already
-chose a different mode), the switch cannot be applied.  In that case a warning
-is logged, because coordinates may be virtualized on scaled displays.
+See `docs/decisions/dpi-awareness.md` for implementation notes.
 """
 
 import ctypes
@@ -130,10 +119,11 @@ def _try_set_process_awareness() -> bool:
 def enable_process_dpi_awareness() -> None:
     """Switch the process to Per-Monitor V2 DPI awareness (idempotent).
 
-    Called automatically when `juia` is imported.  Must run before the
-    process creates its first window; if that is not possible (the host already
-    chose an awareness mode or created a window first), a `WARNING` is logged
-    and the process keeps its current mode.  Never raises.
+    Called automatically when `juia` is imported. Must run before the process
+    creates its first window. Never raises. On the first call, a `WARNING` is
+    logged when the process is not per-monitor aware afterwards (the host
+    already chose a mode, a window existed first, or only the legacy
+    system-aware fallback succeeded). Subsequent calls return immediately.
     """
     global _enabled
     if _enabled:

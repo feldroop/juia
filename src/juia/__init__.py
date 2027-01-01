@@ -4,11 +4,6 @@ import logging
 
 from juia import config, draw, keyboard, mouse, win32
 from juia._com.dpi import enable_process_dpi_awareness
-from juia._properties import (
-    collect_properties,
-    format_property_name,
-    format_property_value,
-)
 from juia.application import Application
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
 from juia.controls import Button, CheckBox, Edit, Slider, Window
@@ -134,13 +129,10 @@ __all__ = [
     "WaitTimeoutError",
     "WheelDirection",
     "Window",
-    "collect_properties",
     "collect_subtree",
     "config",
     "draw",
     "expect",
-    "format_property_name",
-    "format_property_value",
     "keyboard",
     "mouse",
     "poll",

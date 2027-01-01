@@ -1,9 +1,7 @@
-"""Runtime mapping from `ControlType` to a concrete control class.
+"""Mapping from `ControlType` to concrete control classes.
 
-`juia.locator.Locator` uses this to decide which
-`juia.element.Element` subclass a resolved element should be
-wrapped in. The static return types are provided separately by the `@overload`
-signatures on `Locator.child`.
+Resolved elements are wrapped in the registered `juia.element.Element`
+subclass; unknown or unmapped control types use the generic `Element`.
 """
 
 from juia.controls.button import Button

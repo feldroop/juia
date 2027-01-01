@@ -1,7 +1,9 @@
 """Lazy, typed access to an element's control patterns.
 
-`Patterns` is composed by `juia.element.Element` (`element.patterns`)
-and creates pattern capability objects on demand.
+`Patterns` exposes an element's patterns (`element.patterns`) as capability
+objects created on demand.
+
+See `docs/decisions/uia-access.md` for implementation notes.
 """
 
 from typing import TYPE_CHECKING
@@ -64,13 +66,13 @@ class Patterns:
     # -- Availability --------------------------------------------------------
 
     def supports(self, pattern_id: PatternId) -> bool:
+        """Return whether the element supports the given pattern."""
         return pattern_id in self.supported()
 
     def supported(self) -> list[PatternId]:
         """Return the pattern ids this element reports as supported.
 
-        Wraps `IUIAutomation::PollForPotentialSupportedPatterns`. Custom
-        pattern ids (not in `juia.enums.PatternId`) are filtered out.
+        Custom pattern ids (not in `juia.enums.PatternId`) are filtered out.
         """
         _observe.before_read(self._element)
         try:
@@ -82,22 +84,47 @@ class Patterns:
 
     @property
     def invoke(self) -> InvokePattern:
+        """The element's invoke pattern capability.
+
+        - Raises `PatternNotSupportedError`: If the element does not support
+            the pattern.
+        """
         return InvokePattern(self._require(PatternId.INVOKE, _INVOKE_IFACE), self._element)
 
     @property
     def value(self) -> ValuePattern:
+        """The element's value pattern capability.
+
+        - Raises `PatternNotSupportedError`: If the element does not support
+            the pattern.
+        """
         return ValuePattern(self._require(PatternId.VALUE, _VALUE_IFACE), self._element)
 
     @property
     def toggle(self) -> TogglePattern:
+        """The element's toggle pattern capability.
+
+        - Raises `PatternNotSupportedError`: If the element does not support
+            the pattern.
+        """
         return TogglePattern(self._require(PatternId.TOGGLE, _TOGGLE_IFACE), self._element)
 
     @property
     def range_value(self) -> RangeValuePattern:
+        """The element's range-value pattern capability.
+
+        - Raises `PatternNotSupportedError`: If the element does not support
+            the pattern.
+        """
         return RangeValuePattern(
             self._require(PatternId.RANGE_VALUE, _RANGE_VALUE_IFACE), self._element
         )
 
     @property
     def window(self) -> WindowPattern:
+        """The element's window pattern capability.
+
+        - Raises `PatternNotSupportedError`: If the element does not support
+            the pattern.
+        """
         return WindowPattern(self._require(PatternId.WINDOW, _WINDOW_IFACE), self._element)

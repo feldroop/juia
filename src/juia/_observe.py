@@ -1,10 +1,11 @@
 """Observation hooks: highlighting and pacing for reads and actions.
 
-The public knobs live in `juia.config`; this private module is the single
-place that applies them. Reads are outlined in the read color, UIA pattern
-actions in the pattern color, and physical input in the physical color (with
-pointer dots for mouse actions). Highlighting is best effort and must never
-turn a working automation operation into a failing one.
+Public knobs live in `juia.config`; this private module is the single place
+that applies them. Highlighting is best effort and must never turn a working
+automation operation into a failing one, so drawing and bounds reads are
+guarded.
+
+See `docs/decisions/observation.md` for implementation notes.
 """
 
 import logging

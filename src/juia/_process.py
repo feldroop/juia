@@ -1,15 +1,15 @@
 """Process inspection and control, backed by `psutil`.
 
-This is the single place that talks to the operating system about processes. It
-exists so `juia.application.Application` can act on *any* running process
-(one it launched or one it attached to) uniformly by process id -- never by a
-cached handle, since an `Application` tracks the logical application,
-whose process id may change across restarts.
+This is the single boundary that talks to the OS about processes, so
+`juia.application.Application` can act uniformly on any running process
+without holding a cached process handle. Once captured, operations on a
+process take a `ProcessIdentity` of a pid plus creation time captured while
+the process was known to be running, and refuse to touch a pid that has since
+been reused. `create_time` is `None` when the creation time is unavailable
+(access denied, process exited, or zombie); identity checks then degrade to a
+best-effort pid liveness check.
 
-A bare process id is not a stable identity: Windows recycles pids. Every
-operation therefore takes a `ProcessIdentity` -- a `(pid, create_time)`
-pair captured while the process was known to be running -- and refuses to touch a
-pid that has since been reused by a different process.
+See `docs/decisions/process-identity.md` for implementation notes.
 """
 
 import threading
@@ -33,8 +33,9 @@ _PROCESS_ITER_LOCK = threading.Lock()
 class ProcessIdentity:
     """One process generation: its id plus its creation time.
 
-    `create_time` is `None` only when the OS denies access to it; in that
-    case identity checks degrade to a best-effort pid liveness check.
+    `create_time` is `None` when the OS denies access or the process is already
+    gone/zombie; identity checks then degrade to a best-effort pid liveness
+    check.
     """
 
     pid: int

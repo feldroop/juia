@@ -10,6 +10,8 @@ The module only knows HWND-level windows. It cannot see custom-drawn content or
 controls without their own HWND. Finding is immediate; use
 `juia.timing.poll` to wait for a window. Mouse and keyboard input stay in
 `juia.mouse` and `juia.keyboard`.
+
+See `docs/decisions/native-windows.md` for implementation notes.
 """
 
 import logging
@@ -59,7 +61,7 @@ class NativeWindow:
     def is_alive(self) -> bool:
         """Whether the handle still identifies an existing window.
 
-        This is a raw `IsWindow` check; HWND reuse cannot be detected.
+        HWND reuse cannot be detected: a reused handle reports as alive.
         """
         value = _win32.is_window(self.handle)
         _log.debug("%r is_alive -> %s", self, value)
@@ -67,10 +69,12 @@ class NativeWindow:
 
     @property
     def text(self) -> str:
-        """Window caption or control text, read via bounded `WM_GETTEXT`.
+        """The window caption or control text.
 
-        Only cooperative windows/controls answer this message. Long text is
-        capped at one million characters.
+        Only cooperative windows/controls answer the text request. Long text is
+        capped at 1,048,576 characters. Raises `NativeWindowNotAvailableError`
+        if the window no longer exists, `NativeWindowTimeoutError` if it does not
+        respond in time, and `NativeWindowError` on other failures.
         """
         self._require_alive()
         try:
@@ -82,7 +86,11 @@ class NativeWindow:
 
     @property
     def class_name(self) -> str:
-        """The window class name."""
+        """The window class name.
+
+        Raises `NativeWindowNotAvailableError` if the window no longer exists
+        and `NativeWindowError` on other failures.
+        """
         self._require_alive()
         try:
             value = _win32.window_class_name(self.handle)
@@ -93,7 +101,11 @@ class NativeWindow:
 
     @property
     def control_id(self) -> int:
-        """The dialog control identifier (`0` if it has none)."""
+        """The dialog control identifier (`0` if it has none).
+
+        Raises `NativeWindowNotAvailableError` if the window no longer exists
+        and `NativeWindowError` on other failures.
+        """
         self._require_alive()
         try:
             value = _win32.window_control_id(self.handle)
@@ -104,7 +116,11 @@ class NativeWindow:
 
     @property
     def process_id(self) -> int:
-        """The id of the process that owns the window."""
+        """The id of the process that owns the window.
+
+        Raises `NativeWindowNotAvailableError` if the window no longer exists
+        and `NativeWindowError` on other failures.
+        """
         self._require_alive()
         try:
             value = _win32.window_process_id(self.handle)
@@ -115,9 +131,11 @@ class NativeWindow:
 
     @property
     def rectangle(self) -> Rectangle:
-        """The `GetWindowRect` rectangle in physical screen coordinates.
+        """The window rectangle in physical screen pixels.
 
-        For top-level windows this can include invisible resize borders.
+        For top-level windows this can include invisible resize borders. Raises
+        `NativeWindowNotAvailableError` if the window no longer exists and
+        `NativeWindowError` on other failures.
         """
         self._require_alive()
         try:
@@ -130,7 +148,11 @@ class NativeWindow:
 
     @property
     def is_visible(self) -> bool:
-        """Whether the window and all its ancestors have the `WS_VISIBLE` style."""
+        """Whether the window and all its ancestors are visible.
+
+        Raises `NativeWindowNotAvailableError` if the window no longer exists
+        and `NativeWindowError` on other failures.
+        """
         self._require_alive()
         try:
             value = _win32.is_window_visible(self.handle)
@@ -141,7 +163,11 @@ class NativeWindow:
 
     @property
     def is_enabled(self) -> bool:
-        """Whether the window itself is enabled (ancestors are not considered)."""
+        """Whether the window itself is enabled; ancestors are not considered.
+
+        Raises `NativeWindowNotAvailableError` if the window no longer exists
+        and `NativeWindowError` on other failures.
+        """
         self._require_alive()
         try:
             value = _win32.is_window_enabled(self.handle)
@@ -160,7 +186,10 @@ class NativeWindow:
     ) -> None:
         """Physically click the window at its rectangle centre or a relative offset.
 
-        Raises `ValueError` if `offset` is outside the rectangle.
+        `offset` is relative to the rectangle's top-left corner. Raises
+        `ValueError` if `offset` is outside the rectangle, `NativeWindowError`
+        if the rectangle is empty, and `NativeWindowNotAvailableError` if the
+        window no longer exists.
         """
         point = self._point(offset)
         _log.debug("%r click button=%s offset=%s point=%s", self, button.name, offset, point)
@@ -172,13 +201,25 @@ class NativeWindow:
         *,
         offset: Point | tuple[int, int] | None = None,
     ) -> None:
-        """Physically double-click the window at its rectangle centre or a relative offset."""
+        """Physically double-click the window at its rectangle centre or a relative offset.
+
+        `offset` is relative to the rectangle's top-left corner. Raises
+        `ValueError` if `offset` is outside the rectangle, `NativeWindowError`
+        if the rectangle is empty, and `NativeWindowNotAvailableError` if the
+        window no longer exists.
+        """
         point = self._point(offset)
         _log.debug("%r double_click button=%s offset=%s point=%s", self, button.name, offset, point)
         _mouse.double_click(button, point)
 
     def hover(self, *, offset: Point | tuple[int, int] | None = None) -> None:
-        """Move the cursor over the window at its centre or a relative offset."""
+        """Move the cursor over the window at its centre or a relative offset.
+
+        `offset` is relative to the rectangle's top-left corner. Raises
+        `ValueError` if `offset` is outside the rectangle, `NativeWindowError`
+        if the rectangle is empty, and `NativeWindowNotAvailableError` if the
+        window no longer exists.
+        """
         point = self._point(offset)
         _log.debug("%r hover offset=%s point=%s", self, offset, point)
         _mouse.hover(point)
@@ -186,11 +227,12 @@ class NativeWindow:
     def activate(self) -> None:
         """Bring the window's top-level window to the foreground.
 
-        A minimized window is restored asynchronously (`ShowWindowAsync`);
-        that call returns once the restore is queued, and `SW_RESTORE` also
-        requests activation. Otherwise Windows is asked to foreground the
-        window and the result is verified; `NativeWindowError` is raised
-        if the foreground lock refuses, with clicking the fallback.
+        A minimized window is restored asynchronously: the call returns once
+        the restore is requested. Otherwise Windows is asked to foreground the
+        window and the result is verified. Raises `NativeWindowError` if the
+        window has no top-level window, the restore cannot be requested, or
+        the foreground lock refuses the request; clicking remains the fallback.
+        Raises `NativeWindowNotAvailableError` if the window no longer exists.
         """
         self._require_alive()
         try:
@@ -218,10 +260,13 @@ class NativeWindow:
             _raise_native(self, "activate", exc)
 
     def set_text(self, text: str) -> None:
-        """Write caption/control text via bounded `WM_SETTEXT`.
+        """Write caption/control text.
 
-        Only cooperative windows/controls apply the message; this does not type
-        the text and does not verify the resulting value.
+        Only cooperative windows/controls apply the text; this does not type
+        the text and does not verify the resulting value. Raises
+        `NativeWindowNotAvailableError` if the window no longer exists,
+        `NativeWindowTimeoutError` if it does not respond in time, and
+        `NativeWindowError` if the text is rejected or another failure occurs.
         """
         self._require_alive()
         try:
@@ -231,10 +276,12 @@ class NativeWindow:
         _log.debug("%r set_text %r", self, text)
 
     def close(self) -> None:
-        """Request a graceful close by posting `WM_CLOSE`.
+        """Request a graceful close.
 
-        Returns once the request is queued. It neither waits for the window to
-        disappear nor confirms the application accepted the request.
+        Returns once the close request is queued. It neither waits for the
+        window to disappear nor confirms that the application accepted the
+        request. Raises `NativeWindowNotAvailableError` if the window no longer
+        exists and `NativeWindowError` if the request cannot be queued.
         """
         self._require_alive()
         try:
@@ -253,10 +300,13 @@ class NativeWindow:
     ) -> int:
         """Send a message synchronously with a bounded wait and return its result.
 
-        This is a raw escape hatch for scalar Win32 messages. Pointer-carrying
-        messages are not supported. `timeout` is in seconds; it bounds
-        cross-thread sends only (a window owned by the calling thread is called
-        directly).
+        This is a raw escape hatch for scalar Win32 messages; pointer-carrying
+        messages are not supported. `timeout` is in seconds and must be finite
+        and greater than zero; it bounds cross-thread sends only (a window
+        owned by the calling thread is called directly). Raises `ValueError`
+        for an invalid timeout, `NativeWindowNotAvailableError` if the window
+        no longer exists, `NativeWindowTimeoutError` if the send times out, and
+        `NativeWindowError` on other failures.
         """
         timeout_ms = _timeout_ms(timeout)
         self._require_alive()
@@ -275,7 +325,11 @@ class NativeWindow:
         return result
 
     def post_message(self, message: int, wparam: int = 0, lparam: int = 0) -> None:
-        """Post a message without waiting; raises if it cannot be queued."""
+        """Queue a message for the window without waiting.
+
+        Raises `NativeWindowNotAvailableError` if the window no longer exists
+        and `NativeWindowError` if the message cannot be queued.
+        """
         self._require_alive()
         try:
             _win32.post_message(self.handle, message, wparam, lparam)
@@ -324,8 +378,10 @@ def find_windows(
     appearance or disappearance.
 
     `text` matches the top-level window caption for top-level searches and
-    control text (bounded `WM_GETTEXT`) for descendants. A candidate's read
-    timeout propagates as `NativeWindowTimeoutError`.
+    control text for descendants; text reads are capped at 1,048,576
+    characters. Candidates that disappear during the search are skipped. A
+    candidate's read timeout propagates as `NativeWindowTimeoutError`. Raises
+    `NativeWindowNotAvailableError` if `within` no longer exists.
     """
     if within is None:
         top_level = True

@@ -1,13 +1,14 @@
 """The live `Element` type.
 
-An `Element` is a UI Automation element that has been *resolved* to a live
-native COM element. You obtain one by calling `Locator.find` (or
-`Locator.find_all`) on a `juia.locator.Locator` spec.
+An `Element` is a resolved UI Automation element bound to the live UI. Obtain
+one by resolving a `juia.locator.Locator` with `find` or `find_all`.
 
 `Element` exposes the common live surface (properties, `patterns`) and is the
-base class for the typed controls (`Button`, `Edit`, ...), which
-add control-specific capabilities. Property reads always hit COM live; nothing is
-memoized, so values reflect the current UI state.
+base class for the typed controls (`Button`, `Edit`, ...), which add
+control-specific capabilities. Property reads are live and reflect the current
+UI state.
+
+See `docs/decisions/uia-access.md` for implementation notes.
 """
 
 import logging
@@ -82,17 +83,20 @@ class Element:
 
     @classmethod
     def from_point(cls, x: int, y: int) -> Element:
-        """Return the element at screen coordinates `(x, y)`.
+        """Return the element at physical screen coordinates `(x, y)`.
 
-        Wraps `IUIAutomation::ElementFromPoint`. The point is in physical
-        screen coordinates -- the same space as `juia.mouse.get_position`
-        and `juia.geometry.Point`. Use this for hit-testing: "what is
-        under the cursor right now?".
+        The point is in the same space as `juia.mouse.get_position` and
+        `juia.geometry.Point` (see `docs/decisions/dpi-awareness.md`). Use this
+        for hit-testing: "what is under the cursor right now?".
 
-        Returns the element wrapped in its typed control class (e.g.
-        `Button`) when the control type is known, falling back to a
-        generic `Element`. Call against a subclass to force the wrapper
-        type (rarely needed).
+        Returns the element wrapped in its typed control class (e.g. `Button`)
+        when one is registered for its control type, falling back to a generic
+        `Element`. Call against a subclass to force the wrapper type (rarely
+        needed).
+
+        - Raises `ElementNotFoundError`: If UIA returns no element at the point.
+        - Other `JuiaError`s from the UIA lookup propagate (e.g.
+            `ElementNotAvailableError`).
         """
         from juia._com.uia import get_uia
 
@@ -110,12 +114,15 @@ class Element:
     def from_handle(cls, hwnd: int) -> Element:
         """Return the UIA element for a Win32 window handle (`HWND`).
 
-        Wraps `IUIAutomation::ElementFromHandle`. Bridges from HWND-based code
-        (e.g. `win32gui.FindWindow`, `GetForegroundWindow`) into UIA.
-        The handle is the int form used by
+        Bridges from HWND-based code into UIA. The handle is the int form used by
         `juia.enums.PropertyId.NATIVE_WINDOW_HANDLE`.
 
-        Returns the element wrapped in its typed control class when known.
+        Returns the element wrapped in its typed control class when one is
+        registered for its control type, falling back to a generic `Element`.
+
+        - Raises `ElementNotFoundError`: If UIA returns no element for the handle.
+        - Other `JuiaError`s from the UIA lookup propagate (e.g.
+            `ElementNotAvailableError`).
         """
         from juia._com.uia import get_uia
 
@@ -133,9 +140,14 @@ class Element:
     def focused(cls) -> Element:
         """Return the element that currently has keyboard focus.
 
-        Wraps `IUIAutomation::GetFocusedElement`. Useful for asserting which
-        element receives synthesized input, or for "type into the focused field"
-        flows. Returns the element wrapped in its typed control class when known.
+        Useful for asserting which element receives synthesized input, or for
+        "type into the focused field" flows. Returns the element wrapped in its
+        typed control class when one is registered for its control type,
+        falling back to a generic `Element`.
+
+        - Raises `ElementNotFoundError`: If UIA returns no focused element.
+        - Other `JuiaError`s from the UIA lookup propagate (e.g.
+            `ElementNotAvailableError`).
         """
         from juia._com.uia import get_uia
 
@@ -161,11 +173,10 @@ class Element:
         return element_cls(uia, native_element)
 
     def __repr__(self) -> str:
-        """A readable, zero-COM identity, e.g. `Button(control_type=BUTTON, name='OK')`.
+        """Return a readable identity built from the criteria that resolved this element.
 
-        Composed purely from the criteria that resolved this element (in-hand
-        data), so it also works once the element has gone stale. This is the
-        string log records use.
+        For example `Button(control_type=BUTTON, name='OK')`. It also works once
+        the element has gone stale, and is the string log records use.
         """
         cls = type(self).__name__
         if self._criteria and not self._criteria.is_empty:
@@ -175,9 +186,8 @@ class Element:
     def details(self) -> str:
         """Return a multi-line dump of this element's properties and patterns.
 
-        A debugging aid (complements `print_subtree`): reads every
-        supported, non-default element property via `collect_properties`
-        and lists the supported patterns. The output is a stable, sorted,
+        A debugging aid (complements `print_subtree`): lists the supported,
+        non-default properties and the supported patterns as a stable, sorted,
         human-readable string. Example:
 
         ```
@@ -208,24 +218,21 @@ class Element:
     def take_screenshot(self, *, include_layered_windows: bool = True) -> Image.Image:
         """Capture this element's bounding rectangle as a Pillow image.
 
-        Captures from the live screen at the element's current position using
-        `PIL.ImageGrab.grab`.  Multi-monitor setups are handled
-        automatically (`all_screens=True`), so elements on any monitor --
-        including those with negative coordinates -- are captured correctly.
+        Captures the live screen at the element's current position. All
+        monitors are included, so elements on any monitor -- including those
+        with negative coordinates -- are captured correctly. The capture is in
+        physical screen pixels (see `docs/decisions/dpi-awareness.md`).
 
         - `include_layered_windows`: When `True` (the default), layered /
             transparent windows (WPF `AllowsTransparency`, tooltips, Electron
-            overlays) are included in the capture via the `CAPTUREBLT` flag.
-            Pass `False` to skip them (slightly faster, but such windows may
-            be missing).
+            overlays) are included in the capture. Pass `False` to skip them
+            (slightly faster, but such windows may be missing).
 
         - Raises `ElementNotAvailableError`: If the element has gone stale.
         - Raises `ValueError`: If the bounding rectangle is empty (zero or
             negative width/height).
-
-        **Note:** DPI handling.  juia makes the process per-monitor DPI aware
-        at import, so the bounding rectangle is in physical pixels matching
-        Pillow's physical-resolution capture.
+        - Emits a `UserWarning` when the mouse cursor lies inside the capture
+            rectangle, since hover effects or tooltips may change the capture.
         """
         return self._take_screenshot(
             include_layered_windows=include_layered_windows,
@@ -257,22 +264,20 @@ class Element:
     def patterns(self) -> Patterns:
         """Accessor for this element's control patterns.
 
-        The `Patterns` instance is created once in `__init__` and
-        reused; acquiring a pattern handle still hits COM lazily on first access
-        (and on every access, per UIA's dynamic-patterns model).
+        Patterns are typed capability objects resolved on demand when accessed;
+        requesting an unsupported pattern raises `PatternNotSupportedError`.
         """
         return self._patterns
 
     # -- Physical mouse interaction ------------------------------------------
 
     def clickable_point(self) -> Point:
-        """Return a screen point suitable for clicking this element.
+        """Return a physical screen point suitable for clicking this element.
 
-        Prefers UIA's `GetClickablePoint` (which accounts for the element being
-        partially obscured); falls back to the centre of the bounding rectangle
-        when UIA reports no clickable point. Raises `NoClickablePointError`
-        if neither is available (e.g. the element is off-screen with an empty
-        rectangle).
+        Prefers UIA's clickable-point heuristic (which accounts for the element
+        being partially obscured); falls back to the center of the bounding
+        rectangle. Raises `NoClickablePointError` if neither is available (e.g.
+        the element is off-screen with an empty rectangle).
         """
         try:
             point = self._uia.get_clickable_point(self._native_element)
@@ -466,21 +471,13 @@ class Element:
     ) -> None:
         """Draw a colored outline around this element on the screen.
 
-        A debugging aid: draws a hollow rectangle around the element's bounding
-        rectangle via GDI. The drawing is **ephemeral** -- it persists until the
+        A debugging aid. The drawing is **ephemeral** -- it persists until the
         screen region is repainted, which can happen at any time. Call
         `time.sleep()` afterwards if you want to pause, but be aware the
         outline may vanish earlier.
 
-        - `color`: The outline color (defaults to green).
-        - `thickness`: The outline width in pixels (default 5).
-
         - Raises `ElementNotAvailableError`: If the element has gone stale.
         - Raises `ValueError`: If the bounding rectangle is empty.
-
-        **Note:** DPI handling.  juia makes the process per-monitor DPI aware
-        at import, so the bounding rectangle and the screen DC share the same
-        physical-pixel coordinate space.
         """
         rect = self.bounding_rectangle
         if rect.width <= 0 or rect.height <= 0:
@@ -496,23 +493,16 @@ class Element:
     ) -> None:
         """Draw a filled circle at the point a click would land on.
 
-        A debugging aid for visualizing click positions. By default marks the
-        element's `clickable_point`; pass `offset` to mark a point
-        relative to the top-left corner of the bounding rectangle instead (this
-        mirrors `click`'s `offset` parameter, and raises
-        `ValueError` if the offset is outside the rectangle).
+        A debugging aid for visualizing click positions. By default, marks the
+        element's `clickable_point`; pass `offset` to mark a point relative to
+        the top-left corner of the bounding rectangle instead (mirrors `click`).
 
         The drawing is **ephemeral** -- it persists until the screen region is
         repainted.
 
-        - `color`: The fill color (defaults to red).
-        - `radius`: The circle radius in pixels (default 10).
-        - `offset`: A point relative to the bounding-rectangle top-left, or
-            `None` (default) to use the clickable point.
-
         - Raises `ElementNotAvailableError`: If the element has gone stale.
-        - Raises `NoClickablePointError`: If the element has no clickable point and
-            an empty bounding rectangle (only when `offset is None`).
+        - Raises `NoClickablePointError`: If the element has no clickable point
+            and an empty bounding rectangle (only when `offset is None`).
         - Raises `ValueError`: If `offset` is outside the bounding rectangle.
         """
         point = self._click_point(offset)
@@ -521,11 +511,10 @@ class Element:
     # -- Focus & keyboard input ----------------------------------------------
 
     def focus(self) -> None:
-        """Set keyboard focus to this element via UIA `SetFocus`.
+        """Set keyboard focus to this element.
 
-        Bounded and synchronous (no `AttachThreadInput`/Win32 fallback). Needed
-        before synthesized keyboard input lands on this element; `enter`
-        and `enter_text` focus for you.
+        Bounded and synchronous. Needed before synthesized keyboard input lands
+        on this element; `enter` and `enter_text` focus for you.
         """
         _log.debug("%s focus()", self)
         _observe.before_pattern_action(self)
@@ -541,24 +530,24 @@ class Element:
         clear_before: bool | None = None,
         pause: float | None = None,
     ) -> None:
-        """Resolve a `KeySequence` against this element.
+        """Focus this element, optionally clear it, then send a `KeySequence`.
 
-        1. Focus via UIA `SetFocus`.
-        2. Clear per `clear_before` (see below) -- only via `ValuePattern`,
-           never synthesized Ctrl+A, so a hotkey-only sequence is safe. After
-           setting the value to `""`, waits until it reads `""` before
-           sending keys, so async providers cannot apply the clear late.
-        3. Resolve the sequence into `SendInput` batches, with `pause`
-           between each keystroke (default:
-           `juia.config.keyboard.default_pause`).
+        Focus is set first, then the element is cleared per `clear_before`, then
+        the sequence is typed. `pause` is the delay between keystrokes
+        (defaults to `juia.config.keyboard.default_pause`).
+
+        Clearing only ever uses the element's Value pattern and never
+        synthesized Ctrl+A/Delete, so a hotkey-only sequence is safe. After
+        clearing, the method waits until the element reads as empty before
+        sending keys, so async providers cannot apply the clear late.
 
         `clear_before`:
 
-        * `None` (default) -- clear via `ValuePattern.SetValue("")` *if* the
-          element supports ValuePattern; otherwise no clearing.
+        * `None` (default) -- clear if the element supports the Value pattern;
+          otherwise do not clear.
         * `False` -- never clear.
-        * `True` -- clear via `ValuePattern.SetValue("")`; raise
-          `PatternNotSupportedError` if ValuePattern is absent.
+        * `True` -- clear; raise `PatternNotSupportedError` if the Value
+          pattern is absent.
         """
         _log.debug(
             "%s enter sequence=%r clear_before=%s pause=%s",
@@ -622,28 +611,18 @@ class Element:
     # -- Waiting on window responsiveness ------------------------------------
 
     def wait_until_responsive(self, *, timeout: float = 1.0) -> None:
-        """Wait until this element's window is responsive (pumping messages).
+        """Wait until the window hosting this element is responsive.
 
-        Sends a `WM_NULL` message via `SendMessageTimeout` with
-        `SMTO_NORMAL` -- the canonical Win32 responsiveness probe -- to the
-        nearest ancestor (including self) that has a native window handle. If
-        the message is processed within `timeout` seconds, returns normally;
-        otherwise raises `WaitTimeoutError`.
+        Probes the nearest ancestor (including this element) that has a native
+        window handle (`HWND`). Returns normally when the window processes a
+        message within `timeout` seconds. Most UIA elements (e.g. a button
+        inside a window) have no HWND of their own, so this walks up the UIA
+        ControlView tree until it finds one.
 
-        Most UIA elements (e.g. a button inside a window) have no HWND of their
-        own, so this walks up the ControlView tree (via `GetParentElement`)
-        until it finds an ancestor with a non-zero `NativeWindowHandle`. If
-        none is found -- e.g. the element is the desktop root -- raises
-        `ValueError`.
-
-        Mirrors FlaUI's `Wait.UntilResponsive(element, timeout)` but raises
-        on timeout (juia convention) rather than returning `bool`.
-
-        - `timeout`: Seconds to wait for the window to respond (default 1.0).
-        - Raises `WaitTimeoutError`: If the window did not process `WM_NULL`
-            within `timeout` seconds (timed out or is hung).
-        - Raises `ValueError`: If neither this element nor any ancestor exposes a
-            native window handle (nothing to probe).
+        - Raises `WaitTimeoutError`: If the window did not respond within
+            `timeout` seconds (timed out or is hung).
+        - Raises `ValueError`: If neither this element nor any ancestor exposes
+            an `HWND` (nothing to probe).
         """
         hwnd = self._find_responsive_handle()
         ret = send_message_timeout(hwnd, WM_NULL, 0, 0, SMTO_NORMAL, int(timeout * 1000))
@@ -688,27 +667,22 @@ class Element:
     def parent(self) -> Element:
         """Return this element's parent in the UIA ControlView tree.
 
-        Wraps `IUIAutomationTreeWalker::GetParentElement` on the ControlView
-        walker (the same view `wait_until_responsive` and the internal
-        tree walk use -- not FlaUI's RawView-based `Parent`). This is a live,
-        immediate navigation step: no criteria are matched and no waiting is
-        performed.
+        This is a live, immediate navigation step: no criteria are matched and
+        no waiting is performed.
 
         The returned element is the *tree* parent, i.e. whichever ControlView
-        node contains this one -- a group box, a pane, the document, or the
-        top-level window. It is wrapped in its typed control class when the
-        control type is known (like `from_point` / `focused`),
+        node contains this one -- e.g. a group box, a pane, the document, or the
+        top-level window. It is wrapped in its typed control class when one is
+        registered for its control type (like `from_point` / `focused`),
         statically typed as `Element`.
 
-        Criteria-based upward *search* (e.g. "nearest ancestor of type
-        WINDOW") belongs in the locator world: use
-        `element.as_locator().child(...)` constructions or resolve and walk.
-        `parent` is deliberately the only primitive; ancestors and
-        criteria-filtered relatives are trivially built from it later.
+        TODO: is upward search possible? I am not sure.
+        Criteria-based upward *search* (e.g. "nearest ancestor of type WINDOW")
+        belongs in the locator world: use `element.as_locator().child(...)`
+        constructions or resolve and walk.
 
         - Raises `ElementNotFoundError`: If the element has no parent (it is the
-            desktop root). Chained `parent().parent()` calls are therefore
-            safe -- the walk fails loudly instead of propagating `None`.
+            desktop root).
         - Raises `ElementNotAvailableError`: If the element has gone stale.
         """
         try:
@@ -750,8 +724,8 @@ class Element:
         """Snapshot this element and its descendants into a `TreeNode`.
 
         Descends at most `max_depth` levels (`None`, the default, captures the
-        entire subtree). This performs the COM traversal; the returned data
-        structure holds no live references.
+        entire subtree). Reads the live subtree; the returned data structure
+        holds no live references.
         """
         try:
             return collect_subtree(self._uia, self._native_element, max_depth=max_depth)
@@ -769,9 +743,9 @@ class Element:
 
         Collects the subtree (down to `max_depth`; `None`, the default,
         captures the entire subtree) and renders it to `stream` (defaulting to
-        standard output). Analogous to pywinauto's `print_control_identifiers`.
+        standard output).
 
-        By default the tree is drawn with pretty Unicode connectors and written as
+        By default, the tree is drawn with pretty Unicode connectors and written as
         UTF-8, which is safe even on a Windows console whose codepage cannot encode
         every character (e.g. a zero-width space in a window title). Pass
         `ascii_only=True` for plain-ASCII connectors with any non-ASCII
@@ -846,7 +820,7 @@ class Element:
 
     @property
     def bounding_rectangle(self) -> Rectangle:
-        """Screen coordinates of the rectangle enclosing the element.
+        """Physical screen coordinates of the rectangle enclosing the element.
 
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
@@ -1324,13 +1298,12 @@ class Element:
     def get_property(self, property_id: PropertyId) -> object:
         """Read any element property by id (a generic escape hatch).
 
-        Wraps `IUIAutomationElement::GetCurrentPropertyValue`. Use this for
-        properties without a typed accessor (e.g. element-reference properties
-        like `LABELED_BY`) or for debugging and inspection. The raw VARIANT
+        TODO: the goal is to have all props as accessors. Why do we not have it?
+        Use this for properties without a typed accessor (e.g. element-reference
+        properties like `LABELED_BY`) or for debugging and inspection. The raw
         value is returned with no type conversion. Unlike the typed accessors,
         this does not raise `PropertyNotSupportedError`; it returns the
-        UIA-documented default value for unsupported properties. Bounding-rectangle
-        reads are excluded from observation highlighting and pacing.
+        UIA-documented default value for unsupported properties.
         """
         if property_id != PropertyId.BOUNDING_RECTANGLE:
             _observe.before_read(self)
@@ -1342,8 +1315,8 @@ class Element:
     def supported_properties(self) -> list[PropertyId]:
         """Return the property ids this element reports as supported.
 
-        Wraps `IUIAutomation::PollForPotentialSupportedProperties`. Custom
-        property ids registered by third-party providers (not in
+        TODO: are custom props really possible? Then we should have a raw_supported_properties that allows retrieving all ids. then also adjust docs elsewhere.
+        Custom property ids registered by third-party providers (not in
         `juia.enums.PropertyId`) are filtered out.
         """
         _observe.before_read(self)

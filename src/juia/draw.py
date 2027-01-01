@@ -1,29 +1,12 @@
-"""Screen drawing for debugging (outline highlights).
+"""Screen drawing for debugging.
 
-A thin GDI-based drawing API modelled on pywinauto's `draw_outline`, but with
-typed parameters and proper GDI resource cleanup. It operates purely on screen
-pixels; see `juia.element.Element.draw_outline` for highlighting a UIA
-element (which reads its bounding rectangle and calls in here).
+Draws colored highlights directly on the screen in physical screen pixels. The
+drawing is ephemeral: it persists only until the screen region is repainted. Use
+`juia.element.Element.draw_bounding_rectangle` and
+`juia.element.Element.draw_click_point` to highlight a UIA element.
 
-Design notes:
-
-* Uses `GetDC(NULL)` (a shared screen DC) rather than pywinauto's
-  `CreateDC("DISPLAY")` -- lighter weight, same multi-monitor coverage.
-* GDI resource cleanup is in a `finally` block (pen deleted, DC released) so
-  nothing leaks even if the draw call fails. pywinauto's implementation leaks on
-  exceptions.
-* The `NULL_BRUSH` stock object is used so the rectangle is hollow (no fill) --
-  this is a *highlight*, not an occlusion.
-* The drawing is **ephemeral**: it persists until the screen region is repainted.
-  This is an inherent limitation of drawing directly on the screen DC with GDI --
-  there is no way to guarantee a minimum visible duration. The caller can
-  `time.sleep()` to keep the thread idle, but a repaint at any time erases the
-  outline. (An overlay window could guarantee persistence, but it would enter the
-  UIA tree and interfere with subsequent automation -- unacceptable for a
-  debugging tool.) This matches pywinauto's behaviour.
-* Coordinates are physical screen pixels: juia makes the process per-monitor DPI
-  aware at import, so `GetDC(NULL)` and UIA's bounding rectangles share the
-  same physical coordinate space (no per-call awareness switch is needed).
+See `docs/decisions/screen-drawing.md` and `docs/decisions/dpi-awareness.md`
+for implementation notes.
 """
 
 from enum import IntEnum
@@ -36,10 +19,10 @@ if TYPE_CHECKING:
 
 
 class Color(IntEnum):
-    """A small set of named highlight colors (Win32 `COLORREF`, `0x00BBGGRR`).
+    """Named colors for screen drawing.
 
-    Members map directly to the integer values GDI expects, so they can be
-    passed straight to `draw_outline` without conversion.
+    Members can be passed as the `color` argument to `draw_outline` and
+    `draw_point`.
     """
 
     RED = 0x0000FF
@@ -56,16 +39,18 @@ def draw_outline(
     *,
     thickness: int = 5,
 ) -> None:
-    """Draw a colored outline around `rect` on the screen.
+    """Draw a colored hollow outline around `rect` on the screen.
 
-    A debugging aid: draws a hollow rectangle directly on the screen via GDI.
-    The drawing is **ephemeral** -- it persists until the screen region is
-    repainted, which can happen at any time. Call `time.sleep()` afterwards if
-    you want to pause, but be aware the outline may vanish earlier.
+    A debugging aid. Coordinates are physical screen pixels. The drawing is
+    ephemeral: it persists until the screen region is repainted, which can
+    happen at any time. Call `time.sleep()` afterwards if you want to pause, but
+    be aware the outline may vanish earlier.
 
-    - `rect`: The screen-coordinate rectangle to outline.
+    - `rect`: The rectangle to outline.
     - `color`: The outline color (defaults to green).
     - `thickness`: The outline width in pixels (default 5).
+
+    - Raises `OSError`: If drawing fails.
     """
     _gdi.draw_rectangle(
         int(rect.left),
@@ -85,14 +70,15 @@ def draw_point(
 ) -> None:
     """Draw a filled circle centered on `point` on the screen.
 
-    A debugging aid for visualizing click positions. Draws a filled circle
-    (via GDI `Ellipse` with a solid brush) directly on the screen. Like
-    `draw_outline`, the drawing is **ephemeral** -- it persists until the
-    screen region is repainted.
+    A debugging aid for visualizing click positions. `point` is in physical
+    screen pixels. The drawing is ephemeral: it persists until the screen
+    region is repainted, which can happen at any time.
 
-    - `point`: The screen-coordinate point to mark.
+    - `point`: The point to mark.
     - `color`: The fill color (defaults to red).
     - `radius`: The circle radius in pixels (default 10).
+
+    - Raises `OSError`: If drawing fails.
     """
     cx, cy = int(point.x), int(point.y)
     _gdi.draw_ellipse(

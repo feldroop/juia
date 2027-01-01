@@ -1,7 +1,7 @@
 """Translation of native COM failures into typed juia exceptions.
 
-This is a plain collaborator (a function), not a base class, in keeping with the
-composition-over-inheritance principle.
+`com_call` is a plain function collaborator, not a base class. Translation
+rules live in `docs/decisions/uia-access.md`.
 """
 
 import ctypes

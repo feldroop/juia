@@ -1,4 +1,7 @@
-"""RangeValue pattern."""
+"""RangeValue pattern.
+
+See `docs/decisions/uia-access.md` for implementation notes.
+"""
 
 import logging
 from typing import TYPE_CHECKING
@@ -16,11 +19,10 @@ _log = logging.getLogger(__name__)
 
 
 class RangeValuePattern:
-    """Wraps `IUIAutomationRangeValuePattern`.
+    """Capability object for an element's numeric range-value pattern.
 
-    The numeric-value pattern exposed by sliders and similar controls with a
-    bounded range (contrast `juia.patterns.value.ValuePattern`, whose
-    value is a string).
+    The numeric counterpart of `ValuePattern`, exposed by sliders and similar
+    controls with a bounded range.
     """
 
     def __init__(self, native_pattern: NativeElement, element: Element) -> None:
@@ -36,6 +38,7 @@ class RangeValuePattern:
 
     @property
     def is_read_only(self) -> bool:
+        """Whether the value is read-only."""
         result = bool(self._read(lambda: self._native_pattern.CurrentIsReadOnly, "read-only state"))
         _log.debug("%s read range is_read_only = %s", self._element, result)
         return result

@@ -1,12 +1,11 @@
 """Low-level Win32 input synthesis (`ctypes`).
 
-This is the single place that talks to `user32` for *synthesized input* (mouse
-and, later, keyboard). It uses the modern `SendInput` API -- not the deprecated
-`mouse_event` -- and batches events so a down/up pair is injected atomically
-(nothing, not the real user nor another injector, can interleave between them).
+Sole `user32` layer for synthesized mouse and keyboard input: batched atomic
+event injection, cursor positioning, and small query helpers used by
+`juia.mouse` and `juia.keyboard`. Callers above this layer never touch `ctypes`
+directly.
 
-Everything above this layer works with the typed helpers here and never touches
-`ctypes` directly.
+See `docs/decisions/input-synthesis.md` for implementation notes.
 """
 
 import ctypes

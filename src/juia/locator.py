@@ -1,11 +1,10 @@
 """Lazy element specifications.
 
 A `Locator` is a *specification*: it describes how to find an element
-(its parent spec, the match criteria, the search scope) but performs no COM work
+(its parent spec, the match criteria, the search scope) but performs no lookup
 until you resolve it. Resolution happens explicitly via `Locator.find`
-(strict single) or `Locator.find_all` (list), which is where the wait
-configuration is applied and where a live `juia.element.Element` is
-produced.
+(strict single) or `Locator.find_all` (list), which perform the lookup with
+the wait configuration and produce a live `juia.element.Element`.
 
 This separation is what makes locators reusable across time — e.g. stored on a
 page-object model and resolved fresh on each interaction, even against different
@@ -15,6 +14,9 @@ there is no stale state between uses.
 `Locator` is generic in the element type it produces, so
 `child(ControlType.BUTTON)` yields a `Locator[Button]` whose `find()`
 returns a `juia.controls.button.Button`.
+
+See `docs/decisions/uia-conditions.md` for match-condition notes and
+`docs/decisions/uia-access.md` for implementation notes.
 """
 
 import logging
@@ -128,7 +130,7 @@ class Locator[E: Element]:
     A locator is anchored to a pinned live `Element` (it resolves directly
     to that element), to the desktop root element (it resolves directly to that
     element, fetched lazily), beneath a parent locator (it resolves the parent,
-    then searches beneath it), or to an
+    then searches beneath it), or to a
     `juia.application.Application` process scope (it searches the desktop
     for the handle's *live* process id). The `element_cls` determines the
     concrete `Element` subclass produced on resolution.
@@ -153,13 +155,13 @@ class Locator[E: Element]:
 
     @classmethod
     def desktop(cls) -> Locator[Element]:
-        """The root of the UI Automation tree and entry point for all locators.
+        """Return the root of the UI Automation tree and entry point for all locators.
 
-        Performs no COM work when called: the desktop root element is fetched only
-        on resolution, so `Locator.desktop()` and any spec built from it may be
-        declared at import time. `Locator.desktop().child(...)` searches beneath
-        the desktop; `Locator.desktop().find()` returns the desktop element
-        itself.
+        Calling this performs no lookup: the desktop root element is fetched
+        only on resolution, so `Locator.desktop()` and any spec built from it
+        may be declared at import time. `Locator.desktop().child(...)` searches
+        beneath the desktop; `Locator.desktop().find()` returns the desktop
+        element itself.
         """
         return Locator(
             None,
@@ -295,16 +297,19 @@ class Locator[E: Element]:
         found_index: int | None = None,
         scope: TreeScope = TreeScope.DESCENDANTS,
     ) -> Locator[Element]:
-        """Return a child `Locator` (a spec; performs no COM work).
+        """Return a child `Locator` (a spec; performs no lookup).
 
-        String properties `name`, `automation_id`, `class_name`,
-        `help_text`, and `aria_role` accept a bare `str` (exact, native),
-        `Contains` (substring, native on Win10 1809+),
-        `IgnoreCase` (case-insensitive exact, native), or `Matches`
-        (regex, post-filter). Boolean and integer properties accept plain values
-        (native exact). `found_index` selects a match by Python-style index
-        (negative counts from the end, e.g. `-1` is the last) after all property
-        filtering. All property constraints are combined with AND.
+        String properties `name`, `automation_id`, `class_name`, `help_text`,
+        and `aria_role` accept a bare `str` (exact, case-sensitive), `Contains`
+        (substring; supports `ignore_case=True`), `IgnoreCase` (case-insensitive
+        exact), or `Matches` (regex post-filter). Boolean and integer
+        properties accept plain values compared exactly.
+
+        `found_index` selects a match by Python-style index (negative counts
+        from the end, e.g. `-1` is the last) after all property filtering. All
+        property constraints are combined with AND. Passing a `ControlType`
+        with a registered typed control class returns that class; other control
+        types return the generic `Element`.
 
         Resolve the returned locator with `find` / `find_all`.
         """
@@ -338,16 +343,16 @@ class Locator[E: Element]:
     # -- Resolving to live elements (COM) -----------------------------------
 
     def exists(self, *, wait: WaitConfig | None = None, unique: bool = False) -> bool:
-        """Whether matching element(s) exist.
+        """Return whether matching element(s) exist.
 
-        By default this means "at least one match" and is therefore true even
+        By default, this means "at least one match" and is therefore true even
         when several elements match. Pass `unique=True` for strict
         single-element semantics: zero matches return `False` and more than
         one match raises `ElementAmbiguousError` (like `find`).
 
-        Polls using `wait`, or `config.waits.find` when omitted.
-        Staleness and COM failures propagate -- only an actual absence of
-        matches is reported as `False`.
+        Polls using `wait`, or `config.waits.find` when omitted. Staleness and
+        lookup failures propagate -- only an actual absence of matches is
+        reported as `False`.
         """
         if unique:
             try:
@@ -594,11 +599,11 @@ class Locator[E: Element]:
         return self._strict_single(self._resolve_all(uia))
 
     def __repr__(self) -> str:
-        """A readable, zero-COM description -- the string find records log.
+        """Return a readable description without performing a lookup.
 
-        Criteria and (non-default) scope only; for app-scoped locators the
-        handle's *live* pid is part of the criteria (plain Python state, no COM),
-        and an unattached handle is called out explicitly. The parent chain is
+        Includes the criteria and any non-default scope. For app-scoped
+        locators the handle's *live* pid is part of the criteria, and an
+        unattached handle is called out explicitly. The parent chain is
         omitted -- its own find records appear in the log when it resolves.
         """
         parts = [str(self._effective_criteria())]

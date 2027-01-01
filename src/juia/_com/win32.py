@@ -1,11 +1,9 @@
 """Low-level Win32 window helpers (`ctypes`).
 
-This is the single place that talks to `user32` for window discovery,
-properties, messages and activation. The public `juia.win32` module wraps
-these primitives as `juia.win32.NativeWindow`.
+Single `user32` boundary for window discovery, properties, messages and
+activation, wrapped by `juia.win32`.
 
-Everything above this layer works with the typed helpers here and never touches
-`ctypes` directly. No helper in this module calls UIA.
+See `docs/decisions/native-windows.md` for implementation notes.
 """
 
 import ctypes
@@ -45,7 +43,7 @@ WM_GETTEXTLENGTH = 0x000E
 # * SMTO_ABORTIFHUNG -- return immediately if the target thread appears hung.
 # * SMTO_BLOCK -- block the caller from processing its own messages while waiting.
 # * SMTO_NOTIMEOUTIFNOTHUNG -- ignore the timeout as long as the thread isn't hung.
-# juia uses SMTO_NORMAL (matching FlaUI): a genuine bounded responsiveness probe.
+# juia uses SMTO_NORMAL: a genuine bounded responsiveness probe.
 SMTO_NORMAL = 0x0000
 SMTO_BLOCK = 0x0001
 SMTO_ABORTIFHUNG = 0x0002

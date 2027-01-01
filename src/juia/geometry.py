@@ -37,7 +37,7 @@ class Rectangle:
         )
 
     def to_int_box(self) -> tuple[int, int, int, int]:
-        """Return `(left, top, right, bottom)` as ints, for `ImageGrab.grab`."""
+        """Return `(left, top, right, bottom)` truncated to ints."""
         return (int(self.left), int(self.top), int(self.right), int(self.bottom))
 
     def to_int_rect(self) -> Rectangle:

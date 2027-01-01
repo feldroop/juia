@@ -1,12 +1,8 @@
 """Declarative key-sequence builder.
 
-A `KeySequence` is an immutable specification of a sequence of keyboard
-actions (chords, text, sequential key taps). It performs no input until resolved
-by `juia.element.Element.enter`, which focuses the element,
-optionally clears it, then translates the sequence into `SendInput` batches.
-
-This mirrors the spec-vs-live split used elsewhere in the library (cf.
-`juia.locator.Locator`): build a spec, resolve it explicitly.
+A `KeySequence` is an immutable specification of a sequence of keyboard actions
+(chords, text, sequential key taps). It performs no input until resolved by
+`juia.element.Element.enter`.
 
 Usage:
 
@@ -19,9 +15,10 @@ element.enter(
 )
 ```
 
-Start from `KeySequence()` (empty) and append steps with
-`chord`, `text`, `keys`; each returns a new
-`KeySequence` (the builder is immutable).
+Start from `KeySequence()` (empty) and append steps with `chord`, `text`, and
+`keys`; each returns a new `KeySequence`.
+
+See `docs/decisions/input-synthesis.md` for implementation notes.
 """
 
 from dataclasses import dataclass
@@ -51,34 +48,42 @@ Step = _ChordStep | _TextStep | _KeysStep
 class KeySequence:
     """An immutable specification of a keyboard input sequence.
 
-    Start from `KeySequence()` (empty) and append steps with
-    `chord`, `text`, `keys`; each returns a new
-    `KeySequence`. Resolve it with
+    Start from `KeySequence()` (empty) and append steps with `chord`, `text`,
+    and `keys`; each returns a new `KeySequence`. Resolve it with
     `Element.enter`.
     """
 
     steps: tuple[Step, ...] = ()
 
     def chord(self, *keys: int) -> KeySequence:
-        """Append a chord: hold all keys, tap the last, release in reverse.
+        """Append a chord: hold all keys, tap the last, release in reverse order.
 
-        `chord(Key.CONTROL, Key.KEY_C)` is Ctrl+C. Sent as one atomic
-        `SendInput` batch at resolution time. `keys` are
-        `juia.keyboard.Key` members or raw VK codes that exist in it.
+        For example, `chord(Key.CONTROL, Key.KEY_C)` is Ctrl+C. The chord is
+        delivered atomically when the sequence is resolved. `keys` are
+        `juia.keyboard.Key` members or raw virtual-key codes that correspond to
+        one. Raises `ValueError` if no keys are given or a code is not a known
+        virtual key.
         """
         if not keys:
             raise ValueError("chord() requires at least one key")
         return KeySequence(steps=(*self.steps, _ChordStep(keys=_coerce_keys("chord()", keys))))
 
     def text(self, text: str) -> KeySequence:
-        """Append text to type (VkKeyScan-first unicode fallback, auto-split `\\n`)."""
+        """Append text to type.
+
+        Line endings are normalized and newlines are typed as `Key.RETURN`.
+        Characters above U+00FE or not producible by the current keyboard
+        layout are delivered as Unicode input; other characters are delivered
+        as real virtual-key presses.
+        """
         return KeySequence(steps=(*self.steps, _TextStep(text=text)))
 
     def keys(self, *keys: int) -> KeySequence:
-        """Append sequential key taps (press+release each, no holding).
+        """Append sequential key taps (press and release each, without holding).
 
-        `keys` are `juia.keyboard.Key` members or raw VK codes
-        that exist in it.
+        `keys` are `juia.keyboard.Key` members or raw virtual-key codes that
+        correspond to one. Raises `ValueError` if no keys are given or a code is
+        not a known virtual key.
         """
         if not keys:
             raise ValueError("keys() requires at least one key")

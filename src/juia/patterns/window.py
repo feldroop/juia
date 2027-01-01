@@ -1,4 +1,7 @@
-"""Window pattern."""
+"""Window pattern.
+
+See `docs/decisions/uia-access.md` for implementation notes.
+"""
 
 import logging
 from typing import TYPE_CHECKING
@@ -14,14 +17,17 @@ _log = logging.getLogger(__name__)
 
 
 class WindowPattern:
-    """Wraps `IUIAutomationWindowPattern`."""
+    """Capability object for an element's window pattern."""
 
     def __init__(self, native_pattern: NativeElement, element: Element) -> None:
         self._native_pattern = native_pattern
         self._element = element
 
     def close(self) -> None:
-        """Close the window."""
+        """Close the window.
+
+        Applies `juia.config.delays.window_close` after closing.
+        """
         _log.debug("%s close()", self._element)
         _observe.before_pattern_action(self._element)
         com_call(

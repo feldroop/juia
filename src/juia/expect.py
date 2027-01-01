@@ -37,7 +37,7 @@ _log = logging.getLogger(__name__)
 def expect[E: Element](target: E | Locator[E], message: str | None = None) -> ElementExpectation[E]:
     """Return an expectation helper for a live element or a locator.
 
-    Creating the helper performs no COM work and resolves no locator. A locator
+    Creating the helper does not resolve the locator or access the UI. A locator
     is resolved on the first assertion with `find()` and `config.waits.find`,
     then the resolved element is reused for the lifetime of this helper. The
     expectation never resolves the locator again, so a stale element raises
@@ -328,10 +328,9 @@ class ElementExpectation[E: Element]:
     def to_be_gone(self, *, wait: WaitConfig | None = None) -> None:
         """Assert that the element's live handle becomes unavailable.
 
-        Probes `juia.enums.PropertyId.RUNTIME_ID` until
-        `juia.exceptions.ElementNotAvailableError` reports that the
-        resolved element was removed or closed. This asserts handle staleness,
-        not that no element matches some criteria. Other errors propagate.
+        Succeeds once the resolved element was removed or closed. This asserts
+        handle staleness, not that no element matches some criteria. Other
+        errors propagate.
 
         When this helper wraps a locator, the locator is resolved first, so
         calling it after the element has already disappeared fails at resolution

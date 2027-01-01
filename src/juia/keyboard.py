@@ -1,28 +1,15 @@
-"""Synthesized keyboard input on raw virtual keys / strings.
+"""Synthesized keyboard input on virtual keys and text.
 
-A thin, explicit keyboard-control API modelled on FlaUI's `Keyboard` (and
-avoiding pywinauto's mixed `SendInput`/`keybd_event` and string-grammar
-design). It operates purely on virtual keys and characters; see
-`juia.element.Element.enter` for typing into a UIA element (which
-focuses first and optionally clears).
+A thin, explicit keyboard-control API that injects into whatever has keyboard
+focus. It never changes focus itself; see `juia.element.Element.enter` for
+typing into a UIA element (which focuses first and optionally clears it).
 
-Design notes (see `DESIGN.md` and `research/keyboard-input-research.md` for
-the full rationale):
+Chords are delivered atomically. Per-keystroke pacing and the drain delay after
+`tap`, `hotkey`, and `type` are configured through
+`juia.config.keyboard.default_pause` and `juia.config.keyboard.after_input_delay`;
+`press` and `release` (and `holding`) do not drain.
 
-* Key events go through the modern, batched `SendInput` (see
-  `juia._com.input`), never the deprecated `keybd_event`.
-* A whole chord (modifier-down ... key-down ... key-up ... modifier-up) is sent
-  as a single `SendInput` call so the OS delivers it atomically -- neither
-  pywinauto nor FlaUI batch chords, which is a correctness gap we close.
-* For `type(str)`: `VkKeyScan` first (so ASCII-range chars land as real
-  virtual keys, which shortcuts like Ctrl+S need), `KEYEVENTF_UNICODE`
-  fallback for non-translatable chars (layout-independent, immune to dead
-  keys/IME).
-* No implicit focus. Callers focus explicitly (via `Element.focus`) if
-  they need to; `Element.enter` does it for the element-typing case.
-* Two timing knobs: per-keystroke `pause` (pacing, default 0.0) and a
-  per-call `after_input_delay` drain (default 0.05s, mirrors the mouse side).
-  Their process-wide defaults live on `juia.config.keyboard`.
+See `docs/decisions/input-synthesis.md` for implementation notes.
 """
 
 import logging
@@ -41,11 +28,11 @@ if TYPE_CHECKING:
 
 
 class Key(IntEnum):
-    """Win32 virtual-key codes (`VK_*` from `winuser.h`).
+    """Win32 virtual-key codes.
 
-    Used by the `juia.keyboard` module and `KeySequence` builder.
-    Values are the raw VK codes; aliases (`ENTER = RETURN`, `CTRL = CONTROL`)
-    are provided for ergonomics.
+    Used with the `juia.keyboard` module and the `KeySequence` builder. Values
+    are the raw virtual-key codes; aliases such as `ENTER = RETURN` and
+    `CTRL = CONTROL` are provided for convenience.
     """
 
     def __repr__(self) -> str:
@@ -299,23 +286,31 @@ def _effective_pause(pause: float | None) -> float:
 
 
 def press(key: Key) -> None:
-    """Press (and hold) `key`. No focus, no drain (mid-sequence primitive)."""
+    """Press and hold `key`.
+
+    A low-level primitive for spans that outlive a single call (see `holding`):
+    it does not wait for the input queue to drain and does not change focus.
+    """
     _observe.before_physical_action()
     _input.send_keyboard_events([_input._keyboard_input(int(key))])
 
 
 def release(key: Key) -> None:
-    """Release `key`. No focus, no drain (mid-sequence primitive)."""
+    """Release `key`.
+
+    Pairs with `press`; it does not wait for the input queue to drain and does
+    not change focus.
+    """
     _observe.before_physical_action()
     _input.send_keyboard_events([_input._keyboard_input(int(key), flags=_input.KEYEVENTF_KEYUP)])
 
 
 def tap(key: Key, *, pause: float | None = None) -> None:
-    """Press and release `key` once, as one atomic batch, then drain.
+    """Press and release `key` once atomically, then wait for the input queue to drain.
 
-    `pause` here is not used for pacing (a tap is a single keystroke) but is
-    accepted for API symmetry; it is applied *before* the drain. When omitted,
-    `config.keyboard.default_pause` is used.
+    `pause` is accepted for API symmetry but does not pace anything, since a tap
+    is a single keystroke; it is applied before the drain. When omitted,
+    `config.keyboard.default_pause` is used. No implicit focus.
     """
     effective_pause = _effective_pause(pause)
     vk = int(key)
@@ -333,7 +328,7 @@ def tap(key: Key, *, pause: float | None = None) -> None:
 
 @contextmanager
 def holding(*keys: Key) -> Generator[None]:
-    """Press all `keys` on enter, release them (reverse order) on exit.
+    """Press all `keys` on entry and release them in reverse order on exit.
 
     Use for modifier-held spans that span multiple subsequent calls, e.g.:
 
@@ -341,6 +336,8 @@ def holding(*keys: Key) -> Generator[None]:
     with keyboard.holding(Key.CONTROL):
         keyboard.tap(Key.KEY_C)
     ```
+
+    Keys are released even if the body raises.
     """
     for key in keys:
         press(key)
@@ -353,14 +350,15 @@ def holding(*keys: Key) -> Generator[None]:
 
 # -- Chords ------------------------------------------------------------------
 
-
+# TODO: is hotkey a good name? Why not just chord?
 def hotkey(*keys: Key, pause: float | None = None) -> None:
-    """Send a chord (e.g. `hotkey(Key.CONTROL, Key.KEY_C)`) as one atomic batch.
+    """Send a chord, e.g. `hotkey(Key.CONTROL, Key.KEY_C)`, atomically.
 
-    All keys are pressed in order, the last key is tapped, then all keys are
-    released in reverse order -- all within a single `SendInput` call so the
-    OS cannot interleave other input between the modifier-down and the key-up.
-    When `pause` is omitted, `config.keyboard.default_pause` is used.
+    All keys are pressed in order, the last key is tapped, and all keys are
+    released in reverse order as one indivisible action, so other input cannot
+    interleave with the chord. `pause` is applied before the drain and defaults
+    to `config.keyboard.default_pause`. Does nothing when no keys are given. No
+    implicit focus.
     """
     if not keys:
         return
@@ -418,13 +416,18 @@ def _char_events(character: str) -> list[_input._INPUT]:
     ]
 
 
+# TODO: let's choose another name to not shadow type()
 def type(text: str, *, pause: float | None = None) -> None:
-    """Type `text`, one character at a time, into whatever has keyboard focus.
+    """Type `text` into whatever has keyboard focus, one character at a time.
 
-    Each character's down/up pair is sent as one atomic `SendInput` batch.
-    `\\n` in the text becomes a `Key.RETURN` tap; `\\r\\n` is normalized
-    to `\\n` first. `pause` is applied between each keystroke; when omitted,
-    `config.keyboard.default_pause` is used.
+    Each character's press and release are delivered atomically. `\\n` types
+    `Key.RETURN`; `\\r\\n` and lone `\\r` are normalized to `\\n` first.
+    Characters producible by the current keyboard layout are typed as real
+    virtual-key presses, so application shortcuts observe them. Characters
+    above U+00FE or not producible by the current layout use layout-independent
+    Unicode input. `pause` is applied between keystrokes and defaults to
+    `config.keyboard.default_pause`. The call waits for the input queue to
+    drain after the last character. No implicit focus.
     """
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     effective_pause = _effective_pause(pause)

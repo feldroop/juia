@@ -1,10 +1,12 @@
 """Mutable handles to one logical application.
 
-An `Application` tracks the application, not one process lifetime.
-Locators and lifecycle calls read its current `(pid, create_time)` at call
-time, so re-attaching after a restart re-targets every stored locator without
-rebuilding it. The creation time guards against pid reuse. No COM work happens
-until a locator resolves, so handles and POMs may be declared at import time.
+An `Application` tracks the application, not one process lifetime. Locators and
+lifecycle calls use its current process at call time, so attaching again after
+a restart re-targets every stored locator without rebuilding it. No UI lookup
+happens until a locator resolves, so handles and page objects may be declared
+at import time.
+
+See `docs/decisions/process-identity.md` for implementation notes.
 """
 
 import logging
@@ -55,8 +57,8 @@ class _ProcessLike(Protocol):
 class Application:
     """A mutable handle to one logical application.
 
-    Attach it after every start/restart and build process-scoped locators with
-    `window`:
+    Attach it after every start or restart and build process-scoped locators
+    with `window`:
 
     ```
     app = Application()
@@ -64,7 +66,7 @@ class Application:
         ok = app.window(name="MyApp").child(ControlType.BUTTON, name="OK")
 
     app.attach(subprocess.Popen(["myapp.exe"]))
-    MainPage.ok.find().invoke()  # current pid read here
+    MainPage.ok.find().invoke()  # current process read here
     ```
     """
 
@@ -87,13 +89,18 @@ class Application:
         *,
         index: int = 0,
     ) -> None:
-        """Attach to a running process (pid, `.pid` object, or image path/name).
+        """Attach to a running process.
 
-        Preconditions: the process must be running, and any child launched by
+        `process` may be a pid, an object with a `pid` attribute (such as
+        `subprocess.Popen`), or an image path or name. For an image, `index`
+        selects among matches ordered by pid.
+
+        Preconditions: the process must be running, and any process launched by
         `start` must have exited. Raises
-        `juia.exceptions.ProcessNotFoundError` or
-        `juia.exceptions.ApplicationStillRunningError` accordingly.
-        Re-targets every locator built from this handle; performs no COM work.
+        `juia.exceptions.ProcessNotFoundError` if no matching process is
+        running, or `juia.exceptions.ApplicationStillRunningError` if a launched
+        process is still running. Re-targets every locator built from this
+        handle without performing UI lookups.
         """
         identity = self._resolve_identity(process, index)
         with self._lock:
@@ -103,12 +110,14 @@ class Application:
     def start(
         self, executable: str | os.PathLike[str], *arguments: str, **popen_kwargs: object
     ) -> Self:
-        """Launch `executable` and attach this handle. Returns `self`.
+        """Launch `executable` and attach this handle to it, returning `self`.
 
-        Precondition: the previous launched child (if any) must have exited.
-        `arguments` become separate argv entries; `popen_kwargs` are passed
-        to `subprocess.Popen` (e.g. `cwd=`, `env=`). Retains the
-        child so its exit code stays reliable.
+        `arguments` are passed as separate command-line arguments and
+        `popen_kwargs` are forwarded to `subprocess.Popen` (for example `cwd=`
+        or `env=`). Raises `juia.exceptions.ApplicationStillRunningError` if the
+        previously launched process is still running, and
+        `juia.exceptions.ApplicationStartError` if the process cannot be
+        started.
         """
         command = [os.fspath(executable), *arguments]
         _log.debug("Starting %s", command)
@@ -130,13 +139,17 @@ class Application:
 
     @property
     def process_id(self) -> int:
-        """The attached pid; raises `ApplicationNotAttachedError` if unattached."""
+        """The attached process id.
+
+        Raises `juia.exceptions.ApplicationNotAttachedError` if unattached.
+        """
         return self._require_identity().pid
 
     def is_running(self) -> bool:
-        """Whether the attached process still exists (`False` if unattached/reused).
+        """Return whether the attached process is still running.
 
-        Polls a launched child, reaping it if it has exited.
+        Returns `False` if unattached, if the process has exited, or if its
+        process id has been reused by a different process.
         """
         identity = self._peek_identity()
         if identity is None:
@@ -148,9 +161,10 @@ class Application:
 
     @property
     def exit_code(self) -> int | None:
-        """The exit code, or `None` while running, unattached, or unavailable.
+        """The exit code of the attached process, or `None` while running.
 
-        Polls a launched child first, reaping it if it has exited.
+        Also returns `None` when unattached or when the exit code is no longer
+        available, such as for an attached process that has already exited.
         """
         identity = self._peek_identity()
         if identity is None:
@@ -162,11 +176,13 @@ class Application:
         return _proc.exit_code(identity)
 
     def wait_for_exit(self, *, timeout: float | None = None) -> int | None:
-        """Block until the process exits (or `timeout`) and return its exit code.
+        """Block until the process exits and return its exit code.
 
-        Reaps a launched child. Raises `juia.exceptions.WaitTimeoutError`
-        on timeout and `juia.exceptions.ApplicationNotAttachedError` while
-        unattached.
+        The returned code is `None` if it is unavailable. `timeout` is in
+        seconds; `None` waits without a limit. Raises
+        `juia.exceptions.WaitTimeoutError` if the process is still running when
+        the timeout elapses, and
+        `juia.exceptions.ApplicationNotAttachedError` while unattached.
         """
         identity = self._require_identity()
         launched = self._current_launched()
@@ -188,9 +204,12 @@ class Application:
     # -- Shutdown ------------------------------------------------------------
 
     def kill(self) -> None:
-        """Terminate forcefully (no graceful close), then wait briefly to reap.
+        """Terminate the process forcefully and wait briefly for it to exit.
 
-        No-op if the process is already gone or its pid was reused.
+        Does nothing if the process has already exited or its process id has
+        been reused. Raises `juia.exceptions.ApplicationNotAttachedError` while
+        unattached and `juia.exceptions.ProcessAccessDeniedError` if the process
+        cannot be terminated.
         """
         self._kill_now()
 
@@ -227,10 +246,12 @@ class Application:
         timeout: float = DEFAULT_CLOSE_TIMEOUT,
         kill_if_close_fails: bool = True,
     ) -> bool:
-        """Ask the app to close by posting `WM_CLOSE` to all visible top-level windows.
+        """Ask the application to close via its visible top-level windows.
 
-        Waits up to `timeout`, then escalates to `kill` when
-        `kill_if_close_fails`. Returns `True` if it exited within the timeout.
+        Waits up to `timeout` seconds for it to exit. If it does not exit in
+        time and `kill_if_close_fails` is true, terminates it forcefully.
+        Returns `True` only if the application exited within the timeout.
+        Raises `juia.exceptions.ApplicationNotAttachedError` if unattached.
         """
         return self._close_now(timeout=timeout, kill_if_close_fails=kill_if_close_fails)
 
@@ -264,13 +285,15 @@ class Application:
         native_window_handle: int | None = None,
         found_index: int | None = None,
     ) -> Locator[Window]:
-        """A locator for one of the app's top-level windows.
+        """A locator for one of the application's top-level windows.
 
-        Accepts the window-relevant criteria: string properties take
-        `juia.conditions.StringMatch`, booleans and the HWND are exact.
-        Performs no COM work until resolved. The current pid is ANDed into the
-        criteria at every resolution, so re-attaching re-targets it; resolving
-        while unattached raises
+        String criteria accept `juia.conditions.StringMatch`; boolean criteria
+        and `native_window_handle` match exactly. `found_index` selects among
+        matches.
+
+        Building the locator performs no UI lookup. At every resolution, only
+        windows of the application's current process match, so attaching again
+        re-targets the locator. Resolving while unattached raises
         `juia.exceptions.ApplicationNotAttachedError`.
         """
         criteria = Criteria(

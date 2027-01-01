@@ -1,12 +1,9 @@
 """Low-level access to the native UI Automation COM library.
 
-This module is the single place that talks to `comtypes` and the generated
-`UIAutomationClient` typelib. Everything above this layer works with the typed
-wrappers in `juia` and never imports `comtypes` directly.
-
-Native COM objects are treated as opaque (typed as `Any`) because the
-comtypes-generated interfaces have no static stubs; all interaction is funnelled
-through the small, typed helper functions here.
+Owns the generated UIA typelib (`CUIAutomation8`) and the `comtypes` calls;
+`juia._com.errors` imports only `COMError` for translation, and the package
+init sets comtypes' apartment flag before import. See
+`docs/decisions/uia-access.md` for connection, element, and pattern rules.
 """
 
 import logging
@@ -107,10 +104,10 @@ class Uia(Protocol):
 
 
 class _Uia:
-    """Owns the root `IUIAutomation` COM object and factory helpers.
+    """Owns the root UIA COM object and factory helpers.
 
-    A single instance is shared for a process; `juia.locator.desktop`
-    creates it lazily. Implements the `Uia` Protocol.
+    One instance is created per thread by `get_uia` and reused. Implements the
+    `Uia` Protocol.
     """
 
     def __init__(self) -> None:

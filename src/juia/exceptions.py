@@ -1,14 +1,27 @@
 """Typed exceptions for juia.
 
-Native COM `HRESULT` failures are translated into these by the COM layer so
-call sites never deal with raw `comtypes.COMError`.
+All domain failures derive from `JuiaError`. Programmer errors keep the
+standard `ValueError` / `TypeError`; OS, input, and drawing failures keep
+`OSError`.
 
-The hierarchy separates the failure layers:
+* **Application / process** -- unattached or still-running handles, launch
+  failures, and missing or protected processes.
+* **Element resolution** -- `ElementNotFoundError` (an element lookup resolved
+  nothing), `ElementCountError` (its `find_all` count-bound subclass), and
+  `ElementAmbiguousError` (a strict search matched several elements).
+* **Element state** -- `ElementNotAvailableError` (an already-resolved element
+  went stale), `ElementNotEnabledError`, `NoClickablePointError`.
+* **Unsupported capabilities** -- `NotSupportedError`, with
+  `PatternNotSupportedError` and `PropertyNotSupportedError`.
+* **Waiting and expectations** -- `WaitTimeoutError` (a juia wait) and
+  `UiaTimeoutError` (an automation call) are distinct. `ExpectationError` is an
+  `AssertionError`, not a `JuiaError`; `ScreenshotExpectationError` subclasses
+  it.
+* **Native windows** -- `NativeWindowError` and its subclasses, independent of
+  UIA.
+* **Other** -- `ComCallError` for an untranslated UIA call failure.
 
-* **Application / process** -- handling a logical application and its process.
-* **Element resolution** -- searching for an element (not found / ambiguous).
-* **Element state** -- a live element handle became stale or cannot act.
-* **Native windows** -- direct HWND operations (independent of UIA).
+See `docs/decisions/uia-access.md` for implementation notes.
 """
 
 from typing import TYPE_CHECKING, NoReturn
@@ -58,12 +71,13 @@ class NativeWindowTimeoutError(NativeWindowError):
 
 
 class ElementNotFoundError(JuiaError):
-    """A search (`find` / `find_all`) produced no matching element.
+    """An element lookup produced no matching element.
 
-    This is a *resolution* failure: the criteria were not satisfied in the
-    current tree. The element may appear later, so retrying or widening the
-    wait/criteria can help. Use `ElementNotAvailableError` when an
-    already-resolved live handle went stale.
+    This is a *resolution* failure: no element was found for the requested
+    criteria or source (`find` / `find_all`, `Element.parent`, `from_point`,
+    `from_handle`, `focused`). For search-based lookups the element may appear
+    later, so retrying or widening the wait/criteria can help. Use
+    `ElementNotAvailableError` when an already-resolved live handle went stale.
     """
 
 
@@ -97,12 +111,10 @@ class ElementAmbiguousError(JuiaError):
 
 
 class NotSupportedError(JuiaError):
-    """A UIA operation/property/pattern is not supported by the provider.
+    """A UIA operation, property, or pattern is not supported by the provider.
 
-    The COM layer maps `UIA_E_NOTSUPPORTED` here because it cannot know
-    whether a property or a pattern was requested. Typed accessors reclassify
-    this into `PropertyNotSupportedError` or
-    `PatternNotSupportedError`.
+    The shared base for `PatternNotSupportedError` and
+    `PropertyNotSupportedError`.
     """
 
 
@@ -119,8 +131,8 @@ class ElementNotAvailableError(JuiaError):
 
     This is a *state* failure: the element existed when resolved but no longer
     can be used. Retrying the same handle cannot help; re-resolve a
-    `juia.locator.Locator` instead. Distinct from
-    `ElementNotFoundError`, which means a search matched nothing.
+    `juia.locator.Locator` instead. Distinct from `ElementNotFoundError`,
+    which means an element lookup found nothing.
     """
 
 
@@ -158,11 +170,11 @@ class ScreenshotExpectationError(ExpectationError):
 
 
 class UiaTimeoutError(JuiaError):
-    """A UIA COM operation itself timed out."""
+    """A UIA automation call itself timed out (distinct from `WaitTimeoutError`)."""
 
 
 class ComCallError(JuiaError):
-    """An untranslated COM failure occurred during a UIA call."""
+    """A UIA call failed without a more specific typed error."""
 
 
 def _raise_with_context(exc: JuiaError, context: str) -> NoReturn:

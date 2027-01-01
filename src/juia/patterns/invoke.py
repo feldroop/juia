@@ -1,4 +1,7 @@
-"""Invoke pattern."""
+"""Invoke pattern.
+TODO: Let's not link the decision in every single pattern file.
+See `docs/decisions/uia-access.md` for implementation notes.
+"""
 
 import logging
 from typing import TYPE_CHECKING
@@ -14,7 +17,7 @@ _log = logging.getLogger(__name__)
 
 
 class InvokePattern:
-    """Wraps `IUIAutomationInvokePattern`."""
+    """Capability object for an element's invoke pattern."""
 
     def __init__(self, native_pattern: NativeElement, element: Element) -> None:
         self._native_pattern = native_pattern

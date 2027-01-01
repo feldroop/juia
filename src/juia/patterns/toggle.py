@@ -1,4 +1,7 @@
-"""Toggle pattern."""
+"""Toggle pattern.
+
+See `docs/decisions/uia-access.md` for implementation notes.
+"""
 
 import logging
 from enum import IntEnum
@@ -15,7 +18,7 @@ _log = logging.getLogger(__name__)
 
 
 class ToggleState(IntEnum):
-    """State of a toggleable control (`ToggleState_*`)."""
+    """State of a toggleable control."""
 
     OFF = 0
     ON = 1
@@ -23,7 +26,7 @@ class ToggleState(IntEnum):
 
 
 class TogglePattern:
-    """Wraps `IUIAutomationTogglePattern`."""
+    """Capability object for an element's toggle pattern."""
 
     def __init__(self, native_pattern: NativeElement, element: Element) -> None:
         self._native_pattern = native_pattern
@@ -31,6 +34,7 @@ class TogglePattern:
 
     @property
     def toggle_state(self) -> ToggleState:
+        """The control's current toggle state."""
         _observe.before_read(self._element)
         state = ToggleState(
             int(
