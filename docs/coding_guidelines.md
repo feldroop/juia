@@ -30,6 +30,7 @@
 - Prefer concrete types, such as dedicated enums,
   over general classes like `int` and `str`, when it makes sense.
 - We attempt to follow https://peps.python.org/pep-0008/.
+- We prefer composition over inheritance. Inheritance can be used when it is idiomatic, but no complex OOP patterns like virtual functions and multiple inheritance. The hierarchies should be flat and focus on interface inheritance.
 
 ## Documentation
 
