@@ -4,41 +4,24 @@ See `docs/decisions/uia-access.md` for implementation notes.
 """
 
 import logging
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING
 
 from juia import _observe
 from juia._com.errors import com_call
+from juia.patterns._base import _Pattern
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from juia._com.uia import NativeElement
-    from juia.element import Element
-
 _log = logging.getLogger(__name__)
 
 
-class RangeValuePattern:
+class RangeValuePattern(_Pattern):
     """Capability object for an element's numeric range-value pattern.
 
     The numeric counterpart of `ValuePattern`, exposed by sliders and similar
     controls with a bounded range.
     """
-
-    _native_pattern: NativeElement
-    _element: Element
-
-    def __init__(self) -> None:
-        raise TypeError(
-            "RangeValuePattern instances are obtained from element.patterns.range_value."
-        )
-
-    @classmethod
-    def _from_native(cls, native_pattern: NativeElement, element: Element) -> Self:
-        pattern = cls.__new__(cls)
-        pattern._native_pattern = native_pattern
-        pattern._element = element
-        return pattern
 
     @property
     def value(self) -> float:
