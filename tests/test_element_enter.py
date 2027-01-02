@@ -86,20 +86,20 @@ def _make_enterable(
     supports_value: bool = False,
     clear_after_reads: int | None = 0,
 ) -> tuple[Element, list[str], list[list[int]]]:
-    """Return (element, type_calls, hotkey_calls) with keyboard monkeypatched."""
+    """Return (element, type_calls, chord_calls) with keyboard monkeypatched."""
     element = _element(supports_value=supports_value, clear_after_reads=clear_after_reads)
     type_calls: list[str] = []
-    hotkey_calls: list[list[int]] = []
+    chord_calls: list[list[int]] = []
     tap_calls: list[int] = []
     monkeypatch.setattr(
         keyboard,
-        "type",
+        "type_text",
         lambda text, *, pause=0.0: type_calls.append(text),  # noqa: ARG005 - unused pause arg
     )
     monkeypatch.setattr(
         keyboard,
-        "hotkey",
-        lambda *keys, pause=0.0: hotkey_calls.append(list(keys)),  # noqa: ARG005 - unused pause arg
+        "chord",
+        lambda *keys, pause=0.0: chord_calls.append(list(keys)),  # noqa: ARG005 - unused pause arg
     )
     monkeypatch.setattr(
         keyboard,
@@ -107,7 +107,7 @@ def _make_enterable(
         lambda key, *, pause=0.0: tap_calls.append(int(key)),  # noqa: ARG005 - unused pause arg
     )
     monkeypatch.setattr(config.keyboard, "default_pause", 0.0)
-    return element, type_calls, hotkey_calls
+    return element, type_calls, chord_calls
 
 
 def test_enter_focuses_first(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -116,16 +116,16 @@ def test_enter_focuses_first(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(element._uia.focus_calls) == 1  # ty: ignore[missing-attribute] - attribute on test fake
 
 
-def test_enter_text_calls_keyboard_type(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_enter_text_calls_keyboard_type_text(monkeypatch: pytest.MonkeyPatch) -> None:
     element, type_calls, _ = _make_enterable(monkeypatch)
     element.enter_text("hello world")
     assert type_calls == ["hello world"]
 
 
-def test_enter_chord_calls_keyboard_hotkey(monkeypatch: pytest.MonkeyPatch) -> None:
-    element, _, hotkey_calls = _make_enterable(monkeypatch)
+def test_enter_chord_calls_keyboard_chord(monkeypatch: pytest.MonkeyPatch) -> None:
+    element, _, chord_calls = _make_enterable(monkeypatch)
     element.enter(KeySequence().chord(keyboard.Key.CONTROL, keyboard.Key.KEY_C))
-    assert hotkey_calls == [[int(keyboard.Key.CONTROL), int(keyboard.Key.KEY_C)]]
+    assert chord_calls == [[int(keyboard.Key.CONTROL), int(keyboard.Key.KEY_C)]]
 
 
 def test_enter_keys_calls_keyboard_tap(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -141,7 +141,7 @@ def test_enter_keys_calls_keyboard_tap(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_enter_mixed_sequence(monkeypatch: pytest.MonkeyPatch) -> None:
-    element, type_calls, hotkey_calls = _make_enterable(monkeypatch)
+    element, type_calls, chord_calls = _make_enterable(monkeypatch)
     tap_calls: list[int] = []
     monkeypatch.setattr(
         keyboard,
@@ -155,7 +155,7 @@ def test_enter_mixed_sequence(monkeypatch: pytest.MonkeyPatch) -> None:
         .text("hello")
         .keys(keyboard.Key.ENTER)
     )
-    assert hotkey_calls == [[int(keyboard.Key.CONTROL), int(keyboard.Key.KEY_A)]]
+    assert chord_calls == [[int(keyboard.Key.CONTROL), int(keyboard.Key.KEY_A)]]
     assert type_calls == ["hello"]
     assert tap_calls == [int(keyboard.Key.ENTER)]
 
@@ -210,7 +210,7 @@ def test_enter_waits_for_async_clear_before_typing(
     observed: list[tuple[str, str]] = []
     monkeypatch.setattr(
         keyboard,
-        "type",
+        "type_text",
         lambda text, *, pause=0.0: observed.append((text, element.patterns.value.value)),  # noqa: ARG005 - unused pause arg
     )
 

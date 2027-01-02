@@ -29,6 +29,7 @@ from juia.enums import (
     FillType,
     HeadingLevel,
     LandmarkType,
+    LegacyIAccessiblePropertyId,
     LiveSetting,
     OrientationType,
     PatternId,
@@ -202,9 +203,13 @@ class Element:
     def details(self) -> str:
         """Return a multi-line dump of this element's properties and patterns.
 
-        A debugging aid (complements `print_subtree`): lists the supported,
-        non-default properties and the supported patterns as a stable, sorted,
-        human-readable string. Example:
+        A debugging aid (complements `print_subtree`). Lists properties that
+        have a useful value, including pattern-specific and provider-defined
+        properties, plus the supported patterns. Missing, empty, and default
+        values are omitted, as are values that cannot be shown as text (such
+        as element references).
+
+        Example:
 
         ```
         Element (BUTTON)
@@ -553,7 +558,7 @@ class Element:
         (defaults to `juia.config.keyboard.default_pause`).
 
         Clearing only ever uses the element's Value pattern and never
-        synthesized Ctrl+A/Delete, so a hotkey-only sequence is safe. After
+        synthesized Ctrl+A/Delete, so a chord-only sequence is safe. After
         clearing, the method waits until the element reads as empty before
         sending keys, so async providers cannot apply the clear late.
 
@@ -578,9 +583,9 @@ class Element:
         effective_pause = config.keyboard.default_pause if pause is None else pause
         for step in sequence._steps:
             if isinstance(step, _ChordStep):
-                keyboard.hotkey(*step.keys, pause=effective_pause)
+                keyboard.chord(*step.keys, pause=effective_pause)
             elif isinstance(step, _TextStep):
-                keyboard.type(step.text, pause=effective_pause)
+                keyboard.type_text(step.text, pause=effective_pause)
             elif isinstance(step, _KeysStep):
                 for key in step.keys:
                     if effective_pause > 0:
@@ -684,18 +689,14 @@ class Element:
         """Return this element's parent in the UIA ControlView tree.
 
         This is a live, immediate navigation step: no criteria are matched and
-        no waiting is performed.
+        no waiting is performed. Call `parent()` repeatedly to reach ancestors;
+        criteria-based upward search is not provided.
 
         The returned element is the *tree* parent, i.e. whichever ControlView
         node contains this one -- e.g. a group box, a pane, the document, or the
         top-level window. It is wrapped in its typed control class when one is
         registered for its control type (like `from_point` / `focused`),
         statically typed as `Element`.
-
-        TODO: is upward search possible? I am not sure.
-        criteria-based upward *search* (e.g. "nearest ancestor of type WINDOW")
-        belongs in the locator world: use `element.as_locator().child(...)`
-        constructions or resolve and walk.
 
         - Raises `ElementNotFoundError`: If the element has no parent (it is the
             desktop root).
@@ -790,7 +791,7 @@ class Element:
 
     # -- Internal helper ------------------------------------------------------
 
-    def _require(self, property_id: PropertyId) -> NativeValue:
+    def _require_property(self, property_id: PropertyId) -> NativeValue:
         """Read a property, raising if the element does not support it.
 
         Uses `GetCurrentPropertyValueEx(ignoreDefaultValue=True)` and checks
@@ -814,6 +815,30 @@ class Element:
         _log.debug("%s read %s = %r", self, property_id.name, raw)
         return raw
 
+    def _element_property(self, property_id: PropertyId) -> NativeElement | None:
+        """Read an element-reference property, raising if the element does not support it."""
+        _observe.before_read(self)
+        try:
+            native = self._uia.get_element_property(self._native_element, property_id)
+        except NotSupportedError as exc:
+            raise PropertyNotSupportedError(self._unsupported_message(property_id)) from exc
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while reading property {property_id.name} of {self!r}")
+        _log.debug("%s read %s = %r", self, property_id.name, native)
+        return native
+
+    def _element_array_property(self, property_id: PropertyId) -> list[NativeElement]:
+        """Read an element-array property, raising if the element does not support it."""
+        _observe.before_read(self)
+        try:
+            natives = self._uia.get_element_array_property(self._native_element, property_id)
+        except NotSupportedError as exc:
+            raise PropertyNotSupportedError(self._unsupported_message(property_id)) from exc
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while reading property {property_id.name} of {self!r}")
+        _log.debug("%s read %s = %r", self, property_id.name, natives)
+        return natives
+
     def _unsupported_message(self, property_id: PropertyId) -> str:
         return (
             f"Property {property_id.name} is not supported by {self!r}. "
@@ -832,7 +857,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return tuple(int(v) for v in self._require(PropertyId.RUNTIME_ID))
+        return tuple(int(v) for v in self._require_property(PropertyId.RUNTIME_ID))
 
     @property
     def bounding_rectangle(self) -> Rectangle:
@@ -841,7 +866,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        left, top, width, height = self._require(PropertyId.BOUNDING_RECTANGLE)
+        left, top, width, height = self._require_property(PropertyId.BOUNDING_RECTANGLE)
         return Rectangle(left, top, left + width, top + height)
 
     @property
@@ -851,7 +876,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return int(self._require(PropertyId.PROCESS_ID))
+        return int(self._require_property(PropertyId.PROCESS_ID))
 
     @property
     def control_type(self) -> ControlType:
@@ -862,7 +887,7 @@ class Element:
         - Raises `ValueError`: If the element reports a control-type id that is not
             a known `juia.enums.ControlType` member.
         """
-        raw = self._require(PropertyId.CONTROL_TYPE)
+        raw = self._require_property(PropertyId.CONTROL_TYPE)
         return ControlType(int(raw))
 
     @property
@@ -872,7 +897,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.LOCALIZED_CONTROL_TYPE))
+        return str(self._require_property(PropertyId.LOCALIZED_CONTROL_TYPE))
 
     @property
     def name(self) -> str:
@@ -881,7 +906,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.NAME))
+        return str(self._require_property(PropertyId.NAME))
 
     @property
     def accelerator_key(self) -> str:
@@ -890,7 +915,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.ACCELERATOR_KEY))
+        return str(self._require_property(PropertyId.ACCELERATOR_KEY))
 
     @property
     def access_key(self) -> str:
@@ -899,7 +924,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.ACCESS_KEY))
+        return str(self._require_property(PropertyId.ACCESS_KEY))
 
     @property
     def has_keyboard_focus(self) -> bool:
@@ -908,7 +933,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.HAS_KEYBOARD_FOCUS))
+        return bool(self._require_property(PropertyId.HAS_KEYBOARD_FOCUS))
 
     @property
     def is_keyboard_focusable(self) -> bool:
@@ -917,7 +942,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_KEYBOARD_FOCUSABLE))
+        return bool(self._require_property(PropertyId.IS_KEYBOARD_FOCUSABLE))
 
     @property
     def is_enabled(self) -> bool:
@@ -926,7 +951,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_ENABLED))
+        return bool(self._require_property(PropertyId.IS_ENABLED))
 
     @property
     def automation_id(self) -> str:
@@ -935,7 +960,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.AUTOMATION_ID))
+        return str(self._require_property(PropertyId.AUTOMATION_ID))
 
     @property
     def class_name(self) -> str:
@@ -944,7 +969,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.CLASS_NAME))
+        return str(self._require_property(PropertyId.CLASS_NAME))
 
     @property
     def help_text(self) -> str:
@@ -953,7 +978,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.HELP_TEXT))
+        return str(self._require_property(PropertyId.HELP_TEXT))
 
     @property
     def culture(self) -> int:
@@ -964,7 +989,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return int(self._require(PropertyId.CULTURE))
+        return int(self._require_property(PropertyId.CULTURE))
 
     @property
     def is_control_element(self) -> bool:
@@ -973,7 +998,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_CONTROL_ELEMENT))
+        return bool(self._require_property(PropertyId.IS_CONTROL_ELEMENT))
 
     @property
     def is_content_element(self) -> bool:
@@ -982,7 +1007,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_CONTENT_ELEMENT))
+        return bool(self._require_property(PropertyId.IS_CONTENT_ELEMENT))
 
     @property
     def is_password(self) -> bool:
@@ -991,7 +1016,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_PASSWORD))
+        return bool(self._require_property(PropertyId.IS_PASSWORD))
 
     @property
     def native_window_handle(self) -> int:
@@ -1000,7 +1025,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return int(self._require(PropertyId.NATIVE_WINDOW_HANDLE))
+        return int(self._require_property(PropertyId.NATIVE_WINDOW_HANDLE))
 
     @property
     def item_type(self) -> str:
@@ -1011,7 +1036,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.ITEM_TYPE))
+        return str(self._require_property(PropertyId.ITEM_TYPE))
 
     @property
     def is_offscreen(self) -> bool:
@@ -1020,7 +1045,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_OFFSCREEN))
+        return bool(self._require_property(PropertyId.IS_OFFSCREEN))
 
     @property
     def orientation(self) -> OrientationType:
@@ -1033,7 +1058,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return OrientationType(int(self._require(PropertyId.ORIENTATION)))
+        return OrientationType(int(self._require_property(PropertyId.ORIENTATION)))
 
     @property
     def framework_id(self) -> str:
@@ -1042,7 +1067,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.FRAMEWORK_ID))
+        return str(self._require_property(PropertyId.FRAMEWORK_ID))
 
     @property
     def is_required_for_form(self) -> bool:
@@ -1051,7 +1076,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_REQUIRED_FOR_FORM))
+        return bool(self._require_property(PropertyId.IS_REQUIRED_FOR_FORM))
 
     @property
     def item_status(self) -> str:
@@ -1060,7 +1085,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.ITEM_STATUS))
+        return str(self._require_property(PropertyId.ITEM_STATUS))
 
     # -- Newer properties (30100+) -------------------------------------------
     # These may not be supported by all elements; unsupported raises.
@@ -1074,7 +1099,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.ARIA_ROLE))
+        return str(self._require_property(PropertyId.ARIA_ROLE))
 
     @property
     def aria_properties(self) -> str:
@@ -1085,7 +1110,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.ARIA_PROPERTIES))
+        return str(self._require_property(PropertyId.ARIA_PROPERTIES))
 
     @property
     def is_data_valid_for_form(self) -> bool:
@@ -1094,7 +1119,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_DATA_VALID_FOR_FORM))
+        return bool(self._require_property(PropertyId.IS_DATA_VALID_FOR_FORM))
 
     @property
     def provider_description(self) -> str:
@@ -1103,7 +1128,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.PROVIDER_DESCRIPTION))
+        return str(self._require_property(PropertyId.PROVIDER_DESCRIPTION))
 
     @property
     def optimize_for_visual_content(self) -> bool:
@@ -1112,7 +1137,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.OPTIMIZE_FOR_VISUAL_CONTENT))
+        return bool(self._require_property(PropertyId.OPTIMIZE_FOR_VISUAL_CONTENT))
 
     @property
     def is_peripheral(self) -> bool:
@@ -1123,7 +1148,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_PERIPHERAL))
+        return bool(self._require_property(PropertyId.IS_PERIPHERAL))
 
     @property
     def position_in_set(self) -> int:
@@ -1132,7 +1157,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return int(self._require(PropertyId.POSITION_IN_SET))
+        return int(self._require_property(PropertyId.POSITION_IN_SET))
 
     @property
     def size_of_set(self) -> int:
@@ -1141,7 +1166,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return int(self._require(PropertyId.SIZE_OF_SET))
+        return int(self._require_property(PropertyId.SIZE_OF_SET))
 
     @property
     def level(self) -> int:
@@ -1150,7 +1175,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return int(self._require(PropertyId.LEVEL))
+        return int(self._require_property(PropertyId.LEVEL))
 
     @property
     def annotation_types(self) -> tuple[AnnotationType, ...]:
@@ -1161,7 +1186,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        raw = self._require(PropertyId.ANNOTATION_TYPES)
+        raw = self._require_property(PropertyId.ANNOTATION_TYPES)
         return tuple(AnnotationType(int(v)) for v in raw)
 
     @property
@@ -1174,7 +1199,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return LandmarkType(int(self._require(PropertyId.LANDMARK_TYPE)))
+        return LandmarkType(int(self._require_property(PropertyId.LANDMARK_TYPE)))
 
     @property
     def localized_landmark_type(self) -> str:
@@ -1185,7 +1210,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.LOCALIZED_LANDMARK_TYPE))
+        return str(self._require_property(PropertyId.LOCALIZED_LANDMARK_TYPE))
 
     @property
     def full_description(self) -> str:
@@ -1196,7 +1221,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return str(self._require(PropertyId.FULL_DESCRIPTION))
+        return str(self._require_property(PropertyId.FULL_DESCRIPTION))
 
     @property
     def fill_color(self) -> int:
@@ -1205,7 +1230,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return int(self._require(PropertyId.FILL_COLOR))
+        return int(self._require_property(PropertyId.FILL_COLOR))
 
     @property
     def outline_color(self) -> tuple[int, ...]:
@@ -1217,7 +1242,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        raw = self._require(PropertyId.OUTLINE_COLOR)
+        raw = self._require_property(PropertyId.OUTLINE_COLOR)
         return tuple(int(v) for v in raw)
 
     @property
@@ -1227,7 +1252,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return FillType(int(self._require(PropertyId.FILL_TYPE)))
+        return FillType(int(self._require_property(PropertyId.FILL_TYPE)))
 
     @property
     def visual_effects(self) -> VisualEffects:
@@ -1239,7 +1264,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return VisualEffects(int(self._require(PropertyId.VISUAL_EFFECTS)))
+        return VisualEffects(int(self._require_property(PropertyId.VISUAL_EFFECTS)))
 
     @property
     def outline_thickness(self) -> tuple[float, ...]:
@@ -1251,7 +1276,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        raw = self._require(PropertyId.OUTLINE_THICKNESS)
+        raw = self._require_property(PropertyId.OUTLINE_THICKNESS)
         return tuple(float(v) for v in raw)
 
     @property
@@ -1261,7 +1286,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return Point(*self._require(PropertyId.CENTER_POINT))
+        return Point(*self._require_property(PropertyId.CENTER_POINT))
 
     @property
     def rotation(self) -> float:
@@ -1270,7 +1295,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return float(self._require(PropertyId.ROTATION))
+        return float(self._require_property(PropertyId.ROTATION))
 
     @property
     def size(self) -> tuple[float, float]:
@@ -1279,7 +1304,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        raw = self._require(PropertyId.SIZE)
+        raw = self._require_property(PropertyId.SIZE)
         return float(raw[0]), float(raw[1])
 
     @property
@@ -1289,7 +1314,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return LiveSetting(int(self._require(PropertyId.LIVE_SETTING)))
+        return LiveSetting(int(self._require_property(PropertyId.LIVE_SETTING)))
 
     @property
     def heading_level(self) -> HeadingLevel:
@@ -1298,7 +1323,7 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return HeadingLevel(int(self._require(PropertyId.HEADING_LEVEL)))
+        return HeadingLevel(int(self._require_property(PropertyId.HEADING_LEVEL)))
 
     @property
     def is_dialog(self) -> bool:
@@ -1307,37 +1332,118 @@ class Element:
         - Raises `PropertyNotSupportedError`: If the element does not support this
             property.
         """
-        return bool(self._require(PropertyId.IS_DIALOG))
+        return bool(self._require_property(PropertyId.IS_DIALOG))
+
+    # -- Element-reference properties -----------------------------------------
+
+    @property
+    def labeled_by(self) -> Element | None:
+        """Return the element that labels this element, or `None` if there is none.
+
+        - Raises `PropertyNotSupportedError`: If the element does not support this
+            property.
+        """
+        native = self._element_property(PropertyId.LABELED_BY)
+        return None if native is None else self._wrap(self._uia, native)
+
+    @property
+    def controller_for(self) -> tuple[Element, ...]:
+        """Return the elements controlled or affected by this element.
+
+        - Raises `PropertyNotSupportedError`: If the element does not support this
+            property.
+        """
+        return tuple(
+            self._wrap(self._uia, native)
+            for native in self._element_array_property(PropertyId.CONTROLLER_FOR)
+        )
+
+    @property
+    def described_by(self) -> tuple[Element, ...]:
+        """Return the elements that provide more information about this element.
+
+        - Raises `PropertyNotSupportedError`: If the element does not support this
+            property.
+        """
+        return tuple(
+            self._wrap(self._uia, native)
+            for native in self._element_array_property(PropertyId.DESCRIBED_BY)
+        )
+
+    @property
+    def flows_to(self) -> tuple[Element, ...]:
+        """Return the elements that follow this element in the suggested reading order.
+
+        - Raises `PropertyNotSupportedError`: If the element does not support this
+            property.
+        """
+        return tuple(
+            self._wrap(self._uia, native)
+            for native in self._element_array_property(PropertyId.FLOWS_TO)
+        )
+
+    @property
+    def flows_from(self) -> tuple[Element, ...]:
+        """Return the elements that precede this element in the suggested reading order.
+
+        - Raises `PropertyNotSupportedError`: If the element does not support this
+            property.
+        """
+        return tuple(
+            self._wrap(self._uia, native)
+            for native in self._element_array_property(PropertyId.FLOWS_FROM)
+        )
 
     # -- Generic property access & discovery ---------------------------------
 
-    def get_property(self, property_id: PropertyId) -> object:
+    def get_property(self, property_id: PropertyId | LegacyIAccessiblePropertyId | int) -> object:
         """Read any element property by id (a generic escape hatch).
 
-        TODO: the goal is to have all props as accessors. Why do we not have it?
-        Use this for properties without a typed accessor (e.g. element-reference
-        properties like `LABELED_BY`) or for debugging and inspection. The raw
-        value is returned with no type conversion. Unlike the typed accessors,
-        this does not raise `PropertyNotSupportedError`; it returns the
+        Accepts a standard `PropertyId`, a `LegacyIAccessiblePropertyId`, or a
+        custom property id returned by `raw_supported_properties`. The raw
+        value is returned with no type conversion. Standard value properties
+        have typed accessors; element-reference properties are wrapped by
+        `labeled_by`, `described_by`, `controller_for`, `flows_to`, and
+        `flows_from`. `ANNOTATION_OBJECTS` has no typed accessor and is only
+        available here as a raw value. Unlike the typed accessors, this method
+        does not raise `PropertyNotSupportedError`; it returns the
         UIA-documented default value for unsupported properties.
         """
         if property_id != PropertyId.BOUNDING_RECTANGLE:
             _observe.before_read(self)
+        label = (
+            property_id.name
+            if isinstance(property_id, (PropertyId, LegacyIAccessiblePropertyId))
+            else str(property_id)
+        )
         try:
             return self._uia.get_property(self._native_element, property_id)
         except JuiaError as exc:
-            _raise_with_context(exc, f"while reading property {property_id.name} of {self!r}")
+            _raise_with_context(exc, f"while reading property {label} of {self!r}")
 
     def supported_properties(self) -> list[PropertyId]:
-        """Return the property ids this element reports as supported.
+        """Return the standard property ids this element reports as supported.
 
-        TODO: are custom props really possible? Then we should have a raw_supported_properties that allows retrieving all ids. then also adjust docs elsewhere.
-        Custom property ids registered by third-party providers (not in
-        `juia.enums.PropertyId`) are filtered out.
+        Custom property ids registered by third-party providers are filtered
+        out; use `raw_supported_properties` to include them.
         """
         _observe.before_read(self)
         try:
             return self._uia.get_supported_properties(self._native_element)
+        except JuiaError as exc:
+            _raise_with_context(exc, f"while listing supported properties of {self!r}")
+
+    def raw_supported_properties(self) -> list[int]:
+        """Return every property id this element reports as supported.
+
+        Includes custom property ids registered by third-party providers, which
+        `supported_properties` filters out. Pass an id to `get_property` to read
+        its raw value.
+        """
+        _observe.before_read(self)
+        try:
+            raw_properties = self._uia.get_raw_supported_properties(self._native_element)
+            return [pid for pid, _ in raw_properties]
         except JuiaError as exc:
             _raise_with_context(exc, f"while listing supported properties of {self!r}")
 

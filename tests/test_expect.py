@@ -625,7 +625,7 @@ class _StaleAfterReadUia(FakeUia):
         self.property_read_calls = 0
 
     def get_property_or_none(
-        self, element: dict[object, object], property_id: PropertyId
+        self, element: dict[object, object], property_id: PropertyId | int
     ) -> object | None:
         self.property_read_calls += 1
         if self.property_read_calls >= self._stale_after:
@@ -700,7 +700,9 @@ def test_to_be_gone_with_locator_resolves_once_then_waits_for_staleness() -> Non
             self._stale_after = stale_after
             self.gone_probe_calls = 0
 
-        def get_property(self, element: dict[object, object], property_id: PropertyId) -> object:
+        def get_property(
+            self, element: dict[object, object], property_id: PropertyId | int
+        ) -> object:
             self.gone_probe_calls += 1
             if self.gone_probe_calls >= self._stale_after:
                 raise ElementNotAvailableError("element went stale")

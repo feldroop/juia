@@ -4,13 +4,23 @@ The formatters are pure functions tested on hand-built values; the discovery
 and `details()` tests use a fake `Uia` so no COM is involved.
 """
 
+from typing import TYPE_CHECKING
+
 import pytest
 
-from juia import ControlType, Element, PatternId, PropertyId
+from juia import (
+    Button,
+    ControlType,
+    Element,
+    LegacyIAccessiblePropertyId,
+    PatternId,
+    PropertyId,
+)
 from juia._properties import (
     collect_properties,
     format_property_name,
     format_property_value,
+    format_raw_property_name,
 )
 from juia.enums import (
     AnnotationType,
@@ -24,6 +34,9 @@ from juia.enums import (
 from juia.exceptions import PropertyNotSupportedError
 from juia.geometry import Point, Rectangle
 from tests._fakes import FakeUia
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 # -- format_property_name ----------------------------------------------------
 
@@ -42,6 +55,22 @@ def test_format_pattern_availability_name() -> None:
         format_property_name(PropertyId.IS_LEGACY_IACCESSIBLE_PATTERN_AVAILABLE)
         == "legacy iaccessible pattern"
     )
+
+
+# -- format_raw_property_name ------------------------------------------------
+
+
+def test_format_raw_property_name_uses_reported_name() -> None:
+    assert format_raw_property_name(30199, "CustomProperty") == "CustomProperty"
+
+
+def test_format_raw_property_name_escapes_control_chars() -> None:
+    assert format_raw_property_name(30199, "Custom\nName") == "Custom\\nName"
+
+
+def test_format_raw_property_name_falls_back_to_id() -> None:
+    assert format_raw_property_name(30199, None) == "property_30199"
+    assert format_raw_property_name(30199, "  ") == "property_30199"
 
 
 # -- format_property_value ---------------------------------------------------
@@ -125,22 +154,72 @@ def test_format_value_float_nonzero() -> None:
     assert format_property_value(PropertyId.ROTATION, 45.5) == "45.5"
 
 
+class _UnsafeRepr:
+    def __repr__(self) -> str:
+        raise AssertionError("repr must not be called")
+
+
+def test_format_standard_value_opaque_is_skipped() -> None:
+    assert format_property_value(PropertyId.NAME, _UnsafeRepr()) is None
+
+
+def test_format_raw_value_primitives() -> None:
+    assert format_property_value(30199, "custom") == "'custom'"
+    assert format_property_value(30199, 42) == "42"
+    assert format_property_value(30199, 1.5) == "1.5"
+    assert format_property_value(30199, True) == "True"  # noqa: FBT003 - boolean value under test
+
+
+def test_format_raw_value_skips_defaults() -> None:
+    assert format_property_value(30199, None) is None
+    assert format_property_value(30199, "") is None
+    assert format_property_value(30199, 0) is None
+    assert format_property_value(30199, 0.0) is None
+    assert format_property_value(30199, False) is None  # noqa: FBT003 - boolean value under test
+
+
+def test_format_raw_value_skips_opaque_objects() -> None:
+    assert format_property_value(30199, _UnsafeRepr()) is None
+    assert format_property_value(30199, (_UnsafeRepr(),)) is None
+
+
+def test_format_raw_value_sequences() -> None:
+    assert format_property_value(30199, (1, 0, "x", True, False)) == "(1, 0, 'x', True, False)"
+    assert format_property_value(30199, ("solo",)) == "('solo',)"
+    assert format_property_value(30199, ()) is None
+
+
 # -- collect_properties ------------------------------------------------------
 
 
 class _PropsUia(FakeUia):
     """A FakeUia that returns canned supported-property lists."""
 
-    def __init__(self, element: dict[object, object], supported: list[PropertyId]) -> None:
+    def __init__(
+        self,
+        element: dict[object, object],
+        supported: Sequence[PropertyId | int],
+        *,
+        names: dict[int, str | None] | None = None,
+    ) -> None:
         super().__init__()
         self._element = element
         self._supported = supported
+        self._names = names or {}
 
     def get_supported_properties(self, element: object) -> list[PropertyId]:  # noqa: ARG002 - required by Uia Protocol
-        return self._supported
+        return [pid for pid in self._supported if isinstance(pid, PropertyId)]
 
-    def get_property(self, element: object, property_id: PropertyId) -> object:  # noqa: ARG002 - required by Uia Protocol
+    def get_raw_supported_properties(self, element: object) -> list[tuple[int, str | None]]:  # noqa: ARG002 - required by Uia Protocol
+        return [(int(pid), self._names.get(int(pid))) for pid in self._supported]
+
+    def get_property(self, element: object, property_id: PropertyId | int) -> object:
+        if isinstance(element, dict):
+            return element.get(property_id)
         return self._element.get(property_id)
+
+    def get_property_or_none(self, element: object, property_id: PropertyId | int) -> object | None:
+        return self.get_property(element, property_id)
 
     def get_supported_patterns(self, element: object) -> list[PatternId]:  # noqa: ARG002 - required by Uia Protocol
         return []
@@ -191,6 +270,34 @@ def test_collect_properties_ascii_only_escapes() -> None:
     result = collect_properties(uia, object(), ascii_only=True)
     for _, value in result:
         assert value.isascii()
+
+
+def test_collect_properties_includes_non_enum_properties() -> None:
+    custom_id = 30199
+    legacy_id = 30092
+    element: dict[object, object] = {
+        PropertyId.NAME: "OK",
+        legacy_id: "Close",
+        custom_id: "custom",
+    }
+    uia = _PropsUia(
+        element,
+        [PropertyId.NAME, legacy_id, custom_id],
+        names={legacy_id: "LegacyIAccessiblePattern.Name"},
+    )
+    result = collect_properties(uia, object())
+    assert result == (
+        ("LegacyIAccessiblePattern.Name", "'Close'"),
+        ("name", "'OK'"),
+        ("property_30199", "'custom'"),
+    )
+
+
+def test_collect_properties_skips_opaque_non_enum_values() -> None:
+    custom_id = 30199
+    element: dict[object, object] = {custom_id: _UnsafeRepr()}
+    uia = _PropsUia(element, [custom_id], names={custom_id: "CustomProperty"})
+    assert collect_properties(uia, object()) == ()
 
 
 # -- Element property discovery & details ------------------------------------
@@ -299,6 +406,22 @@ def test_details_omits_patterns_line_when_none() -> None:
     el = Element._from_native(uia, element)
     details = el.details()
     assert "supported_patterns" not in details
+
+
+def test_details_includes_non_enum_properties() -> None:
+    legacy_id = 30092
+    element: dict[object, object] = {
+        PropertyId.CONTROL_TYPE: int(ControlType.BUTTON),
+        legacy_id: "Close",
+    }
+    uia = _PropsUia(
+        element,
+        [PropertyId.CONTROL_TYPE, legacy_id],
+        names={legacy_id: "LegacyIAccessiblePattern.Name"},
+    )
+    el = Element._from_native(uia, element)
+    details = el.details()
+    assert "  LegacyIAccessiblePattern.Name: 'Close'" in details
 
 
 # -- Raise-on-unsupported ----------------------------------------------------
@@ -515,3 +638,114 @@ def test_element_property_raises_when_unsupported() -> None:
         _ = el.name
     with pytest.raises(PropertyNotSupportedError):
         _ = el.aria_role
+
+
+# -- Element-reference properties --------------------------------------------
+
+
+def test_labeled_by_wraps_typed_element() -> None:
+    label: dict[object, object] = {PropertyId.CONTROL_TYPE: int(ControlType.BUTTON)}
+    element: dict[object, object] = {PropertyId.LABELED_BY: label}
+    uia = _PropsUia(element, [PropertyId.LABELED_BY])
+    el = Element._from_native(uia, element)
+
+    result = el.labeled_by
+
+    assert isinstance(result, Button)
+    assert result is not None
+    assert result._native_element is label
+
+
+def test_labeled_by_returns_none_when_null() -> None:
+    element: dict[object, object] = {PropertyId.LABELED_BY: None}
+    uia = _PropsUia(element, [PropertyId.LABELED_BY])
+    el = Element._from_native(uia, element)
+
+    assert el.labeled_by is None
+
+
+@pytest.mark.parametrize(
+    ("attribute", "property_id"),
+    [
+        ("controller_for", PropertyId.CONTROLLER_FOR),
+        ("described_by", PropertyId.DESCRIBED_BY),
+        ("flows_to", PropertyId.FLOWS_TO),
+        ("flows_from", PropertyId.FLOWS_FROM),
+    ],
+)
+def test_element_array_properties_wrap_elements(attribute: str, property_id: PropertyId) -> None:
+    first: dict[object, object] = {PropertyId.CONTROL_TYPE: int(ControlType.BUTTON)}
+    second: dict[object, object] = {PropertyId.CONTROL_TYPE: int(ControlType.TEXT)}
+    element: dict[object, object] = {property_id: [first, second]}
+    uia = _PropsUia(element, [property_id])
+    el = Element._from_native(uia, element)
+
+    result = getattr(el, attribute)
+
+    assert len(result) == 2
+    assert isinstance(result[0], Button)
+    assert result[0]._native_element is first
+    assert type(result[1]) is Element
+    assert result[1]._native_element is second
+
+
+@pytest.mark.parametrize(
+    "attribute",
+    ["labeled_by", "controller_for", "described_by", "flows_to", "flows_from"],
+)
+def test_element_reference_property_raises_when_unsupported(attribute: str) -> None:
+    element: dict[object, object] = {}
+    uia = _PropsUia(element, [])
+    el = Element._from_native(uia, element)
+
+    with pytest.raises(PropertyNotSupportedError):
+        getattr(el, attribute)
+
+
+# -- LegacyIAccessible property ids -------------------------------------------
+
+
+def test_legacy_iaccessible_property_ids_cover_the_standard_range() -> None:
+    assert [int(pid) for pid in LegacyIAccessiblePropertyId] == list(range(30091, 30101))
+
+
+def test_legacy_iaccessible_property_id_works_with_get_property() -> None:
+    element: dict[object, object] = {LegacyIAccessiblePropertyId.NAME: "Close"}
+    uia = _PropsUia(element, [LegacyIAccessiblePropertyId.NAME])
+    el = Element._from_native(uia, element)
+
+    assert el.get_property(LegacyIAccessiblePropertyId.NAME) == "Close"
+    assert el.supported_properties() == []
+    assert el.raw_supported_properties() == [int(LegacyIAccessiblePropertyId.NAME)]
+
+
+# -- Custom property ids ------------------------------------------------------
+
+
+class _CustomPropsUia(_PropsUia):
+    def __init__(
+        self,
+        element: dict[object, object],
+        supported: list[PropertyId],
+        raw_properties: list[tuple[int, str | None]],
+    ) -> None:
+        super().__init__(element, supported)
+        self._raw_properties = raw_properties
+
+    def get_raw_supported_properties(self, element: object) -> list[tuple[int, str | None]]:  # noqa: ARG002 - required by Uia Protocol
+        return self._raw_properties
+
+
+def test_raw_supported_properties_includes_custom_ids() -> None:
+    custom_id = 30199
+    element: dict[object, object] = {PropertyId.NAME: "hello", custom_id: "custom"}
+    uia = _CustomPropsUia(
+        element,
+        [PropertyId.NAME],
+        [(int(PropertyId.NAME), "Name"), (custom_id, "CustomProperty")],
+    )
+    el = Element._from_native(uia, element)
+
+    assert el.supported_properties() == [PropertyId.NAME]
+    assert el.raw_supported_properties() == [int(PropertyId.NAME), custom_id]
+    assert el.get_property(custom_id) == "custom"

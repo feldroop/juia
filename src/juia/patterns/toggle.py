@@ -1,8 +1,3 @@
-"""Toggle pattern.
-
-See `docs/decisions/uia-access.md` for implementation notes.
-"""
-
 import logging
 from enum import IntEnum
 

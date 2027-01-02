@@ -32,14 +32,32 @@ def format_property_name(property_id: PropertyId) -> str:
     return name.lower()
 
 
+def format_raw_property_name(property_id: int, reported_name: str | None) -> str:
+    """Return a single-line display name for a non-enum property id."""
+    if isinstance(reported_name, str):
+        name = reported_name.strip()
+        if name:
+            return "".join(ch if ch.isprintable() else ascii(ch)[1:-1] for ch in name)
+    return f"property_{property_id}"
+
+
 def format_property_value(
-    property_id: PropertyId, value: object, *, ascii_only: bool = False
+    property_id: PropertyId | int, value: object, *, ascii_only: bool = False
 ) -> str | None:
     """Return the display value for a raw property value, or `None` to skip it.
 
-    When `ascii_only` is `True`, string values are escaped so the result is
-    pure ASCII.
+    Enum property ids use standard formatting; other ids use safe formatting
+    for primitives and sequences and skip opaque objects. When `ascii_only` is
+    `True`, string values are escaped so the result is pure ASCII.
     """
+    if not isinstance(property_id, PropertyId):
+        return _format_raw_value(value, ascii_only=ascii_only)
+    return _format_standard_value(property_id, value, ascii_only=ascii_only)
+
+
+def _format_standard_value(
+    property_id: PropertyId, value: object, *, ascii_only: bool
+) -> str | None:
     if property_id in _ELEMENT_REF_PROPERTIES:
         return None
 
@@ -65,7 +83,51 @@ def format_property_value(
     if isinstance(value, (tuple, list)):
         return _format_sequence(property_id, value)
 
-    return repr(value)
+    return None
+
+
+def _format_raw_value(value: object, *, ascii_only: bool) -> str | None:
+    """Format a non-enum property value without calling repr on opaque objects."""
+    if isinstance(value, (tuple, list)):
+        return _format_raw_sequence(value, ascii_only=ascii_only)
+    return _format_raw_scalar(value, ascii_only=ascii_only, skip_default=True)
+
+
+def _format_raw_scalar(value: object, *, ascii_only: bool, skip_default: bool) -> str | None:
+    if isinstance(value, bool):
+        if skip_default and not value:
+            return None
+        return "True" if value else "False"
+    if isinstance(value, str):
+        if skip_default and not value:
+            return None
+        return ascii(value) if ascii_only else repr(value)
+    if isinstance(value, int):
+        if skip_default and value == 0:
+            return None
+        return str(value)
+    if isinstance(value, float):
+        if skip_default and value == 0.0:
+            return None
+        return repr(value)
+    return None
+
+
+def _format_raw_sequence(value: Sequence[object], *, ascii_only: bool) -> str | None:
+    if not value:
+        return None
+    items: list[str] = []
+    for item in value:
+        if isinstance(item, (tuple, list)):
+            formatted = _format_raw_sequence(item, ascii_only=ascii_only)
+        else:
+            formatted = _format_raw_scalar(item, ascii_only=ascii_only, skip_default=False)
+        if formatted is None:
+            return None
+        items.append(formatted)
+    if len(items) == 1:
+        return f"({items[0]},)"
+    return "(" + ", ".join(items) + ")"
 
 
 def _format_int(property_id: PropertyId, value: int) -> str | None:
@@ -86,7 +148,7 @@ def _format_int(property_id: PropertyId, value: int) -> str | None:
 def _format_sequence(property_id: PropertyId, value: object) -> str | None:
     """Format a tuple/list property value, with special cases per property."""
     if not isinstance(value, (tuple, list)):
-        return repr(value)
+        return None
     if len(value) == 0:
         return None
     formatter = _SEQUENCE_FORMATTERS.get(property_id, _format_sequence_generic)
@@ -178,12 +240,21 @@ def collect_properties(
     """Return formatted `(name, value)` pairs for an element's properties.
 
     Results are sorted by name. Pattern-availability properties are included
-    only when `True`. See `docs/decisions/property-details.md` for the
-    discovery and formatting rules.
+    only when `True`. Non-enum/custom properties use their reported names or a
+    numeric fallback, with opaque values omitted. See
+    `docs/decisions/property-details.md` for the discovery and formatting rules.
     """
-    supported = uia.get_supported_properties(native_element)
+    raw_properties = uia.get_raw_supported_properties(native_element)
     pairs: list[tuple[str, str]] = []
-    for property_id in supported:
+    for raw_id, reported_name in raw_properties:
+        try:
+            property_id = PropertyId(raw_id)
+        except ValueError:
+            value = uia.get_property_or_none(native_element, raw_id)
+            formatted = format_property_value(raw_id, value, ascii_only=ascii_only)
+            if formatted is not None:
+                pairs.append((format_raw_property_name(raw_id, reported_name), formatted))
+            continue
         if int(property_id) >= 30100:
             value = uia.get_property_or_none(native_element, property_id)
         else:

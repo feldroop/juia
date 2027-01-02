@@ -25,13 +25,14 @@ from juia.geometry import Point
 _log = logging.getLogger(__name__)
 
 
-# TODO: more precise/helpful doc, or remove. Are there not more mouse buttons?
 class MouseButton(Enum):
-    """A mouse button."""
+    """A mouse button. Left and right honor the system's swapped-button setting."""
 
     LEFT = "left"
     RIGHT = "right"
     MIDDLE = "middle"
+    XBUTTON1 = "xbutton1"
+    XBUTTON2 = "xbutton2"
 
 
 class WheelDirection(Enum):
@@ -69,15 +70,19 @@ _last_click_pos: dict[MouseButton, Point] = {}
 _click_state_lock = threading.Lock()
 
 
-_DOWN_FLAGS = {
-    MouseButton.LEFT: _input.MOUSEEVENTF_LEFTDOWN,
-    MouseButton.RIGHT: _input.MOUSEEVENTF_RIGHTDOWN,
-    MouseButton.MIDDLE: _input.MOUSEEVENTF_MIDDLEDOWN,
+_DOWN_EVENTS: dict[MouseButton, tuple[int, int]] = {
+    MouseButton.LEFT: (_input.MOUSEEVENTF_LEFTDOWN, 0),
+    MouseButton.RIGHT: (_input.MOUSEEVENTF_RIGHTDOWN, 0),
+    MouseButton.MIDDLE: (_input.MOUSEEVENTF_MIDDLEDOWN, 0),
+    MouseButton.XBUTTON1: (_input.MOUSEEVENTF_XDOWN, _input.XBUTTON1),
+    MouseButton.XBUTTON2: (_input.MOUSEEVENTF_XDOWN, _input.XBUTTON2),
 }
-_UP_FLAGS = {
-    MouseButton.LEFT: _input.MOUSEEVENTF_LEFTUP,
-    MouseButton.RIGHT: _input.MOUSEEVENTF_RIGHTUP,
-    MouseButton.MIDDLE: _input.MOUSEEVENTF_MIDDLEUP,
+_UP_EVENTS: dict[MouseButton, tuple[int, int]] = {
+    MouseButton.LEFT: (_input.MOUSEEVENTF_LEFTUP, 0),
+    MouseButton.RIGHT: (_input.MOUSEEVENTF_RIGHTUP, 0),
+    MouseButton.MIDDLE: (_input.MOUSEEVENTF_MIDDLEUP, 0),
+    MouseButton.XBUTTON1: (_input.MOUSEEVENTF_XUP, _input.XBUTTON1),
+    MouseButton.XBUTTON2: (_input.MOUSEEVENTF_XUP, _input.XBUTTON2),
 }
 
 
@@ -202,12 +207,12 @@ def hover(point: Point) -> None:
 
 
 def _press(button: MouseButton) -> None:
-    _input.send_mouse_events([(_DOWN_FLAGS[_swap(button)], 0)])
+    _input.send_mouse_events([_DOWN_EVENTS[_swap(button)]])
     _settle()
 
 
 def _release(button: MouseButton) -> None:
-    _input.send_mouse_events([(_UP_FLAGS[_swap(button)], 0)])
+    _input.send_mouse_events([_UP_EVENTS[_swap(button)]])
     _settle()
 
 
@@ -285,7 +290,7 @@ def _click(button: MouseButton, point: Point | None) -> None:
             at.y,
             " (swapped)" if swapped is not button else "",
         )
-        _input.send_mouse_events([(_DOWN_FLAGS[swapped], 0), (_UP_FLAGS[swapped], 0)])
+        _input.send_mouse_events([_DOWN_EVENTS[swapped], _UP_EVENTS[swapped]])
         _last_click_time[button] = time.perf_counter()
         _last_click_pos[button] = at
         _settle()
@@ -310,9 +315,9 @@ def _double_click(button: MouseButton, point: Point | None) -> None:
         if point is not None:
             _move(point)
         swapped = _swap(button)
-        down, up = _DOWN_FLAGS[swapped], _UP_FLAGS[swapped]
+        down, up = _DOWN_EVENTS[swapped], _UP_EVENTS[swapped]
         _log.debug("mouse double_click button=%s (one atomic 4-event batch)", swapped.name.lower())
-        _input.send_mouse_events([(down, 0), (up, 0), (down, 0), (up, 0)])
+        _input.send_mouse_events([down, up, down, up])
         at = get_position()
         _last_click_time[button] = time.perf_counter()
         _last_click_pos[button] = at

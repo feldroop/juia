@@ -1,8 +1,3 @@
-"""RangeValue pattern.
-
-See `docs/decisions/uia-access.md` for implementation notes.
-"""
-
 import logging
 from typing import TYPE_CHECKING
 

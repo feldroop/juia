@@ -2,7 +2,8 @@
 
 ## Highest Priority (Small Features)
 
-- Initialize Documentation and agents.md
+- Enforce added coding guidelines
+- Initialize decisions docs, usage docs (skills?) and agents.md
 - A function like "is_displayed" - just one clickable point, or with sample points?
 - Actionability checks before interactions. Can be deactivated. (also available/implemented as expectations). Possible features: onscreen, enabled, clickable, actionable, editable, etc. Needs own default wait knob.
 - Provide more context on errors. Possibly also polling info.
@@ -11,7 +12,7 @@
 
 - Evaluate how to balance everything being provider-dependent and dynamic with type support. There must be fully dynamic escape hatches to the typed facade.
 - How to handle context dependent patterns like scrolling.
-- Complete control-type and pattern coverage.
+- Complete control-type and pattern coverage (incl. legacy iaccessible).
 - All props as expectations
 - Post-checks in functions where it makes sense (e.g. setters). It should be possible to deactivate them. Are there even cases where it just makes sense?
 - Performance: profile, UIA caching, nested-locator cost, `found_index=0` fast path. Other perf ideas.

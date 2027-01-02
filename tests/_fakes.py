@@ -19,6 +19,7 @@ It combines two roles the previous per-test fakes played:
 from typing import TYPE_CHECKING
 
 from juia.enums import PatternId, PropertyId
+from juia.exceptions import NotSupportedError
 
 if TYPE_CHECKING:
     import pytest
@@ -104,17 +105,40 @@ class FakeUia:
 
     # -- Element property access --------------------------------------------
 
-    def get_property(self, element: dict[object, object], property_id: PropertyId) -> object:
+    def get_property(self, element: dict[object, object], property_id: PropertyId | int) -> object:
         return element.get(property_id)
 
     def get_property_or_none(
-        self, element: dict[object, object], property_id: PropertyId
+        self, element: dict[object, object], property_id: PropertyId | int
     ) -> object | None:
         # Fake: return None if the property key is absent (mimics "not supported").
         return element.get(property_id)
 
+    def get_element_property(
+        self, element: dict[object, object], property_id: PropertyId
+    ) -> object | None:
+        if property_id not in element:
+            raise NotSupportedError(f"Property {property_id.name} is not supported.")
+        return element[property_id]
+
+    def get_element_array_property(
+        self, element: dict[object, object], property_id: PropertyId
+    ) -> list[object]:
+        if property_id not in element:
+            raise NotSupportedError(f"Property {property_id.name} is not supported.")
+        value = element[property_id]
+        if value is None:
+            return []
+        assert isinstance(value, (list, tuple))
+        return list(value)
+
     def get_supported_properties(self, element: dict[object, object]) -> list[PropertyId]:
         return [pid for pid in PropertyId if pid in element]
+
+    def get_raw_supported_properties(
+        self, element: dict[object, object]
+    ) -> list[tuple[int, str | None]]:
+        return [(int(pid), None) for pid in self.get_supported_properties(element)]
 
     def get_supported_patterns(self, element: dict[object, object]) -> list[PatternId]:
         return []

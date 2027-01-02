@@ -37,13 +37,13 @@ class RecordingUia(FakeUia):
         self.native_pattern: object | None = None
         self.supported: list[PropertyId] = [PropertyId.NAME]
 
-    def get_property_or_none(self, element: object, property_id: PropertyId) -> object | None:
+    def get_property_or_none(self, element: object, property_id: PropertyId | int) -> object | None:
         del element  # protocol parameter name
         self.events.append(("prop", property_id))
         return self.state.get(property_id)
 
-    def get_property(self, element: object, property_id: PropertyId) -> object:
-        return self.get_property_or_none(element, property_id)
+    def get_property(self, element: object, property_id: PropertyId | int) -> object:
+        return self.get_property_or_none(element, PropertyId(property_id))
 
     def get_supported_properties(self, element: object) -> list[PropertyId]:
         del element
@@ -243,7 +243,9 @@ def test_pattern_action_uses_pattern_color(events: list[object]) -> None:
 
 def test_highlight_is_best_effort_when_bounds_cannot_be_read(events: list[object]) -> None:
     class BrokenBoundsUia(RecordingUia):
-        def get_property_or_none(self, element: object, property_id: PropertyId) -> object | None:
+        def get_property_or_none(
+            self, element: object, property_id: PropertyId | int
+        ) -> object | None:
             if property_id is PropertyId.BOUNDING_RECTANGLE:
                 raise RuntimeError("stale element")
             return super().get_property_or_none(element, property_id)

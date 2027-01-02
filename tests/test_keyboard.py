@@ -68,27 +68,27 @@ def test_tap_sends_down_up_as_one_batch(fake: FakeInput) -> None:
     assert _sent_vk_flags(fake) == [[(vk, 0, 0), (vk, 0, win_input.KEYEVENTF_KEYUP)]]
 
 
-def test_hotkey_sends_chord_as_one_batch(fake: FakeInput) -> None:
-    keyboard.hotkey(Key.CONTROL, Key.KEY_C)
+def test_chord_sends_chord_as_one_batch(fake: FakeInput) -> None:
+    keyboard.chord(Key.CONTROL, Key.KEY_C)
     ctrl, c = int(Key.CONTROL), int(Key.KEY_C)
     up = win_input.KEYEVENTF_KEYUP
     assert _sent_vk_flags(fake) == [[(ctrl, 0, 0), (c, 0, 0), (c, 0, up), (ctrl, 0, up)]]
 
 
-def test_hotkey_empty_is_noop(fake: FakeInput) -> None:
-    keyboard.hotkey()
+def test_chord_empty_is_noop(fake: FakeInput) -> None:
+    keyboard.chord()
     assert fake.sent == []
 
 
-def test_hotkey_single_key_is_tap(fake: FakeInput) -> None:
-    keyboard.hotkey(Key.F5)
+def test_chord_single_key_is_tap(fake: FakeInput) -> None:
+    keyboard.chord(Key.F5)
     vk = int(Key.F5)
     up = win_input.KEYEVENTF_KEYUP
     assert _sent_vk_flags(fake) == [[(vk, 0, 0), (vk, 0, up)]]
 
 
-def test_hotkey_three_keys(fake: FakeInput) -> None:
-    keyboard.hotkey(Key.CONTROL, Key.SHIFT, Key.KEY_S)
+def test_chord_three_keys(fake: FakeInput) -> None:
+    keyboard.chord(Key.CONTROL, Key.SHIFT, Key.KEY_S)
     ctrl, shift, s = int(Key.CONTROL), int(Key.SHIFT), int(Key.KEY_S)
     up = win_input.KEYEVENTF_KEYUP
     assert _sent_vk_flags(fake) == [
@@ -124,48 +124,48 @@ def test_holding_releases_even_on_exception(fake: FakeInput) -> None:
     assert (ctrl, 0, up) in _sent_vk_flags(fake)[-1]
 
 
-def test_type_ascii_uses_vk_key_scan(fake: FakeInput) -> None:
+def test_type_text_ascii_uses_vk_key_scan(fake: FakeInput) -> None:
     # VkKeyScan returns the VK for 'a' (=0x41) with no modifiers.
     fake._vk_scan = int(Key.KEY_A)
-    keyboard.type("a")
+    keyboard.type_text("a")
     vk = int(Key.KEY_A)
     up = win_input.KEYEVENTF_KEYUP
     assert _sent_vk_flags(fake) == [[(vk, 0, 0), (vk, 0, up)]]
 
 
-def test_type_ascii_with_shift(fake: FakeInput) -> None:
+def test_type_text_ascii_with_shift(fake: FakeInput) -> None:
     # VkKeyScan returns the VK for 'A' with shift modifier (high byte bit 0).
     fake._vk_scan = int(Key.KEY_A) | (0x01 << 8)
-    keyboard.type("A")
+    keyboard.type_text("A")
     vk = int(Key.KEY_A)
     shift = int(Key.LSHIFT)
     up = win_input.KEYEVENTF_KEYUP
     assert _sent_vk_flags(fake) == [[(shift, 0, 0), (vk, 0, 0), (vk, 0, up), (shift, 0, up)]]
 
 
-def test_type_unicode_fallback_for_high_codepoint(fake: FakeInput) -> None:
+def test_type_text_unicode_fallback_for_high_codepoint(fake: FakeInput) -> None:
     # A char above 0xFE should use KEYEVENTF_UNICODE regardless of VkKeyScan.
     fake._vk_scan = -1
-    keyboard.type("é")
+    keyboard.type_text("é")
     code = ord("é")
     u = win_input.KEYEVENTF_UNICODE
     up = win_input.KEYEVENTF_KEYUP
     assert _sent_vk_flags(fake) == [[(0, code, u), (0, code, u | up)]]
 
 
-def test_type_unicode_fallback_when_vkkeyscan_returns_minus_one(fake: FakeInput) -> None:
+def test_type_text_unicode_fallback_when_vkkeyscan_returns_minus_one(fake: FakeInput) -> None:
     fake._vk_scan = -1
     # 'x' is below 0xFE, but VkKeyScan says -1, so unicode fallback.
-    keyboard.type("x")
+    keyboard.type_text("x")
     code = ord("x")
     u = win_input.KEYEVENTF_UNICODE
     up = win_input.KEYEVENTF_KEYUP
     assert _sent_vk_flags(fake) == [[(0, code, u), (0, code, u | up)]]
 
 
-def test_type_newline_becomes_return(fake: FakeInput) -> None:
+def test_type_text_newline_becomes_return(fake: FakeInput) -> None:
     fake._vk_scan = int(Key.KEY_H)  # for 'h'
-    keyboard.type("hi\n")
+    keyboard.type_text("hi\n")
     h = int(Key.KEY_H)
     ret = int(Key.RETURN)
     up = win_input.KEYEVENTF_KEYUP
@@ -176,9 +176,9 @@ def test_type_newline_becomes_return(fake: FakeInput) -> None:
     ]
 
 
-def test_type_normalizes_crlf(fake: FakeInput) -> None:
+def test_type_text_normalizes_crlf(fake: FakeInput) -> None:
     fake._vk_scan = -1  # unicode fallback
-    keyboard.type("a\r\nb")
+    keyboard.type_text("a\r\nb")
     a_code = ord("a")
     b_code = ord("b")
     ret = int(Key.RETURN)
@@ -198,12 +198,12 @@ def test_pause_between_keystrokes(fake: FakeInput, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(config.keyboard, "after_input_delay", 0.0)
     fake._vk_scan = int(Key.KEY_A)
 
-    keyboard.type("ab", pause=0.02)
+    keyboard.type_text("ab", pause=0.02)
     # One pause between the two chars; no drain (after_input_delay=0).
     assert sleeps == [0.02]
 
 
-def test_type_reads_default_pause_from_config_at_call_time(
+def test_type_text_reads_default_pause_from_config_at_call_time(
     fake: FakeInput, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sleeps: list[float] = []
@@ -212,6 +212,6 @@ def test_type_reads_default_pause_from_config_at_call_time(
     config.keyboard.default_pause = 0.03
     fake._vk_scan = int(Key.KEY_A)
 
-    keyboard.type("ab")
+    keyboard.type_text("ab")
 
     assert sleeps == [0.03]

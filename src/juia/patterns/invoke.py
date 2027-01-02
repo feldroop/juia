@@ -1,7 +1,4 @@
-"""Invoke pattern.
-TODO: Let's not link the decision in every single pattern file.
-See `docs/decisions/uia-access.md` for implementation notes.
-"""
+"""Invoke pattern."""
 
 import logging
 

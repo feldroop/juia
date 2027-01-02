@@ -40,8 +40,8 @@ def main() -> None:
         # The keyboard module works on whatever has focus: select all, then the
         # next typed text replaces the selection.
         edit.focus()
-        keyboard.hotkey(Key.CONTROL, Key.KEY_A)
-        keyboard.type("Typed by the raw keyboard module")
+        keyboard.chord(Key.CONTROL, Key.KEY_A)
+        keyboard.type_text("Typed by the raw keyboard module")
         expect(edit).to_satisfy(lambda field: field.value == "Typed by the raw keyboard module")
 
 

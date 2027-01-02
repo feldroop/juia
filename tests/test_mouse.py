@@ -112,6 +112,23 @@ def test_right_click_uses_right_button(fake: FakeInput) -> None:
     ]
 
 
+def test_xbutton_click_sends_x_flags_and_button_data(fake: FakeInput) -> None:
+    mouse.click(MouseButton.XBUTTON2, Point(1, 2))
+    assert fake.sent == [
+        [
+            (win_input.MOUSEEVENTF_XDOWN, win_input.XBUTTON2),
+            (win_input.MOUSEEVENTF_XUP, win_input.XBUTTON2),
+        ]
+    ]
+
+
+def test_xbutton_double_click_sends_button_data_with_each_event(fake: FakeInput) -> None:
+    mouse.double_click(MouseButton.XBUTTON1, Point(3, 4))
+    down = (win_input.MOUSEEVENTF_XDOWN, win_input.XBUTTON1)
+    up = (win_input.MOUSEEVENTF_XUP, win_input.XBUTTON1)
+    assert fake.sent == [[down, up, down, up]]
+
+
 def test_double_click_sends_four_events_in_one_batch(fake: FakeInput) -> None:
     mouse.double_click(MouseButton.LEFT, Point(3, 4))
     down, up = win_input.MOUSEEVENTF_LEFTDOWN, win_input.MOUSEEVENTF_LEFTUP
@@ -130,6 +147,22 @@ def test_buttons_swapped_maps_left_to_right(monkeypatch: pytest.MonkeyPatch) -> 
         [
             (win_input.MOUSEEVENTF_RIGHTDOWN, 0),
             (win_input.MOUSEEVENTF_RIGHTUP, 0),
+        ]
+    ]
+
+
+def test_buttons_swapped_leaves_xbuttons_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeInput(swapped=True)
+    monkeypatch.setattr(mouse, "_input", fake)
+    monkeypatch.setattr(config.mouse, "after_input_delay", 0.0)
+    monkeypatch.setattr(mouse, "_last_click_time", {})
+    monkeypatch.setattr(mouse, "_last_click_pos", {})
+
+    mouse.click(MouseButton.XBUTTON1, Point(0, 0))
+    assert fake.sent == [
+        [
+            (win_input.MOUSEEVENTF_XDOWN, win_input.XBUTTON1),
+            (win_input.MOUSEEVENTF_XUP, win_input.XBUTTON1),
         ]
     ]
 

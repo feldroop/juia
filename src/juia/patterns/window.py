@@ -1,8 +1,3 @@
-"""Window pattern.
-
-See `docs/decisions/uia-access.md` for implementation notes.
-"""
-
 import logging
 
 from juia import _observe, config

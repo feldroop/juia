@@ -16,7 +16,7 @@ import comtypes.client
 
 from juia._com.errors import com_call
 from juia.enums import ControlType, PatternId, PropertyId, TreeScope, _PropertyConditionFlags
-from juia.exceptions import ComCallError
+from juia.exceptions import ComCallError, NotSupportedError
 
 _log = logging.getLogger(__name__)
 
@@ -76,13 +76,27 @@ class Uia(Protocol):
 
     # -- Element property access --------------------------------------------
 
-    def get_property(self, element: NativeElement, property_id: PropertyId) -> NativeValue: ...
+    def get_property(
+        self, element: NativeElement, property_id: PropertyId | int
+    ) -> NativeValue: ...
 
     def get_property_or_none(
-        self, element: NativeElement, property_id: PropertyId
+        self, element: NativeElement, property_id: PropertyId | int
     ) -> NativeValue | None: ...
 
+    def get_element_property(
+        self, element: NativeElement, property_id: PropertyId
+    ) -> NativeElement | None: ...
+
+    def get_element_array_property(
+        self, element: NativeElement, property_id: PropertyId
+    ) -> list[NativeElement]: ...
+
     def get_supported_properties(self, element: NativeElement) -> list[PropertyId]: ...
+
+    def get_raw_supported_properties(
+        self, element: NativeElement
+    ) -> list[tuple[int, str | None]]: ...
 
     def get_supported_patterns(self, element: NativeElement) -> list[PatternId]: ...
 
@@ -215,11 +229,11 @@ class _Uia:
 
     # -- Element property access ---------------------------------------------
 
-    def get_property(self, element: NativeElement, property_id: PropertyId) -> NativeValue:
+    def get_property(self, element: NativeElement, property_id: PropertyId | int) -> NativeValue:
         return com_call(lambda: element.GetCurrentPropertyValue(int(property_id)))
 
     def get_property_or_none(
-        self, element: NativeElement, property_id: PropertyId
+        self, element: NativeElement, property_id: PropertyId | int
     ) -> NativeValue | None:
         """Read a property, returning `None` if the element doesn't support it.
 
@@ -233,16 +247,52 @@ class _Uia:
             return None
         return raw
 
-    def get_supported_properties(self, element: NativeElement) -> list[PropertyId]:
-        """Return the property ids this element actually supports.
+    def get_element_property(
+        self, element: NativeElement, property_id: PropertyId
+    ) -> NativeElement | None:
+        """Read an element-reference property as a native element, or `None`."""
+        raw = self._get_reference_value(element, property_id)
+        if raw is None:
+            return None
+        return com_call(lambda: raw.QueryInterface(self._module.IUIAutomationElement))
 
-        Wraps `IUIAutomation::PollForPotentialSupportedProperties`, which
-        returns two parallel SAFEARRAYs (ids + display names). The names are
-        discarded; ids that are not members of `juia.enums.PropertyId`
-        (custom properties registered by third-party providers) are filtered out
-        so the result is always a list of known enum members.
+    def get_element_array_property(
+        self, element: NativeElement, property_id: PropertyId
+    ) -> list[NativeElement]:
+        """Read an element-array property as native elements."""
+        raw = self._get_reference_value(element, property_id)
+        if raw is None:
+            return []
+        array = com_call(lambda: raw.QueryInterface(self._module.IUIAutomationElementArray))
+        result: list[NativeElement] = []
+        for index in range(array.Length):
+            native = com_call(lambda index=index: array.GetElement(index))
+            if native:
+                result.append(native)
+        return result
+
+    def _get_reference_value(self, element: NativeElement, property_id: PropertyId) -> NativeValue:
+        """Read an element-reference property, raising `NotSupportedError` if unsupported."""
+        raw = com_call(lambda: element.GetCurrentPropertyValueEx(int(property_id), 1))
+        if not raw:
+            return None
+        if com_call(lambda: self._iuia.CheckNotSupported(raw)):
+            raise NotSupportedError(f"Property {int(property_id)} is not supported by the element.")
+        return raw
+
+    def get_raw_supported_properties(self, element: NativeElement) -> list[tuple[int, str | None]]:
+        """Return every property id UIA reports as potentially supported, with its reported name.
+
+        Includes custom property ids registered by third-party providers.
         """
-        raw_ids, _names = com_call(lambda: self._iuia.PollForPotentialSupportedProperties(element))
+        raw_ids, raw_names = com_call(
+            lambda: self._iuia.PollForPotentialSupportedProperties(element)
+        )
+        return _raw_properties(raw_ids, raw_names)
+
+    def get_supported_properties(self, element: NativeElement) -> list[PropertyId]:
+        """Return the standard property ids this element reports as supported."""
+        raw_ids = [pid for pid, _ in self.get_raw_supported_properties(element)]
         return _coerce_ids(raw_ids, PropertyId)
 
     def get_supported_patterns(self, element: NativeElement) -> list[PatternId]:
@@ -337,20 +387,42 @@ def control_type_of(uia: Uia, element: NativeElement) -> ControlType | None:
         return None
 
 
-def _coerce_ids[E: IntEnum](raw_ids: object, enum: type[E]) -> list[E]:
-    """Convert raw int ids to `enum` members, dropping unknowns.
-
-    `PollForPotentialSupportedProperties` / `PollForPotentialSupportedPatterns`
-    return SAFEARRAYs of ints (plus name strings). Custom ids registered by
-    third-party providers are not members of the standard enums and are filtered
-    out so callers always receive known enum members.
-    """
-    result: list[E] = []
+def _raw_properties(raw_ids: object, raw_names: object) -> list[tuple[int, str | None]]:
+    """Pair raw property ids with reported names, dropping invalid ids."""
     if not isinstance(raw_ids, (tuple, list)):
-        return result
+        return []
+    names: tuple[object, ...] | list[object]
+    names = raw_names if isinstance(raw_names, (tuple, list)) else []
+    result: list[tuple[int, str | None]] = []
+    for index, raw in enumerate(raw_ids):
+        try:
+            property_id = int(raw)
+        except TypeError, ValueError:
+            continue
+        raw_name = names[index] if index < len(names) else None
+        result.append((property_id, raw_name if isinstance(raw_name, str) else None))
+    return result
+
+
+def _raw_ids(raw_ids: object) -> list[int]:
+    """Convert a raw SAFEARRAY-like id sequence to plain ints, dropping invalid entries."""
+    if not isinstance(raw_ids, (tuple, list)):
+        return []
+    result: list[int] = []
     for raw in raw_ids:
         try:
-            result.append(enum(int(raw)))
+            result.append(int(raw))
+        except TypeError, ValueError:
+            continue
+    return result
+
+
+def _coerce_ids[E: IntEnum](raw_ids: object, enum: type[E]) -> list[E]:
+    """Convert raw int ids to `enum` members, dropping unknowns."""
+    result: list[E] = []
+    for raw in _raw_ids(raw_ids):
+        try:
+            result.append(enum(raw))
         except ValueError:
             continue
     return result

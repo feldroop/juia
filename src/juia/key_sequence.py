@@ -55,7 +55,7 @@ class KeySequence:
 
     _steps: tuple[_Step, ...] = ()
 
-    def chord(self, *keys: int) -> KeySequence:
+    def chord(self, *keys: Key | int) -> KeySequence:
         """Append a chord: hold all keys, tap the last, release in reverse order.
 
         For example, `chord(Key.CONTROL, Key.KEY_C)` is Ctrl+C. The chord is
@@ -78,7 +78,7 @@ class KeySequence:
         """
         return KeySequence(_steps=(*self._steps, _TextStep(text=text)))
 
-    def keys(self, *keys: int) -> KeySequence:
+    def keys(self, *keys: Key | int) -> KeySequence:
         """Append sequential key taps (press and release each, without holding).
 
         `keys` are `juia.keyboard.Key` members or raw virtual-key codes that
@@ -90,7 +90,7 @@ class KeySequence:
         return KeySequence(_steps=(*self._steps, _KeysStep(keys=_coerce_keys("keys()", keys))))
 
 
-def _coerce_keys(method: str, keys: tuple[int, ...]) -> tuple[Key, ...]:
+def _coerce_keys(method: str, keys: tuple[Key | int, ...]) -> tuple[Key, ...]:
     """Coerce raw virtual-key codes to `Key`, with method context."""
     try:
         return tuple(Key(int(key)) for key in keys)

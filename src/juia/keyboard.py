@@ -5,7 +5,7 @@ focus. It never changes focus itself; see `juia.element.Element.enter` for
 typing into a UIA element (which focuses first and optionally clears it).
 
 Chords are delivered atomically. Per-keystroke pacing and the drain delay after
-`tap`, `hotkey`, and `type` are configured through
+`tap`, `chord`, and `type_text` are configured through
 `juia.config.keyboard.default_pause` and `juia.config.keyboard.after_input_delay`;
 `press` and `release` (and `holding`) do not drain.
 
@@ -350,9 +350,9 @@ def holding(*keys: Key) -> Generator[None]:
 
 # -- Chords ------------------------------------------------------------------
 
-# TODO: is hotkey a good name? Why not just chord?
-def hotkey(*keys: Key, pause: float | None = None) -> None:
-    """Send a chord, e.g. `hotkey(Key.CONTROL, Key.KEY_C)`, atomically.
+
+def chord(*keys: Key, pause: float | None = None) -> None:
+    """Send a chord, e.g. `chord(Key.CONTROL, Key.KEY_C)`, atomically.
 
     All keys are pressed in order, the last key is tapped, and all keys are
     released in reverse order as one indivisible action, so other input cannot
@@ -365,7 +365,7 @@ def hotkey(*keys: Key, pause: float | None = None) -> None:
     effective_pause = _effective_pause(pause)
     vks = [int(k) for k in keys]
     chord = "+".join(Key(vk).name for vk in vks)
-    _log.debug("keyboard hotkey %s (one atomic batch, pause=%s)", chord, effective_pause)
+    _log.debug("keyboard chord %s (one atomic batch, pause=%s)", chord, effective_pause)
     _observe.before_physical_action()
     events = [_input._keyboard_input(vk) for vk in vks]
     last = vks[-1]
@@ -416,8 +416,7 @@ def _char_events(character: str) -> list[_input._INPUT]:
     ]
 
 
-# TODO: let's choose another name to not shadow type()
-def type(text: str, *, pause: float | None = None) -> None:
+def type_text(text: str, *, pause: float | None = None) -> None:
     """Type `text` into whatever has keyboard focus, one character at a time.
 
     Each character's press and release are delivered atomically. `\\n` types
@@ -432,7 +431,7 @@ def type(text: str, *, pause: float | None = None) -> None:
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     effective_pause = _effective_pause(pause)
     _log.debug(
-        "keyboard type %d char(s) pause=%s text=%r",
+        "keyboard type_text %d char(s) pause=%s text=%r",
         len(normalized),
         effective_pause,
         normalized,

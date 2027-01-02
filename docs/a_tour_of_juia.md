@@ -95,8 +95,9 @@ volume.set_value(75)
 
 ## Properties
 
-Standard UIA properties are typed attributes on `Element`; accessors raise if a
-property is unsupported, and `supported_properties()` lists the reported ones.
+Properties are typed attributes on `Element` and raise when unsupported.
+`supported_properties()` lists the standard properties; `get_property()` reads
+any value raw. Element-reference accessors return `Element` objects.
 
 ```python
 from juia import PropertyId
@@ -128,7 +129,7 @@ text = window.child(ControlType.EDIT, automation_id="name").find()
 text.enter_text("Hello")
 text.enter(KeySequence().chord(Key.CONTROL, Key.KEY_A).text("replacement"))
 
-keyboard.hotkey(Key.CONTROL, Key.KEY_S)
+keyboard.chord(Key.CONTROL, Key.KEY_S)
 ```
 
 `juia` enables Per-Monitor V2 DPI awareness at import, so geometry is in

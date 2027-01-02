@@ -56,12 +56,11 @@ class ControlType(IntEnum):
 
 
 class TreeScope(IntFlag):
-    """Search scope for element queries.
+    """Search scope for downward element queries.
 
     `CHILDREN` searches immediate children only; `DESCENDANTS` searches the
-    full subtree beneath the element. Upward scopes (parents/ancestors) are
-    not supported.
-    TODO: would it make sense to add scopes here? what do the find functions actually support?
+    full subtree beneath the element. Upward navigation is not a search scope;
+    use `Element.parent()` to walk ancestors.
     """
 
     CHILDREN = 2
@@ -74,8 +73,9 @@ class PropertyId(IntEnum):
     Mirrors the standard element property identifiers (the `UIA_*PropertyId`
     constants from `UIAutomationClient.h`), grouped into base element
     properties and pattern-availability booleans. Custom properties registered
-    by third-party providers are not listed here; ids not in this enum are
-    omitted from supported-property listings.
+    by third-party providers are not listed here; `Element.supported_properties`
+    returns only members of this enum, while `Element.raw_supported_properties`
+    returns every reported id as raw `int`.
 
     See https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-automation-element-propids
     and https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-control-pattern-availability-propids.
@@ -180,6 +180,25 @@ class PropertyId(IntEnum):
     IS_VALUE_PATTERN_AVAILABLE = 30043
     IS_VIRTUALIZED_ITEM_PATTERN_AVAILABLE = 30109
     IS_WINDOW_PATTERN_AVAILABLE = 30044
+
+
+class LegacyIAccessiblePropertyId(IntEnum):
+    """LegacyIAccessible pattern property ids (`UIA_LegacyIAccessiblePattern_*PropertyId`).
+
+    Pattern-specific, hence separate from `PropertyId`. Pass members to
+    `Element.get_property()`.
+    """
+
+    CHILD_ID = 30091
+    NAME = 30092
+    VALUE = 30093
+    DESCRIPTION = 30094
+    ROLE = 30095
+    STATE = 30096
+    HELP = 30097
+    KEYBOARD_SHORTCUT = 30098
+    SELECTION = 30099
+    DEFAULT_ACTION = 30100
 
 
 class OrientationType(IntEnum):
