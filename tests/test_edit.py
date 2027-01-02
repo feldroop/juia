@@ -32,7 +32,7 @@ class FakeUia:
 
 
 def _edit(native_pattern: FakeValueNative) -> Edit:
-    return Edit(FakeUia(native_pattern), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
+    return Edit._from_native(FakeUia(native_pattern), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
 
 def test_edit_value_reads_value_pattern() -> None:

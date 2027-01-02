@@ -2,7 +2,7 @@
 
 import pytest
 
-from juia.controls.registry import control_class_for
+from juia.controls.registry import _control_class_for
 from juia.controls.slider import Slider
 from juia.element import Element
 from juia.enums import ControlType, PatternId
@@ -40,13 +40,13 @@ class FakeUia:
 
 
 def _slider(native_pattern: FakeRangeValueNative) -> Slider:
-    slider = Slider(FakeUia(native_pattern), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
+    slider = Slider._from_native(FakeUia(native_pattern), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
     assert isinstance(slider, Element)
     return slider
 
 
 def test_slider_control_type_is_registered() -> None:
-    assert control_class_for(ControlType.SLIDER) is Slider
+    assert _control_class_for(ControlType.SLIDER) is Slider
 
 
 def test_slider_value_reads_range_value_pattern() -> None:
@@ -83,7 +83,7 @@ def test_unsupported_range_value_raises_pattern_not_supported() -> None:
             assert pattern_id is PatternId.RANGE_VALUE
             return None
 
-    element = Element(NoPatternUia(FakeRangeValueNative()), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
+    element = Element._from_native(NoPatternUia(FakeRangeValueNative()), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
     with pytest.raises(PatternNotSupportedError):
         _ = element.patterns.range_value.value
 
@@ -97,6 +97,6 @@ def test_falsy_pattern_pointer_is_unsupported() -> None:
             assert pattern_id is PatternId.RANGE_VALUE
             return 0  # comtypes represents an unsupported pattern as a falsy pointer
 
-    element = Element(NullPatternUia(FakeRangeValueNative()), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
+    element = Element._from_native(NullPatternUia(FakeRangeValueNative()), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
     with pytest.raises(PatternNotSupportedError, match="RANGE_VALUE"):
         _ = element.patterns.range_value.value

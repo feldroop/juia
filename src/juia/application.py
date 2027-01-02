@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Protocol, Self, cast
 from juia import _observe, config
 from juia import _process as _proc
 from juia._com import win32 as _win32
-from juia.conditions import Criteria
+from juia.conditions import _Criteria
 from juia.controls.window import Window
 from juia.enums import ControlType, TreeScope
 from juia.exceptions import (
@@ -41,7 +41,7 @@ _LaunchedProcess = subprocess.Popen[Any]
 _log = logging.getLogger(__name__)
 
 #: How long `Application.close` waits for a graceful exit before escalating.
-DEFAULT_CLOSE_TIMEOUT = 5.0
+_DEFAULT_CLOSE_TIMEOUT = 5.0
 
 #: How long `Application.kill` waits for the terminated process to be reaped.
 _KILL_WAIT = 5.0
@@ -243,7 +243,7 @@ class Application:
     def close(
         self,
         *,
-        timeout: float = DEFAULT_CLOSE_TIMEOUT,
+        timeout: float = _DEFAULT_CLOSE_TIMEOUT,
         kill_if_close_fails: bool = True,
     ) -> bool:
         """Ask the application to close via its visible top-level windows.
@@ -296,7 +296,7 @@ class Application:
         re-targets the locator. Resolving while unattached raises
         `juia.exceptions.ApplicationNotAttachedError`.
         """
-        criteria = Criteria(
+        criteria = _Criteria(
             control_type=ControlType.WINDOW,
             name=name,
             automation_id=automation_id,
@@ -306,7 +306,7 @@ class Application:
             native_window_handle=native_window_handle,
             found_index=found_index,
         )
-        return Locator(
+        return Locator._create(
             None,
             Window,
             root=_ApplicationRoot(self),

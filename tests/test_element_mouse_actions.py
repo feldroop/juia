@@ -36,7 +36,7 @@ class FakeUia:
 def _element(
     *, clickable: tuple[int, int] | None, rect: tuple[float, float, float, float]
 ) -> Element:
-    return Element(FakeUia(clickable=clickable, rect=rect), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
+    return Element._from_native(FakeUia(clickable=clickable, rect=rect), {"fake": True})  # ty: ignore[invalid-argument-type] - partial Uia test double
 
 
 # -- hover --------------------------------------------------------------------

@@ -3,7 +3,7 @@
 import logging
 
 from juia import config, draw, keyboard, mouse, win32
-from juia._com.dpi import enable_process_dpi_awareness
+from juia._com.dpi import enable_process_dpi_awareness as _enable_process_dpi_awareness
 from juia.application import Application
 from juia.conditions import Contains, IgnoreCase, Matches, StringMatch
 from juia.controls import Button, CheckBox, Edit, Slider, Window
@@ -18,7 +18,6 @@ from juia.enums import (
     LiveSetting,
     OrientationType,
     PatternId,
-    PropertyConditionFlags,
     PropertyId,
     TreeScope,
     VisualEffects,
@@ -55,14 +54,14 @@ from juia.keyboard import Key
 from juia.locator import Locator
 from juia.mouse import MouseButton, WheelDirection
 from juia.patterns.toggle import ToggleState
-from juia.subtree import TreeNode, collect_subtree, render_subtree, write_subtree
+from juia.subtree import TreeNode, render_subtree, write_subtree
 from juia.timing import PollResult, WaitConfig, WaitDefaults, poll
 
 # Process-wide DPI awareness is a one-shot setting that Windows requires before
 # any window is created; importing juia is the earliest point we control.
 # Without it, UIA, mouse input and GDI use virtualized coordinates on scaled
 # multi-monitor setups. See `juia._com.dpi`.
-enable_process_dpi_awareness()
+_enable_process_dpi_awareness()
 
 # Satisfy the stdlib's "no valid handler" guidance for
 # applications that do not configure logging.
@@ -112,7 +111,6 @@ __all__ = [
     "PollResult",
     "ProcessAccessDeniedError",
     "ProcessNotFoundError",
-    "PropertyConditionFlags",
     "PropertyId",
     "PropertyNotSupportedError",
     "Rectangle",
@@ -129,7 +127,6 @@ __all__ = [
     "WaitTimeoutError",
     "WheelDirection",
     "Window",
-    "collect_subtree",
     "config",
     "draw",
     "expect",

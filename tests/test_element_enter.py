@@ -72,7 +72,7 @@ class FakeValuePattern:
 
 def _element(*, supports_value: bool = False, clear_after_reads: int | None = 0) -> Element:
     uia = FakeUia(supports_value=supports_value)
-    element = Element(uia, {"fake": True})  # ty: ignore[invalid-argument-type] - fake native element
+    element = Element._from_native(uia, {"fake": True})  # ty: ignore[invalid-argument-type] - fake native element
     element._patterns = FakePatterns(  # ty: ignore[invalid-assignment] - partial Patterns test double
         supports_value=supports_value,
         clear_after_reads=clear_after_reads,

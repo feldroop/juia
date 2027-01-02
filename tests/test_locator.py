@@ -7,7 +7,7 @@ resolution happens only on `find` / `find_all`.
 import pytest
 
 from juia import Button, Element, Locator, config
-from juia.conditions import Criteria, Matches
+from juia.conditions import Matches, _Criteria
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import (
     ElementAmbiguousError,
@@ -33,19 +33,19 @@ def _locator(
 
     # A stand-in root element; we do not go through uia.root_element() so tests can
     # assert that merely *building* a locator does no COM (incl. no root lookup).
-    root_element = Element(uia, {"root": True})
-    root_locator: Locator[Element] = Locator(
+    root_element = Element._from_native(uia, {"root": True})
+    root_locator: Locator[Element] = Locator._create(
         uia,
         Element,
         root=_PinnedRoot(root_element),
-        criteria=Criteria(),
+        criteria=_Criteria(),
         scope=TreeScope.DESCENDANTS,
     )
-    locator: Locator[Element] = Locator(
+    locator: Locator[Element] = Locator._create(
         uia,
         element_cls,
         root=_ParentRoot(root_locator),
-        criteria=Criteria(**criteria_kwargs),  # ty: ignore[invalid-argument-type] - dynamic kwargs in test helper
+        criteria=_Criteria(**criteria_kwargs),  # ty: ignore[invalid-argument-type] - dynamic kwargs in test helper
         scope=TreeScope.DESCENDANTS,
     )
     return locator
@@ -206,7 +206,7 @@ def test_negative_found_index_applies_after_post_filter() -> None:
 def test_as_locator_resolves_back_to_same_element_without_search() -> None:
     uia = FakeUia(results=[])
     native_element = {PropertyId.NAME: "anchor"}
-    element = Element(uia, native_element)
+    element = Element._from_native(uia, native_element)
 
     resolved = element.as_locator().find(wait=WaitConfig(0.0))
 
@@ -219,7 +219,7 @@ def test_as_locator_resolves_back_to_same_element_without_search() -> None:
 def test_as_locator_preserves_typed_control_class() -> None:
     uia = FakeUia(results=[])
     native_element = {PropertyId.NAME: "OK"}
-    button = Button(uia, native_element)
+    button = Button._from_native(uia, native_element)
 
     resolved = button.as_locator().find(wait=WaitConfig(0.0))
 
@@ -228,7 +228,7 @@ def test_as_locator_preserves_typed_control_class() -> None:
 
 def test_as_locator_child_builds_spec_without_com() -> None:
     uia = FakeUia(results=[])
-    element = Element(uia, {PropertyId.NAME: "anchor"})
+    element = Element._from_native(uia, {PropertyId.NAME: "anchor"})
 
     spec = element.as_locator().child(ControlType.BUTTON, name="OK")
 
@@ -239,7 +239,7 @@ def test_as_locator_child_builds_spec_without_com() -> None:
 
 def test_as_locator_child_searches_beneath_the_element() -> None:
     uia = FakeUia(results=[{PropertyId.NAME: "OK"}])
-    element = Element(uia, {PropertyId.NAME: "anchor"})
+    element = Element._from_native(uia, {PropertyId.NAME: "anchor"})
 
     button = element.as_locator().child(ControlType.BUTTON).find(wait=WaitConfig(0.0))
 

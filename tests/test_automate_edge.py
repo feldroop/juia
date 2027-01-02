@@ -386,7 +386,7 @@ def test_edge_parent_navigation_walks_up_the_control_view() -> None:
 
         # The top-level window's parent is the desktop root itself.
         uia = _Uia()
-        desktop = Element(uia, uia.root_element())
+        desktop = Element._from_native(uia, uia.root_element())
         assert window.parent() == desktop
 
         # ... whose own parent() raises (the walk-finite guarantee).

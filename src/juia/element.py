@@ -22,7 +22,7 @@ from PIL import ImageGrab
 from juia import _observe, config, draw, keyboard, mouse
 from juia._com.win32 import SMTO_NORMAL, WM_NULL, send_message_timeout
 from juia._properties import collect_properties
-from juia.conditions import Criteria
+from juia.conditions import _Criteria
 from juia.enums import (
     AnnotationType,
     ControlType,
@@ -50,7 +50,12 @@ from juia.geometry import Point, Rectangle
 from juia.key_sequence import KeySequence, _ChordStep, _KeysStep, _TextStep
 from juia.mouse import MouseButton, WheelDirection
 from juia.patterns.registry import Patterns
-from juia.subtree import DEFAULT_MAX_DEPTH, TreeNode, collect_subtree, write_subtree
+from juia.subtree import (
+    _DEFAULT_MAX_DEPTH,
+    TreeNode,
+    _collect_subtree,
+    write_subtree,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -67,17 +72,28 @@ if TYPE_CHECKING:
 class Element:
     """A live UI Automation element and base class for typed controls."""
 
-    def __init__(
-        self,
+    _uia: Uia
+    _native_element: NativeElement
+    _criteria: _Criteria | None
+    _patterns: Patterns
+
+    def __init__(self, *_args: object, **_kwargs: object) -> None:
+        raise TypeError("Element instances are created by juia; use find() or Element.from_*().")
+
+    @classmethod
+    def _from_native(
+        cls,
         uia: Uia,
         native_element: NativeElement,
         *,
-        criteria: Criteria | None = None,
-    ) -> None:
-        self._uia = uia
-        self._native_element = native_element
-        self._criteria = criteria
-        self._patterns = Patterns(self)
+        criteria: _Criteria | None = None,
+    ) -> Self:
+        element = cls.__new__(cls)
+        element._uia = uia
+        element._native_element = native_element
+        element._criteria = criteria
+        element._patterns = Patterns(element)
+        return element
 
     # -- Element resolution from external sources ---------------------------
 
@@ -165,12 +181,12 @@ class Element:
     def _wrap(uia: Uia, native_element: NativeElement) -> Element:
         """Wrap a native element in its typed control class, or a generic Element."""
         from juia._com.uia import control_type_of
-        from juia.controls.registry import control_class_for
+        from juia.controls.registry import _control_class_for
 
         if not native_element:
             raise ElementNotFoundError("No UIA element to wrap (null COM element).")
-        element_cls = control_class_for(control_type_of(uia, native_element))
-        return element_cls(uia, native_element)
+        element_cls = _control_class_for(control_type_of(uia, native_element))
+        return element_cls._from_native(uia, native_element)
 
     def __repr__(self) -> str:
         """Return a readable identity built from the criteria that resolved this element.
@@ -560,7 +576,7 @@ class Element:
         self._maybe_clear(clear_before=clear_before)
 
         effective_pause = config.keyboard.default_pause if pause is None else pause
-        for step in sequence.steps:
+        for step in sequence._steps:
             if isinstance(step, _ChordStep):
                 keyboard.hotkey(*step.keys, pause=effective_pause)
             elif isinstance(step, _TextStep):
@@ -677,7 +693,7 @@ class Element:
         statically typed as `Element`.
 
         TODO: is upward search possible? I am not sure.
-        Criteria-based upward *search* (e.g. "nearest ancestor of type WINDOW")
+        criteria-based upward *search* (e.g. "nearest ancestor of type WINDOW")
         belongs in the locator world: use `element.as_locator().child(...)`
         constructions or resolve and walk.
 
@@ -710,17 +726,17 @@ class Element:
         # Lazy import: `locator` -> `element` -> `locator` cycle.
         from juia.locator import Locator, _PinnedRoot
 
-        return Locator(
+        return Locator._create(
             self._uia,
             type(self),
             root=_PinnedRoot(self),
-            criteria=Criteria(),
+            criteria=_Criteria(),
             scope=TreeScope.DESCENDANTS,
         )
 
     # -- Subtree inspection --------------------------------------------------
 
-    def collect_subtree(self, *, max_depth: int | None = DEFAULT_MAX_DEPTH) -> TreeNode:
+    def collect_subtree(self, *, max_depth: int | None = _DEFAULT_MAX_DEPTH) -> TreeNode:
         """Snapshot this element and its descendants into a `TreeNode`.
 
         Descends at most `max_depth` levels (`None`, the default, captures the
@@ -728,14 +744,14 @@ class Element:
         holds no live references.
         """
         try:
-            return collect_subtree(self._uia, self._native_element, max_depth=max_depth)
+            return _collect_subtree(self._uia, self._native_element, max_depth=max_depth)
         except JuiaError as exc:
             _raise_with_context(exc, f"while collecting the subtree of {self!r}")
 
     def print_subtree(
         self,
         *,
-        max_depth: int | None = DEFAULT_MAX_DEPTH,
+        max_depth: int | None = _DEFAULT_MAX_DEPTH,
         stream: TextIO | None = None,
         ascii_only: bool = False,
     ) -> None:

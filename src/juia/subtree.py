@@ -1,9 +1,9 @@
 """Snapshotting and rendering of an element subtree.
 
 A debugging aid for inspecting UI Automation element trees. Capture a subtree
-with `collect_subtree`, render it with `render_subtree`, or write it to a
-stream with `write_subtree`; `juia.element.Element.print_subtree` combines the
-steps. A captured `TreeNode` is a detached snapshot and does not track later UI
+from an element with `Element.collect_subtree`, render it with `render_subtree`,
+or write it to a stream with `write_subtree`; `Element.print_subtree` combines
+the steps. A captured `TreeNode` is a detached snapshot and does not track later UI
 changes.
 
 See `docs/decisions/tree-dumps.md` for implementation notes.
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 #: Default maximum depth to descend when collecting a subtree. `None` means no
 #: limit (capture the entire subtree).
-DEFAULT_MAX_DEPTH: int | None = None
+_DEFAULT_MAX_DEPTH: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,11 +45,11 @@ class TreeNode:
     truncated: bool = False
 
 
-def collect_subtree(
+def _collect_subtree(
     uia: Uia,
     native_element: NativeElement,
     *,
-    max_depth: int | None = DEFAULT_MAX_DEPTH,
+    max_depth: int | None = _DEFAULT_MAX_DEPTH,
 ) -> TreeNode:
     """Capture the live subtree beneath `native_element` as a detached `TreeNode`.
 

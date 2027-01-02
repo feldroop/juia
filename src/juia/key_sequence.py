@@ -41,7 +41,7 @@ class _KeysStep:
     keys: tuple[Key, ...]
 
 
-Step = _ChordStep | _TextStep | _KeysStep
+_Step = _ChordStep | _TextStep | _KeysStep
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,7 +53,7 @@ class KeySequence:
     `Element.enter`.
     """
 
-    steps: tuple[Step, ...] = ()
+    _steps: tuple[_Step, ...] = ()
 
     def chord(self, *keys: int) -> KeySequence:
         """Append a chord: hold all keys, tap the last, release in reverse order.
@@ -66,7 +66,7 @@ class KeySequence:
         """
         if not keys:
             raise ValueError("chord() requires at least one key")
-        return KeySequence(steps=(*self.steps, _ChordStep(keys=_coerce_keys("chord()", keys))))
+        return KeySequence(_steps=(*self._steps, _ChordStep(keys=_coerce_keys("chord()", keys))))
 
     def text(self, text: str) -> KeySequence:
         """Append text to type.
@@ -76,7 +76,7 @@ class KeySequence:
         layout are delivered as Unicode input; other characters are delivered
         as real virtual-key presses.
         """
-        return KeySequence(steps=(*self.steps, _TextStep(text=text)))
+        return KeySequence(_steps=(*self._steps, _TextStep(text=text)))
 
     def keys(self, *keys: int) -> KeySequence:
         """Append sequential key taps (press and release each, without holding).
@@ -87,7 +87,7 @@ class KeySequence:
         """
         if not keys:
             raise ValueError("keys() requires at least one key")
-        return KeySequence(steps=(*self.steps, _KeysStep(keys=_coerce_keys("keys()", keys))))
+        return KeySequence(_steps=(*self._steps, _KeysStep(keys=_coerce_keys("keys()", keys))))
 
 
 def _coerce_keys(method: str, keys: tuple[int, ...]) -> tuple[Key, ...]:

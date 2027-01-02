@@ -4,7 +4,7 @@ See `docs/decisions/uia-access.md` for implementation notes.
 """
 
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 from juia import _observe
 from juia._com.errors import com_call
@@ -19,9 +19,18 @@ _log = logging.getLogger(__name__)
 class ValuePattern:
     """Capability object for an element's value pattern (a string value)."""
 
-    def __init__(self, native_pattern: NativeElement, element: Element) -> None:
-        self._native_pattern = native_pattern
-        self._element = element
+    _native_pattern: NativeElement
+    _element: Element
+
+    def __init__(self) -> None:
+        raise TypeError("ValuePattern instances are obtained from element.patterns.value.")
+
+    @classmethod
+    def _from_native(cls, native_pattern: NativeElement, element: Element) -> Self:
+        pattern = cls.__new__(cls)
+        pattern._native_pattern = native_pattern
+        pattern._element = element
+        return pattern
 
     @property
     def value(self) -> str:

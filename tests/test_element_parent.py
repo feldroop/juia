@@ -51,7 +51,7 @@ def test_parent_delegates_to_uia_get_parent() -> None:
     parent = {"parent": True}
     child = {"child": True}
     uia = _ChainUia((child, parent))
-    element = Element(uia, child)  # ty: ignore[invalid-argument-type] - fake native element
+    element = Element._from_native(uia, child)  # ty: ignore[invalid-argument-type] - fake native element
 
     result = element.parent()
 
@@ -64,7 +64,7 @@ def test_parent_chain_walks_up_two_levels() -> None:
     middle = {"middle": True}
     leaf = {"leaf": True}
     uia = _ChainUia((leaf, middle), (middle, root))
-    element = Element(uia, leaf)  # ty: ignore[invalid-argument-type] - fake native element
+    element = Element._from_native(uia, leaf)  # ty: ignore[invalid-argument-type] - fake native element
 
     assert element.parent().parent()._native_element == root
 
@@ -73,7 +73,7 @@ def test_parent_wraps_typed_control_class() -> None:
     parent = {PropertyId.CONTROL_TYPE: int(ControlType.BUTTON)}
     child = {"child": True}
     uia = _ChainUia((child, parent))
-    element = Element(uia, child)  # ty: ignore[invalid-argument-type] - fake native element
+    element = Element._from_native(uia, child)  # ty: ignore[invalid-argument-type] - fake native element
 
     assert isinstance(element.parent(), Button)
 
@@ -82,7 +82,7 @@ def test_parent_with_unmapped_control_type_falls_back_to_generic() -> None:
     parent = {PropertyId.CONTROL_TYPE: int(ControlType.CALENDAR)}
     child = {"child": True}
     uia = _ChainUia((child, parent))
-    element = Element(uia, child)  # ty: ignore[invalid-argument-type] - fake native element
+    element = Element._from_native(uia, child)  # ty: ignore[invalid-argument-type] - fake native element
 
     assert type(element.parent()) is Element
 
@@ -93,7 +93,7 @@ def test_parent_with_unmapped_control_type_falls_back_to_generic() -> None:
 def test_parent_at_desktop_root_raises() -> None:
     root = {"root": True}
     uia = _ChainUia()  # no parent links anywhere
-    element = Element(uia, root)  # ty: ignore[invalid-argument-type] - fake native element
+    element = Element._from_native(uia, root)  # ty: ignore[invalid-argument-type] - fake native element
 
     with pytest.raises(ElementNotFoundError, match="desktop root"):
         element.parent()
@@ -105,7 +105,7 @@ def test_stale_element_propagates_element_not_available() -> None:
             raise ElementNotAvailableError("stale")
 
     uia = _StaleUia()
-    element = Element(uia, {"child": True})  # ty: ignore[invalid-argument-type] - fake native element
+    element = Element._from_native(uia, {"child": True})  # ty: ignore[invalid-argument-type] - fake native element
 
     with pytest.raises(ElementNotAvailableError):
         element.parent()

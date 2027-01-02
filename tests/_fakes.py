@@ -23,7 +23,7 @@ from juia.enums import PatternId, PropertyId
 if TYPE_CHECKING:
     import pytest
 
-    from juia.enums import PropertyConditionFlags, TreeScope
+    from juia.enums import TreeScope, _PropertyConditionFlags
 
 
 class FakeUia:
@@ -37,7 +37,7 @@ class FakeUia:
     def __init__(self, results: list[dict[object, object]] | None = None) -> None:
         self._results = results if results is not None else []
         self.property_calls: list[tuple[PropertyId, object]] = []
-        self.property_ex_calls: list[tuple[PropertyId, object, PropertyConditionFlags]] = []
+        self.property_ex_calls: list[tuple[PropertyId, object, _PropertyConditionFlags]] = []
         self.and_calls: list[list[object]] = []
         self.true_calls = 0
         self.find_all_calls = 0
@@ -76,8 +76,8 @@ class FakeUia:
         return ("prop", (property_id, value))
 
     def property_condition_ex(
-        self, property_id: PropertyId, value: object, flags: PropertyConditionFlags
-    ) -> tuple[str, object, PropertyConditionFlags]:
+        self, property_id: PropertyId, value: object, flags: _PropertyConditionFlags
+    ) -> tuple[str, object, _PropertyConditionFlags]:
         self.property_ex_calls.append((property_id, value, flags))
         return ("propex", (property_id, value), flags)
 

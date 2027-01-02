@@ -21,7 +21,7 @@ from typing import NoReturn
 
 from juia import mouse as _mouse
 from juia._com import win32 as _win32
-from juia.conditions import StringMatch, string_matches
+from juia.conditions import StringMatch, _string_matches
 from juia.exceptions import (
     NativeWindowError,
     NativeWindowNotAvailableError,
@@ -458,7 +458,7 @@ def _matches(
                 actual = _win32.window_caption(hwnd)
             else:
                 actual = _win32.window_text(hwnd, _timeout_ms(_MESSAGE_TIMEOUT))
-            if not string_matches(actual, text):
+            if not _string_matches(actual, text):
                 return False
     except OSError as exc:
         try:
@@ -479,7 +479,7 @@ def _properties_match(
 ) -> bool:
     if process_id is not None and _win32.window_process_id(hwnd) != process_id:
         return False
-    if class_name is not None and not string_matches(_win32.window_class_name(hwnd), class_name):
+    if class_name is not None and not _string_matches(_win32.window_class_name(hwnd), class_name):
         return False
     if control_id is not None and _win32.window_control_id(hwnd) != control_id:
         return False

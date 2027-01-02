@@ -21,7 +21,7 @@ _CONTROL_CLASSES: dict[ControlType, type[Element]] = {
 }
 
 
-def control_class_for(control_type: ControlType | None) -> type[Element]:
+def _control_class_for(control_type: ControlType | None) -> type[Element]:
     """Return the control class registered for `control_type`.
 
     Falls back to the generic `Element` when the control type is unknown

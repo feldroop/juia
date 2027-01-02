@@ -89,7 +89,9 @@ class Patterns:
         - Raises `PatternNotSupportedError`: If the element does not support
             the pattern.
         """
-        return InvokePattern(self._require(PatternId.INVOKE, _INVOKE_IFACE), self._element)
+        return InvokePattern._from_native(
+            self._require(PatternId.INVOKE, _INVOKE_IFACE), self._element
+        )
 
     @property
     def value(self) -> ValuePattern:
@@ -98,7 +100,9 @@ class Patterns:
         - Raises `PatternNotSupportedError`: If the element does not support
             the pattern.
         """
-        return ValuePattern(self._require(PatternId.VALUE, _VALUE_IFACE), self._element)
+        return ValuePattern._from_native(
+            self._require(PatternId.VALUE, _VALUE_IFACE), self._element
+        )
 
     @property
     def toggle(self) -> TogglePattern:
@@ -107,7 +111,9 @@ class Patterns:
         - Raises `PatternNotSupportedError`: If the element does not support
             the pattern.
         """
-        return TogglePattern(self._require(PatternId.TOGGLE, _TOGGLE_IFACE), self._element)
+        return TogglePattern._from_native(
+            self._require(PatternId.TOGGLE, _TOGGLE_IFACE), self._element
+        )
 
     @property
     def range_value(self) -> RangeValuePattern:
@@ -116,7 +122,7 @@ class Patterns:
         - Raises `PatternNotSupportedError`: If the element does not support
             the pattern.
         """
-        return RangeValuePattern(
+        return RangeValuePattern._from_native(
             self._require(PatternId.RANGE_VALUE, _RANGE_VALUE_IFACE), self._element
         )
 
@@ -127,4 +133,6 @@ class Patterns:
         - Raises `PatternNotSupportedError`: If the element does not support
             the pattern.
         """
-        return WindowPattern(self._require(PatternId.WINDOW, _WINDOW_IFACE), self._element)
+        return WindowPattern._from_native(
+            self._require(PatternId.WINDOW, _WINDOW_IFACE), self._element
+        )

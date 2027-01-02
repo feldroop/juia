@@ -304,7 +304,7 @@ class VisualEffects(IntFlag):
     BEVEL = 0x10
 
 
-class PropertyConditionFlags(IntFlag):
+class _PropertyConditionFlags(IntFlag):
     """Comparison flags for string property conditions in finder criteria.
 
     Members can be combined with bitwise OR.

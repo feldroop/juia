@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from juia import _observe, config, draw, keyboard, mouse
-from juia.conditions import Criteria
+from juia.conditions import _Criteria
 from juia.controls.window import Window
 from juia.draw import Color
 from juia.element import Element
@@ -121,7 +121,7 @@ def _element_with_state(
     if state is not None:
         typed_state.update(state)
     uia = RecordingUia(events, typed_state)
-    return Element(uia, typed_state), uia
+    return Element._from_native(uia, typed_state), uia
 
 
 # -- Reads ---------------------------------------------------------------------
@@ -252,7 +252,7 @@ def test_highlight_is_best_effort_when_bounds_cannot_be_read(events: list[object
     config.delays.pre_read = 0.15
     state: dict[PropertyId, object] = {PropertyId.NAME: "hello"}
     uia = BrokenBoundsUia(events, state)
-    element = Element(uia, state)
+    element = Element._from_native(uia, state)
 
     assert element.name == "hello"
     assert events == [("sleep", 0.15), ("prop", PropertyId.NAME)]
@@ -411,7 +411,7 @@ def test_window_close_applies_window_close_delay_after_closing(events: list[obje
     config.delays.window_close = 0.6
     element, _ = _element_with_state(events)
     native = FakeCloseNative(events)
-    pattern = WindowPattern(native, element)
+    pattern = WindowPattern._from_native(native, element)
 
     pattern.close()
 
@@ -422,12 +422,12 @@ def test_window_close_applies_window_close_delay_after_closing(events: list[obje
 
 
 def _pinned_window_locator(uia: RecordingUia) -> Locator[Window]:
-    root = Element(uia, {"root": True})
-    return Locator(
+    root = Element._from_native(uia, {"root": True})
+    return Locator._create(
         uia,
         Window,
         root=_PinnedRoot(root),
-        criteria=Criteria(),
+        criteria=_Criteria(),
         scope=TreeScope.DESCENDANTS,
     )
 
@@ -468,12 +468,12 @@ def test_resolving_a_non_window_does_not_apply_window_open_delay(
     pauses: list[float] = []
     monkeypatch.setattr(_observe, "pause", pauses.append)
     uia = RecordingUia(events)
-    root = Element(uia, {"root": True})
-    locator: Locator[Element] = Locator(
+    root = Element._from_native(uia, {"root": True})
+    locator: Locator[Element] = Locator._create(
         uia,
         Element,
         root=_PinnedRoot(root),
-        criteria=Criteria(),
+        criteria=_Criteria(),
         scope=TreeScope.DESCENDANTS,
     )
 

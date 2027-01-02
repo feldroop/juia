@@ -199,14 +199,14 @@ def test_collect_properties_ascii_only_escapes() -> None:
 def test_get_property_delegates_to_uia() -> None:
     element: dict[object, object] = {PropertyId.NAME: "hello"}
     uia = _PropsUia(element, [PropertyId.NAME])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     assert el.get_property(PropertyId.NAME) == "hello"
 
 
 def test_supported_properties_delegates_to_uia() -> None:
     element: dict[object, object] = {}
     uia = _PropsUia(element, [PropertyId.NAME, PropertyId.AUTOMATION_ID])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     result = el.supported_properties()
     assert PropertyId.NAME in result
     assert PropertyId.AUTOMATION_ID in result
@@ -223,7 +223,7 @@ def test_supported_patterns_delegates_to_uia() -> None:
 
     element: dict[object, object] = {}
     uia = _PatternsUia(element, [PatternId.INVOKE, PatternId.VALUE])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     result = el.patterns.supported()
     assert PatternId.INVOKE in result
     assert PatternId.VALUE in result
@@ -232,7 +232,7 @@ def test_supported_patterns_delegates_to_uia() -> None:
 def test_details_header_uses_control_type_name() -> None:
     element: dict[object, object] = {PropertyId.CONTROL_TYPE: int(ControlType.BUTTON)}
     uia = _PropsUia(element, [PropertyId.CONTROL_TYPE])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     details = el.details()
     assert details.startswith("Element (BUTTON)")
 
@@ -240,7 +240,7 @@ def test_details_header_uses_control_type_name() -> None:
 def test_details_header_unknown_for_no_control_type() -> None:
     element: dict[object, object] = {}
     uia = _PropsUia(element, [])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     details = el.details()
     assert details.startswith("Element (UNKNOWN)")
 
@@ -248,7 +248,7 @@ def test_details_header_unknown_for_no_control_type() -> None:
 def test_details_header_unknown_for_unknown_control_type() -> None:
     element: dict[object, object] = {PropertyId.CONTROL_TYPE: 999999}
     uia = _PropsUia(element, [PropertyId.CONTROL_TYPE])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     details = el.details()
     assert details.startswith("Element (UNKNOWN)")
 
@@ -256,7 +256,7 @@ def test_details_header_unknown_for_unknown_control_type() -> None:
 def test_control_type_raises_for_unknown_control_type() -> None:
     element: dict[object, object] = {PropertyId.CONTROL_TYPE: 999999}
     uia = _PropsUia(element, [PropertyId.CONTROL_TYPE])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     with pytest.raises(ValueError, match="999999"):
         _ = el.control_type
 
@@ -268,7 +268,7 @@ def test_details_includes_property_lines() -> None:
         PropertyId.PROCESS_ID: 1234,
     }
     uia = _PropsUia(element, [PropertyId.NAME, PropertyId.IS_ENABLED, PropertyId.PROCESS_ID])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     details = el.details()
     assert "  name: 'OK'" in details
     assert "  is_enabled: True" in details
@@ -286,7 +286,7 @@ def test_details_includes_supported_patterns() -> None:
 
     element: dict[object, object] = {PropertyId.CONTROL_TYPE: int(ControlType.BUTTON)}
     uia = _PatternsUia(element, [PatternId.INVOKE, PatternId.VALUE])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     details = el.details()
     assert "supported_patterns:" in details
     assert "invoke" in details
@@ -296,7 +296,7 @@ def test_details_includes_supported_patterns() -> None:
 def test_details_omits_patterns_line_when_none() -> None:
     element: dict[object, object] = {PropertyId.CONTROL_TYPE: int(ControlType.PANE)}
     uia = _PropsUia(element, [PropertyId.CONTROL_TYPE])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     details = el.details()
     assert "supported_patterns" not in details
 
@@ -308,7 +308,7 @@ def test_unsupported_newer_property_raises() -> None:
     """Accessing a newer (30100+) property that the element doesn't support raises."""
     element: dict[object, object] = {}  # no ARIA_ROLE key -> get_property_or_none returns None
     uia = _PropsUia(element, [])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     with pytest.raises(PropertyNotSupportedError, match="ARIA_ROLE") as info:
         _ = el.aria_role
     assert "Element" in str(info.value)
@@ -318,7 +318,7 @@ def test_unsupported_base_property_raises() -> None:
     """Accessing a base (30000-30026) property that the element doesn't support raises."""
     element: dict[object, object] = {}  # no NAME key -> get_property_or_none returns None
     uia = _PropsUia(element, [])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     with pytest.raises(PropertyNotSupportedError, match="NAME"):
         _ = el.name
 
@@ -327,7 +327,7 @@ def test_supported_newer_property_returns_value() -> None:
     """A supported newer property returns its value (no raise)."""
     element: dict[object, object] = {PropertyId.ARIA_ROLE: "button"}
     uia = _PropsUia(element, [])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     assert el.aria_role == "button"
 
 
@@ -335,7 +335,7 @@ def test_supported_base_property_returns_value() -> None:
     """A supported base property returns its value (no raise)."""
     element: dict[object, object] = {PropertyId.NAME: "OK"}
     uia = _PropsUia(element, [])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     assert el.name == "OK"
 
 
@@ -345,7 +345,7 @@ def test_supported_base_property_returns_value() -> None:
 def test_element_has_no_public_properties_object() -> None:
     """Properties are read directly from Element; no `element.properties` escape."""
     element: dict[object, object] = {}
-    el = Element(_PropsUia(element, []), element)
+    el = Element._from_native(_PropsUia(element, []), element)
     assert not hasattr(el, "properties")
 
 
@@ -454,7 +454,7 @@ def test_element_properties_return_typed_values() -> None:
         PropertyId.IS_DIALOG: True,
     }
     uia = _PropsUia(element, supported)
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     assert el.runtime_id == (42, 65548)
     assert el.bounding_rectangle == Rectangle(0.0, 0.0, 100.0, 50.0)
     assert el.process_id == 1234
@@ -510,7 +510,7 @@ def test_element_property_raises_when_unsupported() -> None:
     """The property accessors on Element raise when the property is unsupported."""
     element: dict[object, object] = {}
     uia = _PropsUia(element, [])
-    el = Element(uia, element)
+    el = Element._from_native(uia, element)
     with pytest.raises(PropertyNotSupportedError):
         _ = el.name
     with pytest.raises(PropertyNotSupportedError):

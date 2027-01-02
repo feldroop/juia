@@ -15,7 +15,7 @@ import comtypes
 import comtypes.client
 
 from juia._com.errors import com_call
-from juia.enums import ControlType, PatternId, PropertyConditionFlags, PropertyId, TreeScope
+from juia.enums import ControlType, PatternId, PropertyId, TreeScope, _PropertyConditionFlags
 from juia.exceptions import ComCallError
 
 _log = logging.getLogger(__name__)
@@ -61,7 +61,7 @@ class Uia(Protocol):
     def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition: ...
 
     def property_condition_ex(
-        self, property_id: PropertyId, value: object, flags: PropertyConditionFlags
+        self, property_id: PropertyId, value: object, flags: _PropertyConditionFlags
     ) -> NativeCondition: ...
 
     def and_conditions(self, conditions: list[NativeCondition]) -> NativeCondition: ...
@@ -162,7 +162,7 @@ class _Uia:
         return com_call(lambda: self._iuia.CreatePropertyCondition(int(property_id), value))
 
     def property_condition_ex(
-        self, property_id: PropertyId, value: object, flags: PropertyConditionFlags
+        self, property_id: PropertyId, value: object, flags: _PropertyConditionFlags
     ) -> NativeCondition:
         return com_call(
             lambda: self._iuia.CreatePropertyConditionEx(int(property_id), value, int(flags))

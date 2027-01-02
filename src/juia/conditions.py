@@ -11,9 +11,6 @@ mode:
 * `Matches` is a **regex** match, applied as a Python-side post-filter.
 * `bool` / `int` properties accept a plain `bool` / `int`, compared exactly.
 
-A `Criteria` holds all the kwargs, narrows the query with the constraints that
-can be expressed natively, and exposes the post-filter predicate for the rest.
-
 See `docs/decisions/uia-conditions.md` for implementation notes.
 """
 
@@ -22,25 +19,25 @@ from dataclasses import dataclass, fields
 from enum import Enum
 from typing import TYPE_CHECKING, Protocol
 
-from juia.enums import ControlType, PropertyConditionFlags, PropertyId
+from juia.enums import ControlType, PropertyId, _PropertyConditionFlags
 
 if TYPE_CHECKING:
     from juia._com.uia import NativeCondition
 
 
-class ConditionBuilder(Protocol):
+class _ConditionBuilder(Protocol):
     """Builds native UIA conditions from finder criteria."""
 
     def property_condition(self, property_id: PropertyId, value: object) -> NativeCondition: ...
 
     def property_condition_ex(
-        self, property_id: PropertyId, value: object, flags: PropertyConditionFlags
+        self, property_id: PropertyId, value: object, flags: _PropertyConditionFlags
     ) -> NativeCondition: ...
 
     def and_conditions(self, conditions: list[NativeCondition]) -> NativeCondition: ...
 
 
-class PropertyReader(Protocol):
+class _PropertyReader(Protocol):
     """Reads a single property value from an element during post-filtering."""
 
     def __call__(self, property_id: PropertyId, /) -> object: ...
@@ -62,10 +59,10 @@ class Contains:
     ignore_case: bool = False
 
     @property
-    def flags(self) -> PropertyConditionFlags:
-        flags = PropertyConditionFlags.MATCH_SUBSTRING
+    def _flags(self) -> _PropertyConditionFlags:
+        flags = _PropertyConditionFlags.MATCH_SUBSTRING
         if self.ignore_case:
-            flags |= PropertyConditionFlags.IGNORE_CASE
+            flags |= _PropertyConditionFlags.IGNORE_CASE
         return flags
 
 
@@ -79,8 +76,8 @@ class IgnoreCase:
     value: str
 
     @property
-    def flags(self) -> PropertyConditionFlags:
-        return PropertyConditionFlags.IGNORE_CASE
+    def _flags(self) -> _PropertyConditionFlags:
+        return _PropertyConditionFlags.IGNORE_CASE
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,7 +100,7 @@ class Matches:
 StringMatch = str | Contains | IgnoreCase | Matches
 
 
-def string_matches(actual: str, expected: StringMatch) -> bool:
+def _string_matches(actual: str, expected: StringMatch) -> bool:
     """Return whether `actual` satisfies the string matcher `expected`.
 
     Uses the same matching semantics as the locator finder kwargs.
@@ -119,11 +116,11 @@ def string_matches(actual: str, expected: StringMatch) -> bool:
     return expected.pattern.search(actual) is not None
 
 
-# -- Criteria: all kwargs combined -------------------------------------------
+# -- _Criteria: all kwargs combined ------------------------------------------
 
 
 @dataclass(frozen=True, slots=True)
-class Criteria:
+class _Criteria:
     """The full constraint of a single find call.
 
     All fields come from the finder kwargs and are combined with AND. String
@@ -171,7 +168,7 @@ class Criteria:
         """Whether no constraint is set, so every element matches."""
         return all(getattr(self, f.name) is None for f in fields(self))
 
-    def to_native(self, uia: ConditionBuilder) -> NativeCondition:
+    def to_native(self, uia: _ConditionBuilder) -> NativeCondition:
         """Build the combined native condition from all kwargs."""
         parts: list[NativeCondition] = []
         if self.control_type is not None:
@@ -210,7 +207,7 @@ class Criteria:
         return result
 
     def _string_condition(
-        self, uia: ConditionBuilder, prop: PropertyId, value: str | Contains | IgnoreCase
+        self, uia: _ConditionBuilder, prop: PropertyId, value: str | Contains | IgnoreCase
     ) -> NativeCondition:
         """Build a native condition for one string property.
 
@@ -221,9 +218,9 @@ class Criteria:
           with `IGNORE_CASE`)
         """
         if isinstance(value, Contains):
-            return uia.property_condition_ex(prop, value.value, value.flags)
+            return uia.property_condition_ex(prop, value.value, value._flags)
         if isinstance(value, IgnoreCase):
-            return uia.property_condition_ex(prop, value.value, value.flags)
+            return uia.property_condition_ex(prop, value.value, value._flags)
         return uia.property_condition(prop, value)
 
     def _bool_constraints(self) -> list[tuple[PropertyId, bool]]:
@@ -251,9 +248,9 @@ class Criteria:
         """Whether any part of the criteria cannot be expressed natively."""
         return any(isinstance(value, Matches) for _, value in self._string_constraints())
 
-    def matches(self, read: PropertyReader) -> bool:
+    def matches(self, read: _PropertyReader) -> bool:
         """Apply Python-side post-filters (only `Matches` needs this)."""
         for prop, value in self._string_constraints():
-            if isinstance(value, Matches) and not string_matches(str(read(prop)), value):
+            if isinstance(value, Matches) and not _string_matches(str(read(prop)), value):
                 return False
         return True

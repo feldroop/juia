@@ -12,7 +12,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from juia import config
-from juia.conditions import StringMatch, string_matches
+from juia.conditions import StringMatch, _string_matches
 from juia.element import Element
 from juia.enums import PropertyId
 from juia.exceptions import (
@@ -190,7 +190,7 @@ class ElementExpectation[E: Element]:
         """Assert that the element's name matches `expected`."""
         self._assert(
             lambda element: element.name,
-            lambda value: string_matches(value, expected),
+            lambda value: _string_matches(value, expected),
             expected=f"to have name {expected!r}",
             actual_label="name",
             wait=wait,
@@ -200,7 +200,7 @@ class ElementExpectation[E: Element]:
         """Assert that the element's name does not match `expected`."""
         self._assert(
             lambda element: element.name,
-            lambda value: not string_matches(value, expected),
+            lambda value: not _string_matches(value, expected),
             expected=f"not to have name {expected!r}",
             actual_label="name",
             wait=wait,
@@ -212,7 +212,7 @@ class ElementExpectation[E: Element]:
         """Assert that the element's automation id matches `expected`."""
         self._assert(
             lambda element: element.automation_id,
-            lambda value: string_matches(value, expected),
+            lambda value: _string_matches(value, expected),
             expected=f"to have automation_id {expected!r}",
             actual_label="automation_id",
             wait=wait,
@@ -224,7 +224,7 @@ class ElementExpectation[E: Element]:
         """Assert that the element's automation id does not match `expected`."""
         self._assert(
             lambda element: element.automation_id,
-            lambda value: not string_matches(value, expected),
+            lambda value: not _string_matches(value, expected),
             expected=f"not to have automation_id {expected!r}",
             actual_label="automation_id",
             wait=wait,
@@ -234,7 +234,7 @@ class ElementExpectation[E: Element]:
         """Assert that the element's ValuePattern value matches `expected`."""
         self._assert(
             lambda element: element.patterns.value.value,
-            lambda value: string_matches(value, expected),
+            lambda value: _string_matches(value, expected),
             expected=f"to have value {expected!r}",
             actual_label="value",
             wait=wait,
@@ -244,7 +244,7 @@ class ElementExpectation[E: Element]:
         """Assert that the element's ValuePattern value does not match `expected`."""
         self._assert(
             lambda element: element.patterns.value.value,
-            lambda value: not string_matches(value, expected),
+            lambda value: not _string_matches(value, expected),
             expected=f"not to have value {expected!r}",
             actual_label="value",
             wait=wait,

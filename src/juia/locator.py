@@ -21,10 +21,10 @@ See `docs/decisions/uia-conditions.md` for match-condition notes and
 
 import logging
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, Literal, cast, overload
+from typing import TYPE_CHECKING, Literal, Self, cast, overload
 
 from juia import _observe, config
-from juia.conditions import Criteria, PropertyReader, StringMatch
+from juia.conditions import StringMatch, _Criteria, _PropertyReader
 from juia.element import Element
 from juia.enums import ControlType, PropertyId, TreeScope
 from juia.exceptions import (
@@ -112,11 +112,11 @@ class _ApplicationRoot:
     app: Application
 
 
-Root = _PinnedRoot | _DesktopRoot | _ParentRoot | _ApplicationRoot
+_Root = _PinnedRoot | _DesktopRoot | _ParentRoot | _ApplicationRoot
 
 
-def _make_reader(uia: Uia, native_element: NativeElement) -> PropertyReader:
-    """Build a `juia.conditions.PropertyReader` over `native_element`."""
+def _make_reader(uia: Uia, native_element: NativeElement) -> _PropertyReader:
+    """Build a property reader over `native_element`."""
 
     def read(property_id: PropertyId, /) -> object:
         return uia.get_property(native_element, property_id)
@@ -136,22 +136,37 @@ class Locator[E: Element]:
     concrete `Element` subclass produced on resolution.
     """
 
-    def __init__(
-        self,
+    _uia: Uia | None
+    _element_cls: type[E]
+    _root: _Root
+    _criteria: _Criteria
+    _scope: TreeScope
+
+    def __init__(self, *_args: object, **_kwargs: object) -> None:
+        raise TypeError(
+            "Locator instances are created by juia; use Locator.desktop().child(...) or "
+            "Application.window(...)."
+        )
+
+    @classmethod
+    def _create(
+        cls,
         uia: Uia | None,
         element_cls: type[E],
         *,
-        criteria: Criteria,
+        criteria: _Criteria,
         scope: TreeScope,
-        root: Root,
-    ) -> None:
+        root: _Root,
+    ) -> Self:
+        locator = cls.__new__(cls)
         # None for app-scoped locators: they may be declared before any COM use
         # (even at import time), so the Uia is acquired on demand at resolution.
-        self._uia = uia
-        self._element_cls = element_cls
-        self._root = root
-        self._criteria = criteria
-        self._scope = scope
+        locator._uia = uia
+        locator._element_cls = element_cls
+        locator._root = root
+        locator._criteria = criteria
+        locator._scope = scope
+        return locator
 
     @classmethod
     def desktop(cls) -> Locator[Element]:
@@ -163,11 +178,11 @@ class Locator[E: Element]:
         beneath the desktop; `Locator.desktop().find()` returns the desktop
         element itself.
         """
-        return Locator(
+        return Locator._create(
             None,
             Element,
             root=_DesktopRoot(),
-            criteria=Criteria(),
+            criteria=_Criteria(),
             scope=TreeScope.DESCENDANTS,
         )
 
@@ -313,9 +328,9 @@ class Locator[E: Element]:
 
         Resolve the returned locator with `find` / `find_all`.
         """
-        from juia.controls.registry import control_class_for
+        from juia.controls.registry import _control_class_for
 
-        criteria = Criteria(
+        criteria = _Criteria(
             control_type=control_type,
             name=name,
             automation_id=automation_id,
@@ -328,11 +343,11 @@ class Locator[E: Element]:
             native_window_handle=native_window_handle,
             found_index=found_index,
         )
-        element_cls = control_class_for(control_type)
+        element_cls = _control_class_for(control_type)
         # A Locator[E] serves as a Locator[Element] parent (E is bound by Element);
         # Locator is invariant, so this widening needs an explicit cast.
         parent = cast("Locator[Element]", self)
-        return Locator(
+        return Locator._create(
             self._uia,
             element_cls,
             root=_ParentRoot(parent),
@@ -380,7 +395,9 @@ class Locator[E: Element]:
         _log.debug("find %s -> %d match(es)", self, len(matches))
         uia = self._acquire_uia()
         native_element = self._strict_single(matches, wait=resolved)
-        element = self._element_cls(uia, native_element, criteria=self._effective_criteria())
+        element = self._element_cls._from_native(
+            uia, native_element, criteria=self._effective_criteria()
+        )
         self._observe_window_resolved([element])
         return element
 
@@ -430,7 +447,7 @@ class Locator[E: Element]:
     def _wrap_elements(self, native_elements: list[NativeElement]) -> list[E]:
         uia = self._acquire_uia()
         return [
-            self._element_cls(uia, native_element, criteria=self._effective_criteria())
+            self._element_cls._from_native(uia, native_element, criteria=self._effective_criteria())
             for native_element in native_elements
         ]
 
@@ -509,7 +526,7 @@ class Locator[E: Element]:
 
         return get_uia()
 
-    def _effective_criteria(self) -> Criteria:
+    def _effective_criteria(self) -> _Criteria:
         """The stored criteria; for app-scoped locators, plus the handle's live pid.
 
         Zero-COM: the pid is plain Python state on the application handle, so

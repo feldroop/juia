@@ -19,6 +19,13 @@ from juia.exceptions import ElementNotAvailableError, ElementNotFoundError
 from tests._fakes import FakeUia
 
 
+def test_construction_is_internal() -> None:
+    with pytest.raises(TypeError):
+        Element()
+    with pytest.raises(TypeError):
+        Locator()
+
+
 def _patch_uia(monkeypatch: pytest.MonkeyPatch, uia: FakeUia) -> None:
     """Replace `juia._com.uia.get_uia` with a callable returning `uia`."""
     import juia._com.uia as uia_mod

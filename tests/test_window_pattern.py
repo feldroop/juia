@@ -27,13 +27,13 @@ class FakePatterns:
 
 def test_window_pattern_close_calls_native_close() -> None:
     native = FakeNativePattern()
-    pattern = WindowPattern(native, object())  # ty: ignore[invalid-argument-type] - fake native element
+    pattern = WindowPattern._from_native(native, object())  # ty: ignore[invalid-argument-type] - fake native element
     pattern.close()
     assert native.close_calls == 1
 
 
 def test_window_close_delegates_to_window_pattern() -> None:
-    window = Window(object(), {"fake": True})  # ty: ignore[invalid-argument-type] - fake native element
+    window = Window._from_native(object(), {"fake": True})  # ty: ignore[invalid-argument-type] - fake native element
     patterns = FakePatterns()
     window._patterns = patterns  # ty: ignore[invalid-assignment] - partial Patterns test double
     window.close()
